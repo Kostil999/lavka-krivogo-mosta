@@ -259,7 +259,7 @@ function lightPass(ctx, W, H, lights, ambientFn, shadow, smooth) {
       if (dd < L.r * L.r) v += L.i * (1 - Math.sqrt(dd) / L.r);
     }
     if (shadow) v -= shadow[y * W + x] * 0.45;
-    const k = v * 3 + (smooth && smooth[y * W + x] ? 0 : (bayer(x, y) - 0.5) * 0.14);
+    const k = v * 3 + (smooth && smooth[y * W + x] ? 0 : (bayer(x, y) - 0.5) * 0.05);
     const steps = k < 0.6 ? -2 : k < 1.6 ? -1 : k < 2.6 ? 0 : k < 3.7 ? 1 : 2;
     if (!steps) continue;
     let c = key;
@@ -1179,7 +1179,7 @@ function drawOutside(ctx, t, whisper) {
   const X0 = WIN.x0, X1 = WIN.x1;
   for (let y = 12; y < 64; y++) for (let x = X0; x < X1; x++) {
     const tt = (y - 22) / 40;   // полосы неба с узкими переходами
-    const f1 = Math.min(1, Math.max(0, (tt - 0.22) / 0.12)), f2 = Math.min(1, Math.max(0, (tt - 0.62) / 0.12));
+    const f1 = Math.min(1, Math.max(0, (tt - 0.25) / 0.05)), f2 = Math.min(1, Math.max(0, (tt - 0.65) / 0.05));
     px(ctx, x, y, f2 > 0 ? (f2 > bayer(x, y) ? 'N' : 'n') : (f1 > bayer(x, y) ? 'n' : '0'));
   }
   for (const [sx, sy, ph] of STARS) px(ctx, sx, sy, Math.sin(t / 650 + ph * 30) > 0.65 ? 'x' : ph > 0.5 ? 'B' : 'b');
@@ -1188,7 +1188,7 @@ function drawOutside(ctx, t, whisper) {
   for (let y = -10; y <= 10; y++) for (let x = -10; x <= 10; x++) {
     const d = Math.hypot(x, y), X = mx + x, Y = my + y;
     if (d <= 4.6) px(ctx, X, Y, (x + y > 2.5) ? 'h' : (x + y < -3 ? 'x' : 'H'));
-    else if (d <= 7.5 && (1 - (d - 4.6) / 2.9) * 0.45 > bayer(X, Y)) px(ctx, X, Y, 'N');
+    else if (d <= 7.5 && (1 - (d - 4.6) / 2.9) * 0.3 > bayer(X, Y)) px(ctx, X, Y, 'N');
   }
   px(ctx, mx - 1, my, 'h'); px(ctx, mx + 1, my + 2, 'h'); px(ctx, mx + 2, my - 1, 'h');
   // облака плывут
@@ -1276,7 +1276,7 @@ function drawOutside(ctx, t, whisper) {
   });
   // туман над водой
   for (let y = 76; y < 86; y++) for (let x = X0; x < X1; x++) {
-    const f = Math.sin((x + t * 0.01) / 9) * 0.5 + 0.5, a = f * (1 - Math.abs(y - 81) / 5) * 0.18;
+    const f = Math.sin((x + t * 0.01) / 9) * 0.5 + 0.5, a = f * (1 - Math.abs(y - 81) / 5) * 0.1;
     if (a > bayer(x, y)) px(ctx, x, y, 'N');
   }
   // рыбья голова на шестом пролёте
@@ -1545,7 +1545,7 @@ function renderScene(t) {
       return 0.07;
     }, shadowMask, custMask);
     // свечение вокруг огня и пылинки в луче фонаря
-    const glow = (gx, gy, r0, r1, ch) => { for (let y = -r1; y <= r1; y++) for (let x = -r1; x <= r1; x++) { const d = Math.hypot(x, y); if (d >= r0 && d <= r1 && (1 - (d - r0) / (r1 - r0)) * 0.28 > bayer(gx + x, gy + y)) px(ctx, gx + x, gy + y, ch); } };
+    const glow = (gx, gy, r0, r1, ch) => { for (let y = -r1; y <= r1; y++) for (let x = -r1; x <= r1; x++) { const d = Math.hypot(x, y); if (d >= r0 && d <= r1 && (1 - (d - r0) / (r1 - r0)) * 0.16 > bayer(gx + x, gy + y)) px(ctx, gx + x, gy + y, ch); } };
     if (scn.lamp) {
       glow(46, 20, 7, 11, 'k');
       for (const [mx0, my0, ph, sp] of MOTES) {
@@ -1673,7 +1673,7 @@ const galLogical = document.createElement('canvas'); galLogical.width = PW; galL
 const galBg = (function () {
   const c = document.createElement('canvas'); c.width = PW; c.height = PH; const x = c.getContext('2d');
   for (let yy = 0; yy < PH; yy++) for (let xx = 0; xx < PW; xx++) {
-    const v = yy / 64 + Math.abs(xx - 24) / 60, f = Math.min(1, Math.max(0, (v - 0.55) / 0.12));
+    const v = yy / 64 + Math.abs(xx - 24) / 60, f = Math.min(1, Math.max(0, (v - 0.55) / 0.05));
     px(x, xx, yy, f > bayer(xx, yy) ? '1' : '2');
   }
   return c;
