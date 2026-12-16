@@ -789,7 +789,7 @@ function makePortrait(c, st) {
       if (!inB) continue;
       if (y >= mouthY && y <= mouthY + 1 && Math.abs(dx) < mw / 2 + (y === mouthY ? 0.5 : -0.5)) continue;
       if (y > chinY + 2 && hash(x, y, 6) < 0.25) continue;
-      let v = sph(dx / rx * 0.9, (y + 0.5 - cy) / (ry + 4) * 0.7) + (((x * 3 + y) % 5 === 0) ? -0.3 : 0);
+      let v = sph(dx / rx * 0.9, (y + 0.5 - cy) / (ry + 4) * 0.7) + 0.2 + (((x * 3 + y) % 5 === 0) ? -0.3 : 0);
       set(x, y, sh(HR, v));
     }
   } else if (bd === 'stub') {
@@ -1100,8 +1100,9 @@ function randomTownsfolk(seed) {
   const r = rng(seed), pick = a => a[Math.floor(r() * a.length)];
   const fac = pick(['podmoste', 'podmoste', 'holm', 'strazha', 'teni', 'volnye']);
   const female = r() < 0.45;
-  const clothBy = {podmoste: [['shirt', 'linen', 'brown'], ['shawl', 'brown', 'green'], ['rags', 'olive', 'linen']],
-    holm: [['velvet', 'cherry'], ['coat', 'gold'], ['coat', 'black']], strazha: [['guard', 'steel']],
+  // одежда всегда несёт цвет своей фракции (арт-гид 2.2), чтобы клиента узнавали с первого взгляда
+  const clothBy = {podmoste: [['shirt', 'darkgreen', 'linen'], ['shawl', 'brown', 'green'], ['rags', 'green', 'olive'], ['vest', 'linen', 'darkgreen']],
+    holm: [['velvet', 'gold'], ['coat', 'gold'], ['velvet', 'cherry']], strazha: [['guard', 'steel']],
     teni: [['vest', 'linen', 'purple'], ['coat', 'purple']], volnye: [['apron', 'rust', 'leather'], ['shirt', 'rust', 'linen']]};
   const cl = pick(clothBy[fac]);
   const c = {id: 'rnd' + seed, faction: fac, seed: seed % 9, skin: r() < 0.3 ? 'tan' : 'fair',
@@ -1114,7 +1115,10 @@ function randomTownsfolk(seed) {
   if (!female && r() < 0.2) c.headwear = {type: fac === 'holm' ? 'hat' : 'cap', ramp: fac === 'holm' ? 'darkfur' : 'brown'};
   if (fac === 'podmoste' && r() < 0.8) c.acc.push('charm');
   if (fac === 'holm' && r() < 0.5) c.acc.push('silver');
-  c.name = FACTIONS[fac].name;
+  const roles = {podmoste: female ? ['Прачка', 'Торговка', 'Рыбачка'] : ['Грузчик', 'Лодочник', 'Рыбак'],
+    holm: female ? ['Служанка с Холма', 'Купчиха'] : ['Приказчик', 'Слуга с Холма'], strazha: female ? ['Стражница'] : ['Стражник', 'Мытник'],
+    teni: female ? ['Скупщица', 'Воровка'] : ['Скупщик', 'Вор'], volnye: female ? ['Листовщица', 'Подмастерье'] : ['Подмастерье', 'Студент-законник']};
+  c.name = pick(roles[fac]);
   return c;
 }
 
