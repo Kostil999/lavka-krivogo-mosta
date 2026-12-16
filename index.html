@@ -1,0 +1,1042 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0d0b10">
+<title>Лавка у Кривого моста</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;600&family=PT+Sans:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#0d0b10; --panel:#1a1622; --panel2:#262033; --line:#3a2546;
+  --text:#e8e2d6; --dim:#8e8794; --gold:#c9a65a; --copper:#e08a3c; --flame:#f4c25a;
+  --podmoste:#6c8a45; --holm:#c9a65a; --strazha:#8aa6c1; --teni:#8e6aa8; --volnye:#d9543f;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--text)}
+body{font-family:"PT Sans",system-ui,sans-serif;font-size:16px;line-height:1.4;
+  padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom);overflow-x:hidden}
+.wrap{max-width:480px;margin:0 auto;padding:12px}
+h1,h2,.px{font-family:"Pixelify Sans","PT Sans",monospace;font-weight:600;letter-spacing:.5px}
+h1{font-size:26px;margin:6px 0 2px;color:var(--flame);text-shadow:2px 2px 0 #4a2e20}
+.sub{color:var(--dim);margin:0 0 12px;font-size:15px}
+h2{font-size:20px;margin:22px 0 8px;color:var(--copper)}
+p{margin:6px 0}
+.card{background:var(--panel);border:2px solid var(--line);padding:10px;margin:8px 0}
+canvas{image-rendering:pixelated;image-rendering:crisp-edges;display:block}
+.stage{margin:0 -12px;background:#0d0b10;border-top:2px solid var(--line);border-bottom:2px solid var(--line)}
+#scene{margin:0 auto;touch-action:manipulation;cursor:pointer}
+.btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+button{font-family:"Pixelify Sans","PT Sans",monospace;font-size:16px;min-height:44px;min-width:44px;
+  padding:8px 12px;background:#4a2e20;color:var(--text);border:2px solid #9a6a3c;
+  box-shadow:inset 0 -3px 0 #2e1d17;cursor:pointer;flex:1 1 auto}
+button:active{transform:translateY(1px);box-shadow:none}
+button.on{background:#7a3b1e;border-color:var(--flame)}
+.pal{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.sw{background:var(--panel2);padding:4px;font-size:12px;line-height:1.2;min-width:0}
+.sw b{display:block;height:28px;margin-bottom:4px;border:1px solid #0d0b10}
+.sw span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ramp{display:flex;align-items:center;gap:6px;margin:4px 0;font-size:13px}
+.ramp i{display:inline-block;width:22px;height:22px;border:1px solid #0d0b10}
+.ramp em{font-style:normal;color:var(--dim);min-width:92px}
+.items{display:grid;grid-template-columns:repeat(auto-fill,minmax(100px,1fr));gap:8px}
+.item{background:var(--panel2);border:2px solid transparent;padding:6px;text-align:center;cursor:pointer;min-height:44px}
+.item.sel{border-color:var(--flame)}
+.item canvas{margin:0 auto 4px}
+.item .nm{font-size:13px;line-height:1.2}
+.item .pr{font-family:"PT Sans",sans-serif;font-weight:700;font-size:20px;color:var(--flame)}
+#desc{min-height:66px}
+.busts{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.bust{background:var(--panel2);padding:4px 2px;text-align:center;font-size:13px}
+.bust canvas{margin:0 auto 4px}
+.note{color:var(--dim);font-size:14px}
+.big{font-family:"Pixelify Sans",monospace;font-size:22px;color:var(--flame)}
+.num{font-family:"PT Sans",sans-serif;font-weight:700;font-size:22px;color:var(--flame)}
+footer{color:var(--dim);font-size:13px;text-align:center;margin:24px 0 12px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Лавка у Кривого моста</h1>
+  <p class="sub">Витрина спрайтов и проверка пиксельного движка. Этап 2.</p>
+
+  <h2>Сцена: свет и тень</h2>
+  <div class="stage"><canvas id="scene" aria-label="Лавка ночью"></canvas></div>
+  <div class="card">
+    <div class="btns" style="margin-top:0">
+      <button id="bShut">Ставни</button>
+      <button id="bLamp" class="on">Фонарь</button>
+      <button id="bLight" class="on">Свет</button>
+      <button id="bCust">Клиент</button>
+    </div>
+    <p class="note">Нажми на окно, чтобы поднять или опустить ставни, на колокольчик, чтобы качнуть его. Кнопка "Свет" выключает проход света и показывает спрайты в ровных цветах.</p>
+  </div>
+
+  <h2>Палитра, <span style="font-family:'PT Sans',sans-serif;font-weight:700">32</span> цвета</h2>
+  <div class="card"><div class="pal" id="pal"></div></div>
+  <div class="card" id="ramps"></div>
+
+  <h2>Товары</h2>
+  <div class="card">
+    <div class="items" id="items"></div>
+    <div id="desc" class="note" style="margin-top:10px">Нажми на товар, чтобы прочитать описание.</div>
+  </div>
+
+  <h2>Клиенты: слои и перекраска</h2>
+  <div class="card">
+    <div class="busts" id="busts"></div>
+    <div class="btns"><button id="bSigns">Признаки Шёпота</button></div>
+    <p class="note">Одна заготовка тела, разные причёски, платок и борода. Одежда перекрашивается в рампу фракции. Признаки Шёпота: руна на виске, медные зрачки, застывшая улыбка, замирание с рывком.</p>
+  </div>
+
+  <h2>Шрифты</h2>
+  <div class="card">
+    <canvas id="font"></canvas>
+    <p class="big" style="margin-top:10px">Pixelify Sans: заголовки</p>
+    <p class="num">PT Sans жирный: 1500 монет, 35, 45</p>
+    <p>PT Sans для обычного текста: реплики, описания, записки Наставника.</p>
+  </div>
+
+  <footer>Графика нарисована кодом из строковых карт. Без внешних картинок.</footer>
+</div>
+
+<script>
+'use strict';
+/* ================= ПАЛИТРА ================= */
+const PAL = {
+  '0':['#0d0b10','Сажа'],            '1':['#1a1622','Ночная тень'],
+  '2':['#262033','Сумрак'],          'n':['#1f2a44','Глубокая синь'],
+  'N':['#2f4266','Ночная синь'],     'b':['#4d6a8c','Сталь'],
+  'B':['#8aa6c1','Светлая сталь'],   'w':['#2e1d17','Морёный дуб'],
+  'W':['#4a2e20','Дуб'],             'o':['#6e4428','Сосна'],
+  'O':['#9a6a3c','Охра'],            'c':['#7a3b1e','Тёмная медь'],
+  'C':['#b5602e','Медь'],            'k':['#e08a3c','Светлая медь'],
+  'y':['#f4c25a','Пламя'],           'Y':['#fff1b8','Сердце пламени'],
+  'r':['#5c1d1f','Сургуч'],          'R':['#9c2f2a','Ржавь'],
+  'p':['#d9543f','Алый'],            'g':['#1f2f22','Тина'],
+  'G':['#3b5232','Болото'],          'l':['#6c8a45','Мох'],
+  'L':['#a7bd6a','Ряска'],           'v':['#3a2546','Тёмный лиловый'],
+  'V':['#644078','Лиловый'],         'h':['#c9a65a','Бледное золото'],
+  'H':['#efe0a8','Пергамент'],       's':['#8c5a43','Кожа в тени'],
+  'S':['#d29b74','Кожа'],            'q':['#57525e','Камень'],
+  'Q':['#8e8794','Светлый камень'],  'x':['#e8e2d6','Белила']
+};
+const PAL_KEYS = Object.keys(PAL);
+const PALRGB = {}; const RGB2KEY = new Map();
+for (const k of PAL_KEYS) {
+  const n = parseInt(PAL[k][0].slice(1), 16);
+  PALRGB[k] = [n >> 16, (n >> 8) & 255, n & 255];
+  RGB2KEY.set(n, k);
+}
+// Ступени света: на шаг темнее и на шаг светлее (тёплый свет огня)
+const DARKER = {'0':'0','1':'0','2':'1','n':'1','N':'n','b':'N','B':'b','w':'0','W':'w','o':'W','O':'o',
+  'c':'w','C':'c','k':'C','y':'k','Y':'y','r':'w','R':'r','p':'R','g':'1','G':'g','l':'G','L':'l',
+  'v':'1','V':'v','h':'O','H':'h','s':'W','S':'s','q':'2','Q':'q','x':'Q'};
+const LIGHTER = {'0':'1','1':'2','2':'q','n':'N','N':'b','b':'B','B':'x','w':'W','W':'o','o':'O','O':'k',
+  'c':'C','C':'k','k':'y','y':'Y','Y':'Y','r':'R','R':'p','p':'k','g':'G','G':'l','l':'L','L':'H',
+  'v':'V','V':'Q','h':'H','H':'x','s':'S','S':'H','q':'Q','Q':'x','x':'x'};
+const EMISSIVE = new Set(['Y','y']);
+const RAMPS = [
+  ['Ночь', '0','1','2','q','Q','x'],
+  ['Синь и сталь', 'n','N','b','B'],
+  ['Дерево', 'w','W','o','O'],
+  ['Медь и огонь', 'c','C','k','y','Y'],
+  ['Сургуч и ржавь', 'r','R','p'],
+  ['Болото', 'g','G','l','L'],
+  ['Тени', 'v','V'],
+  ['Золото Холма', 'h','H'],
+  ['Кожа', 's','S']
+];
+const FACTIONS = {
+  podmoste:{name:'Подмостье', ramp:['l','G','g'], css:'var(--podmoste)'},
+  holm:{name:'Холм', ramp:['H','h','O'], css:'var(--holm)'},
+  strazha:{name:'Стража', ramp:['B','b','N'], css:'var(--strazha)'},
+  teni:{name:'Тени', ramp:['V','v','1'], css:'var(--teni)'},
+  volnye:{name:'Вольные', ramp:['p','R','r'], css:'var(--volnye)'},
+  mentor:{name:'Наставник', ramp:['Q','q','2'], css:'var(--dim)'}
+};
+const HAIRS = {brown:['o','W','w'], red:['k','C','c'], grey:['x','Q','q'], black:['q','2','1'], blond:['H','h','O']};
+const SKINS = {fair:['S','s'], tan:['O','o']};
+
+/* ================= ДВИЖОК СПРАЙТОВ ================= */
+let SPR_ID = 0;
+function S(name, rows) {
+  const w = rows[0].length;
+  rows.forEach((r, i) => {
+    if (r.length !== w) throw new Error('Спрайт ' + name + ': строка ' + i + ' длиной ' + r.length + ', ожидалось ' + w);
+    for (const ch of r) if (ch !== '.' && !PAL[ch]) throw new Error('Спрайт ' + name + ': нет цвета ' + ch);
+  });
+  return {name, w, h: rows.length, rows, id: ++SPR_ID};
+}
+function grid(w, h) { return Array.from({length: h}, () => Array(w).fill('.')); }
+function fromGrid(name, g) { return S(name, g.map(r => r.join(''))); }
+// Внешний контур цветом ch вокруг непрозрачных пикселей (второй проход, без цепной реакции)
+function addOutline(g, ch = '1') {
+  const h = g.length, w = g[0].length, mark = [];
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    if (g[y][x] !== '.') continue;
+    const n = (yy, xx) => yy >= 0 && xx >= 0 && yy < h && xx < w && g[yy][xx] !== '.';
+    if (n(y - 1, x) || n(y + 1, x) || n(y, x - 1) || n(y, x + 1)) mark.push([y, x]);
+  }
+  for (const [y, x] of mark) g[y][x] = ch;
+  return g;
+}
+function toGrid(sp) { return sp.rows.map(r => r.split('')); }
+// Наложение слоёв: непрозрачные пиксели верхнего слоя заменяют нижние
+function overlay(name, base, ...layers) {
+  const g = toGrid(base);
+  for (const L of layers) if (L) L.rows.forEach((r, y) => { for (let x = 0; x < r.length; x++) if (r[x] !== '.' && g[y] && x < base.w) g[y][x] = r[x]; });
+  return fromGrid(name, g);
+}
+// Сдвиг строк для качания (колокольчик): смещение растёт от точки подвеса
+function shear(sp, k, pivot = 0) {
+  const pad = Math.ceil(Math.abs(k) * sp.h) + 1;
+  const g = grid(sp.w + pad * 2, sp.h);
+  sp.rows.forEach((r, y) => {
+    const off = Math.round((y - pivot) * k);
+    for (let x = 0; x < sp.w; x++) if (r[x] !== '.') g[y][x + pad + off] = r[x];
+  });
+  const out = fromGrid(sp.name + '~' + k, g); out.pad = pad; return out;
+}
+const SPR_CACHE = new Map();
+function mapKey(map) { if (!map) return ''; return Object.keys(map).sort().map(k => k + map[k]).join(''); }
+function sprCanvas(sp, opt = {}) {
+  const key = sp.id + '|' + mapKey(opt.map) + '|' + (opt.flip ? 1 : 0);
+  let c = SPR_CACHE.get(key);
+  if (c) return c;
+  c = document.createElement('canvas'); c.width = sp.w; c.height = sp.h;
+  const cx = c.getContext('2d'); const img = cx.createImageData(sp.w, sp.h); const d = img.data;
+  for (let y = 0; y < sp.h; y++) {
+    const r = sp.rows[y];
+    for (let x = 0; x < sp.w; x++) {
+      let ch = r[opt.flip ? sp.w - 1 - x : x];
+      if (ch === '.') continue;
+      if (opt.map && opt.map[ch]) ch = opt.map[ch];
+      const rgb = PALRGB[ch]; const i = (y * sp.w + x) * 4;
+      d[i] = rgb[0]; d[i + 1] = rgb[1]; d[i + 2] = rgb[2]; d[i + 3] = 255;
+    }
+  }
+  cx.putImageData(img, 0, 0); SPR_CACHE.set(key, c); return c;
+}
+function draw(ctx, sp, x, y, opt) { ctx.drawImage(sprCanvas(sp, opt), Math.round(x), Math.round(y)); }
+const SIL = {}; PAL_KEYS.forEach(k => SIL[k] = '0');
+function px(ctx, x, y, ch) { ctx.fillStyle = PAL[ch][0]; ctx.fillRect(x, y, 1, 1); }
+function rect(ctx, x, y, w, h, ch) { ctx.fillStyle = PAL[ch][0]; ctx.fillRect(x, y, w, h); }
+const BAYER = [0,8,2,10,12,4,14,6,3,11,1,9,15,7,13,5].map(v => (v + 0.5) / 16);
+function bayer(x, y) { return BAYER[(y & 3) * 4 + (x & 3)]; }
+// Дизеринг: доля t цвета b поверх a
+function dither(ctx, x0, y0, w, h, a, b, tFn) {
+  for (let y = y0; y < y0 + h; y++) for (let x = x0; x < x0 + w; x++) px(ctx, x, y, tFn(x, y) > bayer(x, y) ? b : a);
+}
+function rng(seed) { return function () { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+
+/* Проход света: перекраска ступенями палитры, с дизерингом Байера */
+function lightPass(ctx, W, H, lights, ambientFn, shadow, smooth) {
+  const img = ctx.getImageData(0, 0, W, H); const d = img.data;
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const i = (y * W + x) * 4;
+    const key = RGB2KEY.get((d[i] << 16) | (d[i + 1] << 8) | d[i + 2]);
+    if (!key || EMISSIVE.has(key)) continue;
+    let v = ambientFn(x, y);
+    for (const L of lights) {
+      if (L.i <= 0) continue;
+      const dx = x - L.x, dy = y - L.y, dd = dx * dx + dy * dy;
+      if (dd < L.r * L.r) v += L.i * (1 - Math.sqrt(dd) / L.r);
+    }
+    if (shadow) v -= shadow[y * W + x] * 0.45;
+    const k = v * 3 + (smooth && smooth[y * W + x] ? 0 : (bayer(x, y) - 0.5) * 0.9);
+    const steps = k < 0.6 ? -2 : k < 1.6 ? -1 : k < 2.6 ? 0 : 1;
+    if (!steps) continue;
+    let c = key;
+    if (steps < 0) { c = DARKER[c]; if (steps === -2) c = DARKER[c]; } else c = LIGHTER[c];
+    const rgb = PALRGB[c]; d[i] = rgb[0]; d[i + 1] = rgb[1]; d[i + 2] = rgb[2];
+  }
+  ctx.putImageData(img, 0, 0);
+}
+function castShadow(mask, W, H, sp, x, y) {
+  for (let yy = 0; yy < sp.h; yy++) for (let xx = 0; xx < sp.w; xx++) {
+    if (sp.rows[yy][xx] === '.') continue;
+    const X = x + xx, Y = y + yy;
+    if (X >= 0 && Y >= 0 && X < W && Y < H) mask[Y * W + X] = 1;
+  }
+}
+
+/* ================= ПИКСЕЛЬНЫЙ ШРИФТ 5x7 ================= */
+const FONT_SRC = {
+'А':'.###. #...# #...# ##### #...# #...# #...#','Б':'##### #.... #.... ####. #...# #...# ####.',
+'В':'####. #...# #...# ####. #...# #...# ####.','Г':'##### #.... #.... #.... #.... #.... #....',
+'Д':'.###. .#.#. .#.#. .#.#. .#.#. ##### #...#','Е':'##### #.... #.... ####. #.... #.... #####',
+'Ё':'.#.#. ##### #.... ####. #.... #.... #####','Ж':'#.#.# #.#.# .###. ..#.. .###. #.#.# #.#.#',
+'З':'.###. #...# ....# ..##. ....# #...# .###.','И':'#...# #...# #..## #.#.# ##..# #...# #...#',
+'Й':'.#.#. #...# #..## #.#.# ##..# #...# #...#','К':'#...# #..#. #.#.. ##... #.#.. #..#. #...#',
+'Л':'..### .#..# .#..# .#..# .#..# .#..# #...#','М':'#...# ##.## #.#.# #.#.# #...# #...# #...#',
+'Н':'#...# #...# #...# ##### #...# #...# #...#','О':'.###. #...# #...# #...# #...# #...# .###.',
+'П':'##### #...# #...# #...# #...# #...# #...#','Р':'####. #...# #...# ####. #.... #.... #....',
+'С':'.###. #...# #.... #.... #.... #...# .###.','Т':'##### ..#.. ..#.. ..#.. ..#.. ..#.. ..#..',
+'У':'#...# #...# #...# .#### ....# #...# .###.','Ф':'..#.. .###. #.#.# #.#.# #.#.# .###. ..#..',
+'Х':'#...# #...# .#.#. ..#.. .#.#. #...# #...#','Ц':'#..#. #..#. #..#. #..#. #..#. ##### ....#',
+'Ч':'#...# #...# #...# .#### ....# ....# ....#','Ш':'#.#.# #.#.# #.#.# #.#.# #.#.# #.#.# #####',
+'Щ':'#.#.# #.#.# #.#.# #.#.# #.#.# ##### ....#','Ъ':'##... .#... .#... .###. .#..# .#..# .###.',
+'Ы':'#...# #...# #...# ##..# #.#.# #.#.# ##..#','Ь':'#.... #.... #.... ####. #...# #...# ####.',
+'Э':'.###. #...# ....# ..### ....# #...# .###.','Ю':'#..#. #.#.# #.#.# ###.# #.#.# #.#.# #..#.',
+'Я':'.#### #...# #...# .#### ..#.# .#..# #...#',
+'0':'.###. #..## #.#.# #.#.# #.#.# ##..# .###.','1':'..#.. .##.. ..#.. ..#.. ..#.. ..#.. .###.',
+'2':'.###. #...# ....# ...#. ..#.. .#... #####','3':'####. ....# ....# .###. ....# ....# ####.',
+'4':'...#. ..##. .#.#. #..#. ##### ...#. ...#.','5':'##### #.... ####. ....# ....# #...# .###.',
+'6':'.###. #.... #.... ####. #...# #...# .###.','7':'##### ....# ...#. ..#.. .#... .#... .#...',
+'8':'.###. #...# #...# .###. #...# #...# .###.','9':'.###. #...# #...# .#### ....# ....# .###.',
+'.':'..... ..... ..... ..... ..... ..... ..#..',',':'..... ..... ..... ..... ..... ..#.. .#...',
+':':'..... ..#.. ..#.. ..... ..#.. ..#.. .....','!':'..#.. ..#.. ..#.. ..#.. ..#.. ..... ..#..',
+'?':'.###. #...# ....# ...#. ..#.. ..... ..#..','-':'..... ..... ..... .###. ..... ..... .....',
+'+':'..... ..#.. ..#.. ##### ..#.. ..#.. .....','%':'##..# ##.#. ...#. ..#.. .#... .#.## #..##',
+'/':'....# ...#. ...#. ..#.. .#... .#... #....','(':'...#. ..#.. .#... .#... .#... ..#.. ...#.',
+')':'.#... ..#.. ...#. ...#. ...#. ..#.. .#...'
+};
+const FONT = {};
+for (const ch in FONT_SRC) {
+  const rows = FONT_SRC[ch].split(' ');
+  let x0 = 5, x1 = -1;
+  rows.forEach(r => { for (let x = 0; x < 5; x++) if (r[x] === '#') { x0 = Math.min(x0, x); x1 = Math.max(x1, x); } });
+  FONT[ch] = {rows, x0, w: x1 - x0 + 1};
+}
+function textWidth(s) {
+  let w = 0;
+  for (const ch of s.toUpperCase()) w += ch === ' ' ? 3 : (FONT[ch] ? FONT[ch].w + 1 : 4);
+  return Math.max(0, w - 1);
+}
+function drawText(ctx, s, x, y, ch, shadowCh) {
+  if (shadowCh) drawText(ctx, s, x + 1, y + 1, shadowCh);
+  ctx.fillStyle = PAL[ch][0];
+  for (const c of s.toUpperCase()) {
+    const g = FONT[c];
+    if (c === ' ' || !g) { x += c === ' ' ? 3 : 4; continue; }
+    g.rows.forEach((r, yy) => { for (let xx = g.x0; xx < g.x0 + g.w; xx++) if (r[xx] === '#') ctx.fillRect(x + xx - g.x0, y + yy, 1, 1); });
+    x += g.w + 1;
+  }
+}
+
+/* ================= СПРАЙТЫ ================= */
+const SP = {};
+SP.bread = S('bread', [
+'................','................','................',
+'....11111111....',
+'...1OkkkOOOO1...',
+'..1OkyykkOOOo1..',
+'.1OkykkOkkOOOo1.',
+'.1OkkkOkkOkOoo1.',
+'.1OOkOkkOkOooW1.',
+'.1oOOkkOkOoooW1.',
+'.1WoOOOOOooooW1.',
+'..1WWooooooWW1..',
+'...11WWWWWW11...',
+'.....111111.....',
+'................','................']);
+SP.potion = S('potion', [
+'................',
+'......1111......',
+'.....1lLll1.....',
+'.....1Glll1.....',
+'......1oO1......',
+'......1BN1......',
+'......1BN1......',
+'.....1BNnN1.....',
+'....1BpppRN1....',
+'...1BpkpppRr1...',
+'...1pkHpppRr1...',
+'...1pkppppRr1...',
+'...1ppppRRrr1...',
+'....1RRRrrr1....',
+'.....111111.....',
+'................']);
+SP.tobacco = S('tobacco', [
+'................','................','................',
+'..111111111111..',
+'..1OOOOOOOOOo1..',
+'..1OHHHHHHHHW1..',
+'..1OHoHooHoHW1..',
+'..1OHHHHHHHHW1..',
+'..1oOOOrrrOOW1..',
+'..1oOOrRprOoW1..',
+'..1oOOrrrrOoW1..',
+'..1ooOOrrOooW1..',
+'..1WoooooooWW1..',
+'..111111111111..',
+'................','................']);
+SP.token = S('token', [
+'................','................',
+'.....111111.....',
+'...11kkkkCC11...',
+'..1kkCCCCCCCc1..',
+'..1kCCCyCCCCc1..',
+'.1kCCCykyCCCCc1.',
+'.1kCCCCyCCCCCc1.',
+'.1kCCCykyCCCcc1.',
+'.1CCCCCyCCCCcc1.',
+'.1CCCCCyCCCccc1.',
+'..1CCCCyCCccc1..',
+'..1cCCCcccccw1..',
+'...11cccccc11...',
+'.....111111.....',
+'................']);
+SP.charm = S('charm', [
+'.....111111.....',
+'....1o1111o1....',
+'....1o1..1o1....',
+'....1o1..1o1....',
+'.....1o11o1.....',
+'......1oo1......',
+'....11111111....',
+'....1kkkkkC1....',
+'....1kCcCCc1....',
+'....1kCCcCc1....',
+'....1kCcCCc1....',
+'....1kCCcCc1....',
+'....1Cccccw1....',
+'....11111111....',
+'................','................']);
+SP.watch = S('watch', [
+'................',
+'......1111......',
+'......1kC1......',
+'.....111111.....',
+'...11kkkkCC11...',
+'..1kCxxxxxxCc1..',
+'.1kCxxx1xxxxCc1.',
+'.1kxxxx1xxxxxc1.',
+'.1kxxxx11111xc1.',
+'.1kxxxxxxxxxxc1.',
+'.1CxxxxxxxxxQc1.',
+'..1CQxxxxxxQc1..',
+'..1cCQQQQQQcc1..',
+'...11cccccc11...',
+'.....111111.....',
+'................']);
+SP.bell = S('bell', [
+'.......11.......',
+'......1kC1......',
+'......1111......',
+'.....1kkCc1.....',
+'....1kyCCCc1....',
+'....1kyCCCc1....',
+'....1kCCCCc1....',
+'...1kyCCCCcc1...',
+'...1kCCCCCcc1...',
+'..1kkCCCCCccc1..',
+'.1kkkkCCCCcccc1.',
+'.11111111111111.',
+'......1cc1......',
+'.......11.......',
+'................','................']);
+SP.lantern = S('lantern', [
+'......1111......',
+'......1..1......',
+'......1111......',
+'.......11.......',
+'.....1kkCc1.....',
+'....1kkCCCc1....',
+'...1kCCCCCCc1...',
+'...1111111111...',
+'...1Ckkkkkkc1...',
+'...1Ckkyykkc1...',
+'...1Ckyyyykc1...',
+'...1Ckyyyykc1...',
+'...1Ckyyyykc1...',
+'...1Ckyyyykc1...',
+'...1Ckyyyykc1...',
+'...1Ckkyykkc1...',
+'...1Ckkkkkkc1...',
+'...1111111111...',
+'....1kCCCCc1....',
+'.....1Cccc1.....',
+'......1111......']);
+SP.candle = S('candle', [
+'...1....',
+'..1HH1..',
+'.1xHHh1.',
+'.1xHHh1.',
+'.1HHHh1.',
+'.1xHhh1.',
+'.1HHHh1.',
+'.1HHhh1.',
+'1kkCCCc1',
+'.1cccc1.',
+'..1111..']);
+SP.flame = [
+  S('flame0', ['.Y..', '.YY.', 'yYYy', 'yYYy', '.yy.']),
+  S('flame1', ['..Y.', '.YY.', 'yYYy', 'yYYy', '.yy.']),
+  S('flame2', ['.YY.', '.YY.', 'yYYy', 'yYYy', '.yy.'])
+];
+(function () {
+  const r = ['................', '.......11.......', '......1B1.......'];
+  for (let i = 0; i < 15; i++) r.push('......1BQ1......');
+  r.push('...1111111111...', '...1kkkCCCCc1...', '...1111cc1111...');
+  for (let i = 0; i < 7; i++) r.push(i % 2 ? '......1oW1......' : '......1Wo1......');
+  r.push('.....1kCCc1.....', '.....1Cccc1.....', '......1111......', '................');
+  SP.dagger = S('dagger', r);
+  const s = ['................', '.......11.......', '......1B1.......', '......1BQ1......',
+    '.....1BQQq1.....', '.....1BQQq1.....', '....1BQQQqq1....', '....1BQQQqq1....', '....1BQQQqq1....',
+    '.....1BQqq1.....', '.....1BQqq1.....', '......1Bq1......', '.....1kCCc1.....', '.....1Cccc1.....',
+    '..111111111111..', '..1oOOOOOOOOW1..', '..111111111111..'];
+  for (let i = 0; i < 29; i++) s.push(i % 9 === 4 ? '......1cC1......' : '......1oW1......');
+  s.push('......1111......', '................');
+  SP.spear = S('spear', s);
+})();
+// Генераторы для крупных вещей 2x2
+SP.cheese = (function () {
+  const g = grid(32, 32), cx = 15.5, top = 9, side = 9, rx = 13, ry = 6;
+  for (let y = 0; y < 32; y++) for (let x = 0; x < 32; x++) {
+    const u = (x - cx) / rx;
+    if (Math.abs(u) > 1) continue;
+    const e = Math.sqrt(1 - u * u) * ry;
+    const yTop = top + ry - e, yBot = top + ry + e + side;
+    if (y < yTop || y > yBot) continue;
+    const onTop = y <= top + ry + e;
+    let ch;
+    if (onTop) ch = (u < -0.3 && y < top + ry) ? 'H' : 'h';
+    else ch = u < -0.5 ? 'p' : u < 0.4 ? 'R' : 'r';
+    if (onTop && y > top + ry + e - 1) ch = 'O';
+    g[y][x] = ch;
+  }
+  // вырезанный клин показывает сыр внутри
+  for (let y = 10; y < 32; y++) for (let x = 18; x < 32; x++) {
+    if (g[y][x] === '.') continue;
+    if (x - 18 > (y - 10) * 1.1 && y < 25) g[y][x] = (y < 15) ? '.' : (x > 26 ? 'h' : 'H');
+  }
+  addOutline(g);
+  // дырочки
+  [[22, 18], [25, 21], [21, 22]].forEach(([x, y]) => { if (g[y][x] !== '.' && g[y][x] !== '1') { g[y][x] = 'O'; } });
+  return fromGrid('cheese', g);
+})();
+SP.box = (function () {
+  const g = grid(32, 32);
+  const R = (x, y, w, h, c) => { for (let j = y; j < y + h; j++) for (let i = x; i < x + w; i++) g[j][i] = c; };
+  R(3, 6, 26, 22, '1');                 // контур
+  R(4, 7, 24, 7, '2');                  // крышка
+  R(4, 7, 24, 1, 'q');                  // блик крышки
+  R(4, 14, 24, 1, '1');                 // щель
+  R(4, 15, 24, 12, '1');                // корпус
+  for (let y = 15; y < 27; y++) for (let x = 4; x < 28; x++) g[y][x] = (x + y * 3) % 7 === 0 ? 'v' : (x < 8 ? '2' : '1');
+  for (let x = 4; x < 28; x++) g[15][x] = '2';
+  // железные углы
+  [[4, 7], [24, 7], [4, 23], [24, 23]].forEach(([x, y]) => { R(x, y, 4, 4, 'q'); g[y][x] = 'Q'; g[y + 1][x + 1] = 'Q'; g[y + 3][x + 3] = '2'; });
+  // восковая печать с перечёркнутым знаком
+  R(13, 12, 6, 6, 'R'); g[12][13] = '.'; g[12][18] = '.'; g[17][13] = '.'; g[17][18] = '.';
+  R(14, 13, 4, 4, 'p'); g[13][14] = 'k';
+  g[14][15] = 'r'; g[15][16] = 'r'; g[16][15] = 'r'; g[14][16] = 'r';
+  for (let i = 0; i < 4; i++) g[13 + i][14 + i] = 'r';
+  // тень снизу
+  R(4, 27, 24, 1, '0');
+  // контур поверх прозрачных углов печати
+  [[13, 12], [18, 12], [13, 17], [18, 17]].forEach(([x, y]) => g[y][x] = (y < 14 ? '2' : '1'));
+  return fromGrid('box', g);
+})();
+
+/* Клиенты: заготовка и слои */
+SP.bust = S('bust', [
+'................................',
+'................................',
+'................................',
+'...........1111111111...........',
+'.........11SSSSSSSSSS11.........',
+'........1SSSSSSSSSSSSSs1........',
+'.......1SSSSSSSSSSSSSSss1.......',
+'.......1SSSSSSSSSSSSSSss1.......',
+'.......1SSSSSSSSSSSSSSss1.......',
+'......1sSSSSSSSSSSSSSSsss1......',
+'......1sSSSSSSSSSSSSSSsss1......',
+'.......1SSSSSSSSSSSSSSss1.......',
+'.......1SSSSSSSSSSSSSSss1.......',
+'.......1SSSSSSSSSSSSSsss1.......',
+'........1SSSSSSSSSSSsss1........',
+'.........1SSSSSSSSSsss1.........',
+'..........11SSSSSSss11..........',
+'............1SSSsss1............',
+'............1sSSsss1............',
+'........1111BBBbbbbb1111........',
+'.....111BBBBBBBbbbbbbbNN111.....',
+'....1BBBBBBBBBbbbbbbbbbbNNN1....',
+'...1BBBBBBBBBBbbbbbbbbbbNNNN1...',
+'..1BBBBBBBBBBBbbbbbbbbbbNNNNN1..',
+'..1BBBBBBBBBBBbbbbbbbbbbNNNNN1..',
+'.1BBBBBBBBBBBBbbbbbbbbbbNNNNNN1.',
+'.1BBBBBBBBBBBBbbNbbbbbbbNNNNNN1.',
+'.1BBBBBBBBBBBBbbNbbbbbbbNNNNNN1.',
+'.1BbBBBBBBBBBBbbNbbbbbbbNNNNbN1.',
+'.1BbBBBBBBBBBBbbNbbbbbbbNNNNbN1.',
+'.1BbBBBBBBBBBBbbNbbbbbbbNNNNbN1.',
+'.1BbBBBBBBBBBBbbNbbbbbbbNNNNbN1.',
+'.1BbBBBBBBBBBBbbNbbbbbbbNNNNbN1.',
+'.1BbBBBBBBBBBBbbNbbbbbbbNNNNbN1.',
+'.1BbBBBBBBBBBBbbNbbbbbbbNNNNbN1.',
+'.1BbBBBBBBBBBBbbNbbbbbbbNNNNbN1.',
+'.1BbBBBBBBBBBBbbNbbbbbbbNNNNbN1.',
+'.1BbBBBBBBBBBBbbNbbbbbbbNNNNbN1.',
+'.1BbBBBBBBBBBBbbNbbbbbbbNNNNbN1.',
+'.1BbBBBBBBBBBBbbNbbbbbbbNNNNbN1.']);
+const E32 = '................................';
+function layer(name, top, rows) { const r = []; for (let i = 0; i < 40; i++) r.push(i >= top && i - top < rows.length ? rows[i - top] : E32); return S(name, r); }
+SP.hairShort = layer('hairShort', 2, [
+'...........1111111111...........',
+'.........11oooWWWWWWw11.........',
+'........1ooWWWWWWWWWWww1........',
+'.......1oWWWWWWWWWWWWWww1.......',
+'.......1WWWWw..wWWWWWWww1.......',
+'.......1Ww..........wWww1.......',
+'.......1w............Www1.......',
+'......1w...............ww1......',
+'......1w...............ww1......']);
+SP.kerchief = layer('kerchief', 2, [
+'...........1111111111...........',
+'.........11BBBBBBBBbb11.........',
+'........1BBBBBBBBBBbbbN1........',
+'.......1BBBBBBBBBBBbbbNN1.......',
+'.......1BBBBBBBBBBBbbbNN1.......',
+'.......1Bb111111111111bN1.......',
+'.......1B1............1N1.......',
+'......1BB1............1NN1......',
+'......1BB1............1NN1......',
+'.......1B1............1N1.......',
+'.......1B1............1N1.......',
+'.......1b1............1N1.......',
+'........11............11........']);
+SP.beard = layer('beard', 12, [
+'........1ww............ww1......',
+'........1wW............Ww1......',
+'........1WWWWW....WWWWWWw1......',
+'........1oWWWWWWWWWWWWWw1.......',
+'.........1oWWWWWWWWWWWw1........',
+'..........11WWWWWWWWw11.........',
+'............1WWWWWw1............']);
+
+function bustMap(b) {
+  const m = {};
+  const fr = FACTIONS[b.faction].ramp; m.B = fr[0]; m.b = fr[1]; m.N = fr[2];
+  const hr = HAIRS[b.hairColor || 'brown']; m.o = hr[0]; m.W = hr[1]; m.w = hr[2];
+  const sk = SKINS[b.skin || 'fair']; m.S = sk[0]; m.s = sk[1];
+  return m;
+}
+const BUST_CACHE = new Map();
+function bustSprite(b) {
+  const key = b.hair + '|' + (b.beard ? 1 : 0);
+  let sp = BUST_CACHE.get(key);
+  if (!sp) {
+    // одежда и волосы перекрашиваются раздельно, поэтому платок рисуем в рампе одежды, волосы в рампе волос
+    sp = overlay('bust_' + key, SP.bust, b.beard ? SP.beard : null, b.hair === 'short' ? SP.hairShort : b.hair === 'kerchief' ? SP.kerchief : null);
+    BUST_CACHE.set(key, sp);
+  }
+  return sp;
+}
+// Черты лица рисуются поверх, потому что они анимируются
+function drawBust(ctx, b, x, y, t) {
+  const sig = b.signs || {};
+  let bob = Math.sin(t / 2400 * Math.PI * 2) > 0.35 ? -1 : 0, jx = 0, frozen = false;
+  if (sig.move) {
+    const ph = (t % 5200) / 5200;
+    if (ph > 0.55 && ph < 0.9) { frozen = true; bob = 0; }
+    if (ph >= 0.9 && ph < 0.93) jx = 1; else if (ph >= 0.93 && ph < 0.95) jx = -1;
+  }
+  const m = bustMap(b);
+  const sp = bustSprite(b);
+  const X = Math.round(x + jx), Y = Math.round(y + bob);
+  draw(ctx, sp, X, Y, {map: m});
+  const skinD = m.s, hairD = m.w;
+  const blinkPeriod = 3700 + (b.seed || 0) * 900;
+  const blink = !frozen && (t % blinkPeriod) < 130;
+  const P = (dx, dy, ch) => px(ctx, X + dx, Y + dy, ch);
+  // брови
+  [11, 12, 19, 20].forEach(dx => P(dx, 7, hairD));
+  if (b.hair === 'kerchief') [11, 12, 19, 20].forEach(dx => P(dx, 7, m.W));
+  // глаза
+  if (blink) { [11, 12, 19, 20].forEach(dx => P(dx, 9, skinD)); }
+  else {
+    const pupil = sig.eyes ? ((t % 900) < 450 ? 'k' : 'y') : '1';
+    P(11, 9, 'x'); P(12, 9, pupil); P(19, 9, pupil); P(20, 9, 'x');
+    if (sig.eyes && (t % 2600) < 300) { P(13, 9, 'k'); P(18, 9, 'k'); }
+  }
+  // нос
+  P(16, 11, skinD); P(16, 12, skinD);
+  // рот
+  if (sig.smile) {
+    P(12, 13, 'W'); P(19, 13, 'W'); P(13, 14, 'W'); P(18, 14, 'W');
+    [14, 15, 16, 17].forEach(dx => P(dx, 14, 'x'));
+  } else {
+    [14, 15, 16].forEach(dx => P(dx, 14, b.beard ? 'w' : 'W'));
+  }
+  // руна оберега на виске
+  if (sig.rune) {
+    const glow = (t % 1800) < 900;
+    P(21, 10, 'p'); P(22, 11, glow ? 'H' : 'h'); P(21, 12, 'p'); P(22, 10, 'R'); P(22, 12, 'R');
+  }
+  // оберег на шнурке
+  if (b.charm) { P(13, 19, 'c'); P(18, 19, 'c'); P(14, 20, 'c'); P(17, 20, 'c'); P(15, 21, 'k'); P(16, 21, 'C'); P(15, 22, 'C'); P(16, 22, 'c'); }
+}
+
+/* ================= СЦЕНА ================= */
+const W = 180, H = 132;
+const OPEN = {x: 48, y: 18, w: 85, h: 58};   // проём окна
+const scn = {shut: 1, shutTarget: 1, lamp: true, light: true, bellT: -9999, cust: 0, t: 0};
+const CUSTOMERS = [
+  {faction:'podmoste', hair:'kerchief', skin:'fair', charm:true, seed:1},
+  {faction:'strazha', hair:'short', beard:true, hairColor:'grey', seed:2},
+  {faction:'holm', hair:'short', hairColor:'blond', seed:3},
+  {faction:'podmoste', hair:'short', hairColor:'red', skin:'tan', charm:true, signs:{rune:true, eyes:true, smile:true, move:true}, seed:4},
+  {faction:'mentor', hair:'short', hairColor:'grey', beard:true, seed:5}
+];
+const CUST_NAMES = ['Прачка с Подмостья', 'Стражник', 'Слуга с Холма', 'Грузчик (нашёптанный)', 'Наставник'];
+const STARS = (function () { const r = rng(7), a = []; for (let i = 0; i < 26; i++) a.push([OPEN.x + Math.floor(r() * OPEN.w), OPEN.y + Math.floor(r() * 26), r()]); return a; })();
+const HILL = [[100, 6, 12], [107, 9, 16], [117, 5, 10], [123, 8, 20], [131, 6, 13]];
+const sceneLogical = document.createElement('canvas'); sceneLogical.width = W; sceneLogical.height = H;
+const lctx = sceneLogical.getContext('2d', {willReadFrequently: true});
+const shadowMask = new Uint8Array(W * H);
+const custMask = new Uint8Array(W * H);
+
+function bridgeY(x) { return x < 98 ? Math.round(54 - (x - 48) * 0.08) : Math.round(50 + (x - 98) * 0.06); }
+
+function drawOutside(ctx, t) {
+  const {x: ox, y: oy, w: ow, h: oh} = OPEN;
+  // небо
+  dither(ctx, ox, oy, ow, 34, '0', 'n', (x, y) => (y - oy) / 26);
+  dither(ctx, ox, oy + 26, ow, 8, 'n', 'N', (x, y) => (y - oy - 26) / 10);
+  for (const [sx, sy, ph] of STARS) {
+    const tw = Math.sin(t / 700 + ph * 20) > 0.6;
+    px(ctx, sx, sy, tw ? 'x' : (ph > 0.5 ? 'B' : 'b'));
+  }
+  // луна
+  for (let y = -5; y <= 5; y++) for (let x = -5; x <= 5; x++) {
+    const d = x * x + y * y; const X = 64 + x, Y = 27 + y;
+    if (d <= 16) px(ctx, X, Y, (x + y > 2) ? 'h' : 'H');
+    else if (d <= 30 && bayer(X, Y) < 0.35) px(ctx, X, Y, 'N');
+  }
+  px(ctx, 63, 26, 'h'); px(ctx, 65, 29, 'O');
+  // Подмостье слева, низкие крыши на сваях
+  for (let x = ox; x < 84; x++) {
+    const hgt = 4 + ((x * 7) % 5 === 0 ? 2 : 0) + (x % 11 < 5 ? 2 : 0);
+    rect(ctx, x, 51 - hgt, 1, hgt + 6, '1');
+  }
+  [[52, 46], [61, 47], [73, 46]].forEach(([x, y]) => px(ctx, x, y, (Math.sin(t / 900 + x) > -0.6) ? 'k' : 'c'));
+  // Холм справа
+  for (let x = 92; x < ox + ow; x++) {
+    const base = 47 - Math.round(Math.sin((x - 92) / 14) * 3);
+    rect(ctx, x, base, 1, 60 - base, '1');
+  }
+  for (const [hx, hw, hh] of HILL) {
+    rect(ctx, hx, 46 - hh, hw, hh, '1');
+    px(ctx, hx + Math.floor(hw / 2), 45 - hh, '1');
+    for (let wy = 48 - hh; wy < 44; wy += 4) for (let wx = hx + 1; wx < hx + hw - 1; wx += 3) {
+      if (((wx * 13 + wy * 7) % 5) < 2) px(ctx, wx, wy, ((wx + wy) % 3) ? 'y' : 'k');
+    }
+  }
+  // шпиль Ратуши
+  rect(ctx, 124, 20, 2, 6, '1'); px(ctx, 124, 19, '1'); px(ctx, 125, 23, 'y');
+  // река
+  for (let y = 62; y < oy + oh; y++) for (let x = ox; x < ox + ow; x++) {
+    const rip = ((x + Math.floor(t / 140) * (y % 2 ? 1 : -1) + y * 7) % 13) < 3;
+    px(ctx, x, y, rip ? 'N' : 'n');
+  }
+  // мост с изломом
+  const water = 63;
+  for (let x = ox; x < ox + ow; x++) {
+    const yb = bridgeY(x);
+    px(ctx, x, yb - 3, 'Q'); px(ctx, x, yb - 2, x % 5 === 0 ? '2' : 'q'); px(ctx, x, yb - 1, 'q');
+    rect(ctx, x, yb, 1, 4, x % 6 === 0 ? '2' : 'q'); px(ctx, x, yb + 3, '2');
+    const span = 18, rel = ((x - 40) % span + span) % span, u = (rel - span / 2) / (span / 2);
+    const top = yb + 4, depth = Math.round((water - top) * (1 - Math.sqrt(Math.max(0, 1 - u * u))));
+    if (depth > 0) rect(ctx, x, top, 1, depth, rel < 2 ? 'Q' : 'q');
+    if (depth > 0) px(ctx, x, top + depth - 1, '2');
+  }
+  // тень под мостом на воде
+  for (let x = ox; x < ox + ow; x++) for (let y = water; y < water + 3; y++) if (bayer(x, y) < 0.6 - (y - water) * 0.2) px(ctx, x, y, '0');
+  // фонари на мосту и отражения
+  [56, 80, 104, 126].forEach((lx, i) => {
+    const yb = bridgeY(lx) - 4;
+    px(ctx, lx, yb, 'w'); px(ctx, lx, yb - 1, 'w');
+    const fl = Math.sin(t / 160 + i * 2) > -0.2;
+    px(ctx, lx, yb - 2, fl ? 'Y' : 'y');
+    px(ctx, lx - 1, yb - 2, 'k'); px(ctx, lx + 1, yb - 2, 'k');
+    for (let y = water + 1; y < oy + oh; y += 1) {
+      const wob = Math.round(Math.sin(t / 250 + y * 1.7 + i) * 1);
+      if ((y + Math.floor(t / 180)) % 3 !== 0) px(ctx, lx + wob, y, y < water + 5 ? 'y' : 'k');
+    }
+  });
+  // рыбья голова на шестом пролёте
+  px(ctx, 99, bridgeY(99) - 4, 'Q');
+}
+
+function drawShutter(ctx, open) {
+  const {x: ox, y: oy, w: ow, h: oh} = OPEN;
+  const lift = Math.round(open * oh);
+  if (lift >= oh) return;
+  ctx.save(); ctx.beginPath(); ctx.rect(ox, oy, ow, oh - lift); ctx.clip();
+  for (let py = 0; py < oh + 6; py += 6) {
+    const y = oy + py - lift;
+    rect(ctx, ox, y, ow, 6, 'W');
+    rect(ctx, ox, y, ow, 1, 'o');
+    rect(ctx, ox, y + 5, ow, 1, 'w');
+    for (let x = ox; x < ox + ow; x++) if ((x * 31 + py * 17) % 23 === 0) px(ctx, x, y + 2 + (x % 2), 'w');
+    px(ctx, ox + 3, y + 3, 'q'); px(ctx, ox + ow - 4, y + 3, 'q');
+  }
+  // зарубки прежнего хозяина: девять, восемь, семь
+  const zy = oy + 30 - lift;
+  [9, 8, 7].forEach((n, gi) => { for (let i = 0; i < n; i++) { const zx = ox + 12 + gi * 20 + i * 2; rect(ctx, zx, zy, 1, 4, 'O'); } });
+  // кольцо-ручка
+  const hy = oy + oh - lift - 6;
+  px(ctx, ox + 41, hy, 'q'); px(ctx, ox + 43, hy, 'q'); px(ctx, ox + 42, hy + 1, 'q'); px(ctx, ox + 42, hy - 1, 'Q');
+  ctx.restore();
+  // нижний край ставни
+  rect(ctx, ox, oy + oh - lift - 1, ow, 1, 'w');
+}
+
+function drawInterior(ctx, t) {
+  // стена из досок
+  for (let x = 0; x < W; x++) {
+    const bx = x % 10;
+    rect(ctx, x, 6, 1, 82, bx === 0 ? 'w' : bx === 1 ? 'o' : 'W');
+  }
+  for (let y = 10; y < 86; y += 19) for (let x = 5; x < W; x += 10) px(ctx, x, y, 'q');
+  // балка потолка
+  rect(ctx, 0, 0, W, 6, 'w'); rect(ctx, 0, 5, W, 1, 'W'); rect(ctx, 0, 0, W, 1, '0');
+  // каменная плита пола видна под прилавком не будет, зато есть плинтус
+}
+
+function drawFrame(ctx) {
+  const x0 = 44, y0 = 14, x1 = 137, y1 = 80;
+  rect(ctx, x0 - 1, y0 - 1, x1 - x0 + 2, 1, '0');
+  rect(ctx, x0, y0, x1 - x0, 4, 'o'); rect(ctx, x0, y0, x1 - x0, 1, 'O');
+  rect(ctx, x0, y0, 4, y1 - y0, 'o'); rect(ctx, x0, y0, 1, y1 - y0, 'O');
+  rect(ctx, x1 - 4, y0, 4, y1 - y0, 'W'); rect(ctx, x1 - 1, y0, 1, y1 - y0, 'w');
+  rect(ctx, x0 + 3, y0 + 3, x1 - x0 - 6, 1, 'W');
+  // подоконник
+  rect(ctx, x0 - 4, 76, x1 - x0 + 8, 5, 'o'); rect(ctx, x0 - 4, 76, x1 - x0 + 8, 1, 'O');
+  rect(ctx, x0 - 4, 80, x1 - x0 + 8, 1, 'w');
+}
+
+function drawNiche(ctx) {
+  rect(ctx, 6, 30, 34, 52, '0');
+  rect(ctx, 7, 31, 32, 50, 'w');
+  for (let y = 31; y < 81; y++) if (y % 7 === 0) rect(ctx, 7, y, 32, 1, '0');
+  rect(ctx, 6, 30, 34, 1, 'O'); rect(ctx, 6, 30, 1, 52, 'O'); rect(ctx, 39, 30, 1, 52, 'W');
+  [46, 63, 80].forEach(y => { rect(ctx, 7, y, 32, 2, 'o'); rect(ctx, 7, y, 32, 1, 'O'); rect(ctx, 7, y + 2, 32, 1, '0'); });
+}
+
+function renderScene(t) {
+  const ctx = lctx;
+  shadowMask.fill(0); custMask.fill(0);
+  drawInterior(ctx, t);
+  drawOutside(ctx, t);
+  if (scn.shut > 0.6) { const c = CUSTOMERS[scn.cust]; drawBust(ctx, c, 74, 41, t); castShadow(custMask, W, H, bustSprite(c), 74, 40); castShadow(custMask, W, H, bustSprite(c), 74, 41); }
+  drawShutter(ctx, scn.shut);
+  drawFrame(ctx);
+  drawNiche(ctx);
+  // витрина: три слота
+  [[SP.bread, 46], [SP.potion, 63], [SP.tobacco, 80]].forEach(([sp, y]) => {
+    castShadow(shadowMask, W, H, sp, 16, y - 15);
+    draw(ctx, sp, 15, y - 16);
+  });
+  // плакат розыска на правой стене (за ним тайник)
+  rect(ctx, 146, 56, 26, 22, 'h'); rect(ctx, 147, 57, 24, 20, 'H');
+  rect(ctx, 146, 77, 26, 1, 'O');
+  for (let i = 0; i < 3; i++) { const fx = 149 + i * 7; rect(ctx, fx, 60, 5, 6, 'O'); rect(ctx, fx + 1, 61, 3, 2, 'o'); rect(ctx, fx + 1, 64, 3, 2, 'W'); rect(ctx, fx, 68, 5, 1, 'o'); rect(ctx, fx + 1, 70, 3, 1, 'r'); }
+  rect(ctx, 149, 73, 20, 1, 'o');
+  px(ctx, 158, 56, 'q');
+  for (let y = 57; y < 79; y++) shadowMask[y * W + 172] = 1;
+  for (let x = 147; x < 173; x++) shadowMask[78 * W + x] = 1;
+  // кронштейн и колокольчик
+  rect(ctx, 152, 30, 22, 2, 'q'); rect(ctx, 152, 30, 22, 1, 'Q'); rect(ctx, 172, 28, 2, 8, 'q'); px(ctx, 153, 32, '2');
+  const bt = t - scn.bellT; let k = 0;
+  if (bt < 1100) { const a = Math.exp(-bt / 380) * Math.sin(bt / 1100 * Math.PI * 7); k = Math.round(a * 3) * 0.1; }
+  const bsp = k ? shear(SP.bell, k, 1) : SP.bell; const pad = bsp.pad || 0;
+  castShadow(shadowMask, W, H, bsp, 147 - pad + 3, 32 + 1);
+  draw(ctx, bsp, 147 - pad, 32);
+  // прилавок
+  rect(ctx, 0, 82, W, 7, 'O'); rect(ctx, 0, 82, W, 1, 'k'); rect(ctx, 0, 83, W, 1, 'O');
+  for (let x = 0; x < W; x += 1) if ((x * 7) % 19 < 2) px(ctx, x, 85 + (x % 3), 'o');
+  rect(ctx, 0, 89, W, 1, 'W'); rect(ctx, 0, 90, W, 1, '0');
+  for (let x = 0; x < W; x++) { const bx = x % 15; rect(ctx, x, 91, 1, H - 91, bx === 0 ? 'w' : bx === 1 ? 'o' : 'W'); }
+  [100, 122].forEach(y => { rect(ctx, 0, y, W, 2, 'q'); rect(ctx, 0, y, W, 1, 'Q'); for (let x = 7; x < W; x += 15) px(ctx, x, y, '2'); });
+  // на прилавке: жетон и оберег
+  castShadow(shadowMask, W, H, SP.token, 117, 73); draw(ctx, SP.token, 116, 72);
+  castShadow(shadowMask, W, H, SP.charm, 135, 73); draw(ctx, SP.charm, 134, 72);
+  // свеча
+  draw(ctx, SP.candle, 153, 74);
+  const fr = SP.flame[Math.floor(t / 120) % 3];
+  draw(ctx, fr, 155, 69);
+  // фонарь на цепи
+  for (let y = 0; y < 5; y++) px(ctx, 22, y, y % 2 ? 'q' : 'Q');
+  draw(ctx, SP.lantern, 14, 5);
+  if (scn.lamp) draw(ctx, SP.flame[Math.floor(t / 130 + 1) % 3], 20, 14);
+  else { px(ctx, 21, 17, '1'); px(ctx, 22, 17, '1'); }
+  // проход света
+  if (scn.light) {
+    const fl = Math.sin(t / 97) * 0.03 + Math.sin(t / 233) * 0.04;
+    const lights = [
+      {x: 22, y: 17, r: 125, i: scn.lamp ? 1.0 + fl : 0},
+      {x: 157, y: 71, r: 62, i: 0.8 + fl * 1.5}
+    ];
+    const inOpen = (x, y) => x >= OPEN.x && x < OPEN.x + OPEN.w && y >= OPEN.y && y < OPEN.y + OPEN.h;
+    const showOutside = scn.shut > 0.02;
+    lightPass(ctx, W, H, lights, (x, y) => {
+      if (custMask[y * W + x] && scn.shut > 0.6) return 0.2;
+      if (inOpen(x, y) && showOutside && y < OPEN.y + Math.round(scn.shut * OPEN.h)) return 0.66;
+      return 0.1;
+    }, shadowMask, custMask);
+  }
+}
+
+/* вывод на экран с целым масштабом */
+const sceneCv = document.getElementById('scene');
+let sceneScale = 2;
+function fitScene() {
+  const avail = Math.min(sceneCv.parentElement.clientWidth, 720);
+  sceneScale = Math.max(1, Math.floor(avail / W));
+  const dpr = window.devicePixelRatio || 1;
+  sceneCv.style.width = W * sceneScale + 'px'; sceneCv.style.height = H * sceneScale + 'px';
+  sceneCv.width = Math.round(W * sceneScale * dpr); sceneCv.height = Math.round(H * sceneScale * dpr);
+}
+function blit(src, dst) {
+  const c = dst.getContext('2d'); c.imageSmoothingEnabled = false;
+  c.clearRect(0, 0, dst.width, dst.height);
+  c.drawImage(src, 0, 0, dst.width, dst.height);
+}
+sceneCv.addEventListener('pointerdown', e => {
+  const r = sceneCv.getBoundingClientRect();
+  const x = (e.clientX - r.left) / r.width * W, y = (e.clientY - r.top) / r.height * H;
+  if (x > 140 && x < 168 && y > 28 && y < 52) { scn.bellT = performance.now(); if (navigator.vibrate) try { navigator.vibrate(20); } catch (_) {} }
+  else if (x > 44 && x < 137 && y > 14 && y < 80) toggleShut();
+});
+function toggleShut() { scn.shutTarget = scn.shutTarget > 0.5 ? 0 : 1; }
+const $ = id => document.getElementById(id);
+$('bShut').onclick = toggleShut;
+$('bLamp').onclick = () => { scn.lamp = !scn.lamp; $('bLamp').classList.toggle('on', scn.lamp); };
+$('bLight').onclick = () => { scn.light = !scn.light; $('bLight').classList.toggle('on', scn.light); };
+$('bCust').onclick = () => { scn.cust = (scn.cust + 1) % CUSTOMERS.length; $('bCust').textContent = 'Клиент: ' + (scn.cust + 1); };
+
+/* ================= ВИТРИНА: палитра ================= */
+(function buildPalette() {
+  const el = $('pal');
+  el.innerHTML = PAL_KEYS.map(k => '<div class="sw"><b style="background:' + PAL[k][0] + '"></b><span>' + k + ' ' + PAL[k][1] + '</span><span style="color:#8e8794">' + PAL[k][0] + '</span></div>').join('');
+  $('ramps').innerHTML = '<p class="note">Рампы: свет и тень идут по ступеням слева направо.</p>' +
+    RAMPS.map(r => '<div class="ramp"><em>' + r[0] + '</em>' + r.slice(1).map(k => '<i title="' + PAL[k][1] + '" style="background:' + PAL[k][0] + '"></i>').join('') + '</div>').join('') +
+    '<p class="note" style="margin-top:8px">Одежда по фракциям:</p>' +
+    Object.values(FACTIONS).map(f => '<div class="ramp"><em style="color:' + f.css + '">' + f.name + '</em>' + f.ramp.map(k => '<i style="background:' + PAL[k][0] + '"></i>').join('') + '</div>').join('');
+})();
+
+/* ================= ВИТРИНА: товары ================= */
+const ITEMS = [
+  {sp:'bread', name:'Ржаной каравай', w:1, h:1, price:4, d:'Тяжёлый, с отрубями. В Подмостье его режут на шесть частей. Портится.'},
+  {sp:'potion', name:'Целебное зелье', w:1, h:1, price:35, d:'Алая жидкость в склянке, пробка под сургучом Палаты целителей. Бывает поддельным.'},
+  {sp:'tobacco', name:'Табак гильдейский', w:1, h:1, price:25, d:'Пачка в бурой бумаге с сургучной печатью Табачной гильдии. Бывает поддельным.'},
+  {sp:'token', name:'Хлебный жетон', w:1, h:1, price:20, d:'Медный кружок Хлебного приказа. Номиналы 5, 10, 20, 40. Бывает поддельным.'},
+  {sp:'charm', name:'Медный оберег', w:1, h:1, price:3, d:'Бляшка со знаком на шнурке. Сорокины продают их тысячами. Нужен нашёптанным.'},
+  {sp:'watch', name:'Карманные часы', w:1, h:1, price:160, d:'Тикают громко. Ни разу не показывали верного времени. Часто краденые.'},
+  {sp:'bell', name:'Утопленный колокольчик', w:1, h:1, price:55, d:'Медный колокольчик со дна Ветлы. Звенит, только когда его не трогают.'},
+  {sp:'dagger', name:'Кинжал', w:1, h:2, price:45, d:'Простой кинжал в ножнах. В Подмостье спрашивают чаще, чем хлеб.'},
+  {sp:'lantern', name:'Медный фонарь', w:1, h:2, price:38, d:'Фонарь с цветным стеклом, такие висят на мосту.'},
+  {sp:'spear', name:'Рогатина', w:1, h:3, price:35, d:'Охотничья рогатина на медведя. Медведей у моста нет, рогатины есть.'},
+  {sp:'cheese', name:'Головка сыра', w:2, h:2, price:45, d:'Овечий сыр в воске. Слуги с Холма берут для господ.'},
+  {sp:'box', name:'Ларец Наставника', w:2, h:2, price:0, d:'Чёрное дерево, железные углы, восковая печать с перечёркнутым знаком. Продать нельзя.'}
+];
+function iconCanvas(it, scale) {
+  const cw = it.w * 16, ch = it.h * 16;
+  const c = document.createElement('canvas'); c.width = cw; c.height = ch;
+  const x = c.getContext('2d');
+  // ячейки склада
+  for (let gy = 0; gy < it.h; gy++) for (let gx = 0; gx < it.w; gx++) {
+    rect(x, gx * 16, gy * 16, 16, 16, '2'); rect(x, gx * 16 + 1, gy * 16 + 1, 14, 14, '1');
+    px(x, gx * 16 + 1, gy * 16 + 1, '2');
+  }
+  const sp = SP[it.sp];
+  const ox = Math.floor((cw - sp.w) / 2), oy = Math.floor((ch - sp.h) / 2);
+  draw(x, sp, ox + 1, oy + 1, {map: SIL});
+  draw(x, sp, ox, oy);
+  const out = document.createElement('canvas');
+  const dpr = window.devicePixelRatio || 1;
+  out.width = cw * scale * dpr; out.height = ch * scale * dpr;
+  out.style.width = cw * scale + 'px'; out.style.height = ch * scale + 'px';
+  blit(c, out); return out;
+}
+(function buildItems() {
+  const el = $('items');
+  ITEMS.forEach((it, i) => {
+    const d = document.createElement('div'); d.className = 'item';
+    const sc = it.w === 1 && it.h === 1 ? 3 : 2;
+    d.appendChild(iconCanvas(it, sc));
+    d.insertAdjacentHTML('beforeend', '<div class="nm">' + it.name + '</div><div class="pr">' + (it.price ? it.price : '-') + '</div><div class="note">' + it.w + 'x' + it.h + '</div>');
+    d.onclick = () => {
+      el.querySelectorAll('.item').forEach(n => n.classList.remove('sel')); d.classList.add('sel');
+      $('desc').innerHTML = '<b>' + it.name + '</b>, ' + it.w + 'x' + it.h + (it.price ? ', ' + it.price + ' монет' : '') + '. ' + it.d;
+    };
+    el.appendChild(d);
+  });
+})();
+
+/* ================= ВИТРИНА: клиенты ================= */
+const BUSTS = [
+  {faction:'podmoste', hair:'kerchief', charm:true, seed:1},
+  {faction:'holm', hair:'short', hairColor:'blond', seed:2},
+  {faction:'strazha', hair:'short', beard:true, hairColor:'black', seed:3},
+  {faction:'teni', hair:'short', hairColor:'black', skin:'tan', seed:4},
+  {faction:'volnye', hair:'short', hairColor:'red', seed:5},
+  {faction:'mentor', hair:'short', hairColor:'grey', beard:true, seed:6}
+];
+let showSigns = false;
+const bustCv = [];
+(function buildBusts() {
+  const el = $('busts');
+  BUSTS.forEach(b => {
+    const d = document.createElement('div'); d.className = 'bust';
+    const c = document.createElement('canvas'); const dpr = window.devicePixelRatio || 1;
+    const bs = Math.max(1, Math.min(3, Math.floor((el.clientWidth - 16 - 12) / 3 / 32)));
+    c.width = 32 * bs * dpr; c.height = 40 * bs * dpr; c.style.width = 32 * bs + 'px'; c.style.height = 40 * bs + 'px';
+    d.appendChild(c);
+    d.insertAdjacentHTML('beforeend', '<span style="color:' + FACTIONS[b.faction].css + '">' + FACTIONS[b.faction].name + '</span>');
+    el.appendChild(d); bustCv.push(c);
+  });
+})();
+$('bSigns').onclick = () => { showSigns = !showSigns; $('bSigns').classList.toggle('on', showSigns); };
+const bustLogical = document.createElement('canvas'); bustLogical.width = 32; bustLogical.height = 40;
+function renderBusts(t) {
+  const x = bustLogical.getContext('2d');
+  BUSTS.forEach((b, i) => {
+    rect(x, 0, 0, 32, 40, '2');
+    dither(x, 0, 0, 32, 40, '2', '1', (xx, yy) => yy / 60);
+    const bb = Object.assign({}, b, showSigns && b.faction === 'podmoste' ? {signs:{rune:true, eyes:true, smile:true, move:true}} : {});
+    drawBust(x, bb, 0, 1, t + i * 517);
+    blit(bustLogical, bustCv[i]);
+  });
+}
+
+/* ================= ВИТРИНА: шрифт ================= */
+(function buildFont() {
+  const lines = ['АБВГДЕЁЖЗИЙКЛМНОП', 'РСТУФХЦЧШЩЪЫЬЭЮЯ', '0123456789 .,:!?-+%/()', 'ЛАВКА У КРИВОГО МОСТА', 'АРЕНДА 150. ВЫКУП 1500'];
+  const w = 120, h = lines.length * 10 + 4;
+  const c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d');
+  rect(x, 0, 0, w, h, '1');
+  lines.forEach((s, i) => drawText(x, s, 2, 2 + i * 10, i === 3 ? 'y' : i === 4 ? 'k' : 'x', i >= 3 ? 'w' : null));
+  const out = $('font'); const avail = Math.min(out.parentElement.clientWidth - 24, 460);
+  const sc = Math.max(1, Math.floor(avail / w)); const dpr = window.devicePixelRatio || 1;
+  out.width = w * sc * dpr; out.height = h * sc * dpr; out.style.width = w * sc + 'px'; out.style.height = h * sc + 'px';
+  blit(c, out);
+})();
+
+/* ================= ЦИКЛ ================= */
+let last = 0;
+function frame(now) {
+  requestAnimationFrame(frame);
+  if (now - last < 45) return;
+  const dt = Math.min(100, now - last); last = now;
+  const sp = dt / 300;
+  if (scn.shut < scn.shutTarget) scn.shut = Math.min(scn.shutTarget, scn.shut + sp);
+  else if (scn.shut > scn.shutTarget) scn.shut = Math.max(scn.shutTarget, scn.shut - sp);
+  renderScene(now);
+  blit(sceneLogical, sceneCv);
+  renderBusts(now);
+}
+fitScene();
+window.addEventListener('resize', fitScene);
+requestAnimationFrame(frame);
+window.__engine = {PAL, SP, S, overlay, shear, lightPass, drawText, textWidth, drawBust};
+</script>
+</body>
+</html>
