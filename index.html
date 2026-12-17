@@ -86,8 +86,44 @@ kbd{display:none;font-family:"PT Sans",sans-serif;font-size:.72rem;font-weight:7
 #cEmpty button{margin-top:.4rem}
 
 /* прилавок */
-#counter{display:flex;align-items:center;gap:.5rem;padding:.45rem .6rem;background:var(--panel2);border-bottom:2px solid var(--line);flex:0 0 auto}
-#slots{display:flex;gap:.3rem}
+#counter{display:flex;align-items:center;gap:.5rem;flex-wrap:wrap;padding:.45rem .6rem;background:var(--panel2);border-bottom:2px solid var(--line);flex:0 0 auto}
+#slots{display:flex;gap:.3rem;position:relative}
+#slots::before{content:"Прилавок";position:absolute;top:-1.05rem;left:0;font-size:.72rem;color:var(--dim)}
+#counter{padding-top:1.1rem!important}
+.bagBox{margin-top:.35rem;display:flex;align-items:flex-start;gap:.5rem}
+.glab{font-size:.75rem;color:var(--dim);min-width:4.5em}
+#cust.compact #cLine{display:none}
+#cust.compact{min-height:0;padding:.3rem .6rem}
+#cust.compact .bagBox{margin-top:.2rem}
+.grid{position:relative;flex:0 0 auto;touch-action:none}
+.grid>canvas{position:absolute;left:0;top:0}
+.grid .gi{position:absolute;background:transparent;border:0;padding:0;display:block;cursor:grab;touch-action:none}
+.gi>canvas{position:absolute;left:0;top:0}
+.gi .pr{position:absolute;left:2px;top:0;font-family:"PT Sans",sans-serif;font-weight:700;font-size:.72rem;color:var(--flame);text-shadow:1px 1px 0 #0d0b10;pointer-events:none}
+.gi .bx{position:absolute;right:2px;bottom:0;font-size:.68rem;color:var(--text);text-shadow:1px 1px 0 #0d0b10;pointer-events:none}
+.gi .no{position:absolute;left:0;right:0;bottom:0;font-size:.6rem;line-height:1.2;text-align:center;background:#5c1d1f;color:var(--text);pointer-events:none}
+.gi.offer{outline:2px solid #8aa6c1;outline-offset:-2px}
+.gi.theirs{opacity:.55}
+.gi.opened{outline:2px solid #f4c25a;outline-offset:-2px}
+.gi.lifted{opacity:.3}
+.prev{position:absolute;pointer-events:none;z-index:3}
+.prev.ok{background:rgba(108,138,69,.45);outline:2px solid #a7bd6a;outline-offset:-2px}
+.prev.bad{background:rgba(156,47,42,.45);outline:2px solid #d9543f;outline-offset:-2px}
+.ghint{position:absolute;outline:3px dashed #f4c25a;outline-offset:-3px;pointer-events:none;z-index:2;animation:blink .6s steps(1) infinite}
+.ghead{display:flex;align-items:baseline;justify-content:space-between;gap:.5rem;margin-top:.5rem}
+.ghead h3{margin:0!important}
+.ghead span{font-size:.8rem;color:var(--dim)}
+.gtip{font-size:.8rem;color:var(--dim);margin:.15rem 0 .35rem}
+.gbox{display:flex;justify-content:center;padding:.2rem 0}
+.tray{display:flex;gap:.35rem;flex-wrap:wrap;padding:.3rem;background:#1f1510;border:2px dashed #6e4428}
+.tray .gi{position:relative;cursor:grab;background:#2e1d17;border:2px solid #4a2e20}
+.tray .gi>canvas{position:static}
+#drawer.tall{top:0;max-height:none}
+#tradeTop{margin:0 -.6rem .3rem;border-bottom:2px solid #9a6a3c}
+.shop .sh{display:flex;align-items:center;gap:.6rem;padding:.35rem 0;border-bottom:1px solid #262033}
+.shop .ic{flex:0 0 64px;display:flex;justify-content:center}
+.shop .tx{flex:1;font-size:.9rem}
+.shop button{min-width:4.5rem}
 .slot{width:52px;height:52px;background:#1a1622;border:2px solid #3a2546;display:flex;align-items:center;justify-content:center;position:relative;cursor:pointer}
 .slot.drop{border-color:var(--flame)}
 .slot .no{position:absolute;left:-2px;right:-2px;bottom:-2px;font-size:.62rem;line-height:1.2;text-align:center;background:#5c1d1f;color:var(--text)}
@@ -110,7 +146,7 @@ kbd{display:none;font-family:"PT Sans",sans-serif;font-size:.72rem;font-weight:7
 #drawer.closed{transform:translateY(120%);pointer-events:none;visibility:hidden}
 #drawer .grab{flex:0 0 auto;height:22px;display:flex;align-items:center;justify-content:center;cursor:grab;touch-action:none}
 #drawer .grab i{display:block;width:44px;height:4px;background:#57525e}
-#drawerBody{overflow:auto;padding:0 .6rem .6rem;-webkit-overflow-scrolling:touch}
+#drawerBody{overflow:auto;padding:0 .6rem .6rem;-webkit-overflow-scrolling:touch;min-height:0;flex:1 1 auto}
 #drawerBody h3{font-family:"Pixelify Sans",monospace;font-weight:600;font-size:1.05rem;margin:.1rem 0 .4rem;color:var(--copper)}
 #drawerBody p{margin:.3rem 0}
 .inv{display:flex;flex-wrap:wrap;gap:.35rem;align-items:flex-end}
@@ -199,6 +235,7 @@ kbd{display:none;font-family:"PT Sans",sans-serif;font-size:.72rem;font-weight:7
           <div class="head"><b id="cName" class="px"></b><span id="cFac"></span><span id="cType" class="px"></span></div>
           <div id="cLine"></div>
           <div id="cInfo"></div>
+          <div id="cBag" class="bagBox"></div>
         </div>
         <div id="cEmpty"></div>
       </div>
@@ -1721,7 +1758,174 @@ const ITEMS = {
   tobacco: {sp: 'tobacco', name: 'Табак гильдейский', cat: 'lux', w: 1, h: 1, price: 25, d: 'Пачка в бурой бумаге с печатью Табачной гильдии.'}
 };
 const START_INV = ['bread', 'bread', 'bread', 'roach', 'charm', 'charm', 'charm', 'dagger', 'lantern', 'tobacco', 'potion'];
-const CAP = 30;   // ячеек склада, сетка 6x5 будет на этапе 6
+// Хранилища и доски: генераторы спрайтов. Свет сверху слева, контур 1.
+SP.planks = (function () {   // связка досок 2x2: пять досок, перетянутых верёвкой
+  const g = grid(32, 32);
+  for (let i = 0; i < 5; i++) {
+    const y0 = 5 + i * 4 + (i % 2), x0 = 2 + (i % 2) * 2, x1 = 29 - ((i + 1) % 2) * 2;
+    for (let x = x0; x <= x1; x++) for (let y = y0; y < y0 + 4; y++) {
+      let ch = y === y0 ? 'O' : y === y0 + 3 ? 'W' : ((x * 7 + i * 5) % 11 === 0 ? 'W' : 'o');
+      if (x === x0) ch = 'O'; if (x === x1) ch = 'w';
+      g[y][x] = ch;
+    }
+    g[y0 + 1][x0 + 1] = 'w'; g[y0 + 2][x1 - 1] = 'z';
+  }
+  for (const rx of [9, 22]) for (let y = 4; y < 27; y++) { g[y][rx] = y % 2 ? 'u' : 'h'; g[y][rx + 1] = 'u'; }
+  addOutline(g);
+  return fromGrid('planks', g);
+})();
+SP.sack = (function () {   // холщовый мешок 1x2, завязан бечёвкой
+  const g = grid(16, 32);
+  for (let y = 3; y < 31; y++) for (let x = 1; x < 15; x++) {
+    const nx = (x - 7.5) / 6.5, top = y < 9, half = top ? 1.6 + (y - 3) * 0.25 : 6.5 - Math.max(0, (y - 26) * 0.9);
+    if (Math.abs(x - 7.5) > half) continue;
+    let ch = nx < -0.35 ? 'h' : nx > 0.4 ? 'u' : 'O';
+    if (top) ch = nx < 0 ? 'h' : 'O';
+    if (!top && (x + y * 3) % 9 === 0) ch = 'u';
+    g[y][x] = ch;
+  }
+  for (let x = 4; x < 12; x++) g[9][x] = x % 2 ? 'c' : 'C';
+  g[10][8] = 'C'; g[11][9] = 'c';
+  for (let y = 13; y < 28; y += 5) for (let x = 3; x < 13; x++) if (g[y][x] !== '.' && (x + y) % 4 === 0) g[y][x] = 'u';
+  addOutline(g);
+  return fromGrid('sack', g);
+})();
+SP.chest = (function () {   // окованный сундук 2x2: дуб, железные полосы, замок
+  const g = grid(32, 32);
+  const R = (x, y, w, h, c) => { for (let j = y; j < y + h; j++) for (let i = x; i < x + w; i++) g[j][i] = c; };
+  R(2, 7, 28, 22, 'W');
+  for (let y = 7; y < 14; y++) for (let x = 2; x < 30; x++) g[y][x] = y === 7 ? 'O' : (x < 6 ? 'o' : (x * 5 + y) % 13 === 0 ? 'w' : 'W');
+  R(2, 14, 28, 1, 'z');
+  for (let y = 15; y < 29; y++) for (let x = 2; x < 30; x++) g[y][x] = (y - 15) % 5 === 4 ? 'w' : (x < 5 ? 'o' : x > 26 ? 'w' : 'W');
+  for (const bx of [6, 24]) { R(bx, 7, 2, 22, 'q'); for (let y = 7; y < 29; y++) g[y][bx] = 'Q'; g[9][bx + 1] = 't'; g[18][bx + 1] = 't'; g[25][bx + 1] = 't'; }
+  R(2, 7, 28, 1, 'O'); R(13, 12, 6, 7, 'q'); R(14, 13, 4, 5, 'C'); g[13][14] = 'k'; g[15][15] = '1'; g[16][16] = '1'; g[16][15] = '1';
+  R(2, 28, 28, 1, 'z');
+  addOutline(g);
+  return fromGrid('chest', g);
+})();
+SP.crate = (function () {   // ящик с двойным дном 2x1: грубые доски, снизу едва заметная щель
+  const g = grid(32, 16);
+  for (let y = 2; y < 15; y++) for (let x = 1; x < 31; x++) {
+    let ch = (x - 1) % 6 === 0 ? 'w' : y === 2 ? 'O' : (x * 3 + y * 7) % 17 === 0 ? 'W' : 'o';
+    if (x === 1) ch = 'O'; if (x === 30) ch = 'w';
+    if (y === 11) ch = 'z';
+    if (y > 11) ch = (x % 6 === 0) ? 'w' : 'W';
+    g[y][x] = ch;
+  }
+  for (let x = 1; x < 31; x++) g[6][x] = (x % 5 === 0) ? 'Q' : 'q';
+  g[6][4] = 't'; g[6][27] = 't';
+  addOutline(g);
+  return fromGrid('crate', g);
+})();
+Object.assign(ITEMS, {
+  planks: {sp: 'planks', name: 'Связка досок', cat: 'mat', w: 2, h: 2, price: 14, d: 'Сосновые доски с разобранного сарая. Тяжёлые, занозистые, нужны всем.'},
+  sack: {sp: 'sack', name: 'Холщовый мешок', cat: 'store', w: 1, h: 2, price: 12, box: {w: 2, h: 2}, shop: true, d: 'Мешок Гордея: снаружи узкий, внутри влезает вдвое больше. Сам занимает место на складе.'},
+  crate: {sp: 'crate', name: 'Ящик с двойным дном', cat: 'store', w: 2, h: 1, price: 70, box: {w: 2, h: 2, hidden: true}, shop: true, d: 'Обычный ящик, только дно у него не одно. Стража в такие не заглядывает.'},
+  chest: {sp: 'chest', name: 'Окованный сундук', cat: 'store', w: 2, h: 2, price: 90, box: {w: 4, h: 3}, shop: true, d: 'Дубовый сундук в железе. Руны на дне делают его изнутри больше, чем снаружи.'}
+});
+CATS.mat = 'материалы'; CATS.store = 'хранилища';
+const SHELVES = [{w: 7, h: 5, price: 60, name: 'Полки под потолком', d: 'Склад станет 7x5.'}, {w: 7, h: 6, price: 110, name: 'Вторые полки', d: 'Склад станет 7x6.'}];
+const TRAY_MAX = 4;
+
+/* ---------- склад-тетрис: сетки, хранилища, лоток ---------- */
+// Вещь: {u, id, x, y, r}, r = 1 значит повёрнута на 90 градусов. У хранилища ещё box: {w, h, hidden, items}.
+// Сетки: main (сам склад), stash (тайник за плакатом, откроется на 5-й день), box каждого хранилища, лежащего в main.
+function dims(it) { const d = ITEMS[it.id]; return it.r ? [d.h, d.w] : [d.w, d.h]; }
+function newBox(id) { const b = ITEMS[id].box; return b ? {w: b.w, h: b.h, hidden: !!b.hidden, items: []} : null; }
+function mkItem(id) { const it = {u: G.uid++, id, x: 0, y: 0, r: 0}; const b = newBox(id); if (b) it.box = b; return it; }
+function gridList() {
+  const out = [['main', G.grids.main]];
+  if (!G.grids.stash.locked) out.push(['stash', G.grids.stash]);
+  for (const it of G.grids.main.items) if (it.box) out.push(['b' + it.u, it.box]);
+  return out;
+}
+function gridById(g) {
+  if (g === 'counter') return G.counter;
+  if (g === 'cust') return G.cust && G.cust.bagGrid;
+  if (g === 'vitr') return G.flags.vitr ? G.grids.vitr : null;
+  const f = gridList().find(e => e[0] === g); return f ? f[1] : null;
+}
+function allGrids() {
+  const out = gridList().map(([g, gr]) => [g, gr, 'grid']);
+  if (G.flags.vitr) out.push(['vitr', G.grids.vitr, 'grid']);
+  out.push(['counter', G.counter, 'counter']);
+  if (G.cust && G.cust.bagGrid) out.push(['cust', G.cust.bagGrid, 'cust']);
+  return out;
+}
+function findAny(u) {
+  for (const [g, gr, where] of allGrids()) { const it = gr.items.find(i => i.u === u); if (it) return {where, g, grid: gr, it}; }
+  const t = G.tray.find(i => i.u === u); if (t) return {where: 'tray', it: t};
+  return null;
+}
+function fits(gr, w, h, x, y, ignoreU) {
+  if (x < 0 || y < 0 || x + w > gr.w || y + h > gr.h) return false;
+  for (const o of gr.items) {
+    if (o.u === ignoreU) continue;
+    const [ow, oh] = dims(o);
+    if (x < o.x + ow && x + w > o.x && y < o.y + oh && y + h > o.y) return false;
+  }
+  return true;
+}
+function firstFit(gr, it, ignoreU) {
+  for (const r of [it.r || 0, it.r ? 0 : 1]) {
+    const d = ITEMS[it.id], [w, h] = r ? [d.h, d.w] : [d.w, d.h];
+    for (let y = 0; y <= gr.h - h; y++) for (let x = 0; x <= gr.w - w; x++) if (fits(gr, w, h, x, y, ignoreU)) return {x, y, r};
+  }
+  return null;
+}
+function canEnter(it, g) {
+  if (it.box && g !== 'main' && g !== 'counter') return false;
+  return g !== 'b' + it.u;
+}
+// убрать вещь отовсюду, где она лежит
+function detach(u) {
+  for (const [, gr] of allGrids()) { const i = gr.items.findIndex(o => o.u === u); if (i >= 0) return gr.items.splice(i, 1)[0]; }
+  const i = G.tray.findIndex(o => o.u === u); if (i >= 0) return G.tray.splice(i, 1)[0];
+  return null;
+}
+// положить куда влезет: склад, потом открытые хранилища (заначки последними), иначе лоток
+function autoStore(it, noTray) {
+  const order = gridList().filter(([g]) => g !== 'stash' && canEnter(it, g)).sort((a, b) => (a[1].hidden ? 1 : 0) - (b[1].hidden ? 1 : 0));
+  for (const [, gr] of order) { const p = firstFit(gr, it); if (p) { Object.assign(it, p); gr.items.push(it); return 'grid'; } }
+  if (noTray || G.tray.length >= TRAY_MAX) return false;
+  G.tray.push(it); return 'tray';
+}
+function canStore(id) {
+  const it = {id, r: 0, u: -1}; if (ITEMS[id].box) it.box = {};
+  if (G.tray.length < TRAY_MAX) return true;
+  return gridList().some(([g, gr]) => g !== 'stash' && canEnter(it, g) && firstFit(gr, it));
+}
+function usedCells(gr) { return gr.items.reduce((n, o) => n + ITEMS[o.id].w * ITEMS[o.id].h, 0); }
+function migrateSave(s) {
+  if (s.grids) return s;
+  const keep = G; G = s;
+  s.grids = {main: {w: 6, h: 5, items: []}, stash: {w: 2, h: 2, items: [], locked: true}, vitr: {w: 2, h: 3, items: []}};
+  s.tray = []; s.shelves = 0; s.flags = s.flags || {};
+  const old = (s.inv || []).concat(Array.isArray(s.counter) ? s.counter : []); delete s.inv;
+  s.counter = {w: 4, h: 2, items: []};
+  if (s.cust && s.cust.kind === 'sell' && !s.cust.lot) s.cust.lot = [{id: s.cust.offer, price: s.cust.price}];
+  if (s.cust) setupCustomer(s.cust);
+  for (const o of old) autoStore({u: o.u, id: o.id, x: 0, y: 0, r: 0});
+  G = keep; return s;
+}
+SP.honey = (function () {   // кадушка мёда 1x2: клёпки, обруч, крышка, мёд течёт по боку
+  const g = grid(16, 32);
+  for (let y = 7; y < 30; y++) for (let x = 2; x < 14; x++) {
+    const bulge = Math.round(Math.sin((y - 7) / 23 * Math.PI) * 1.2);
+    if (x < 2 - bulge + 1 || x > 13 + bulge - 1) continue;
+    let ch = (x - 2) % 3 === 0 ? 'W' : x < 5 ? 'O' : x > 10 ? 'W' : 'o';
+    if (y === 10 || y === 25) ch = x < 7 ? 'Q' : 'q';
+    g[y][x] = ch;
+  }
+  for (let x = 3; x < 13; x++) { g[5][x] = x < 7 ? 'O' : 'o'; g[6][x] = 'w'; }
+  g[4][7] = 'W'; g[4][8] = 'W'; g[3][7] = 'O';
+  for (let y = 7; y < 16; y++) g[y][11] = y < 13 ? 'k' : 'C';
+  g[7][10] = 'y'; g[8][10] = 'k';
+  addOutline(g);
+  return fromGrid('honey', g);
+})();
+ITEMS.honey = {sp: 'honey', name: 'Кадушка мёда', cat: 'food', w: 1, h: 2, price: 30, d: 'Тёмный гречишный мёд с пасек за Сорочьим полем.'};
+
 const RENT = {3: 150, 6: 220, 9: 300}, BUYOUT = {3: 1500, 6: 1650, 9: 1800};
 const PHASE_NAME = {morning: 'Утро', day: 'День', evening: 'Вечер', night: 'Ночь'};
 const NEWS = {
@@ -1766,11 +1970,11 @@ CAST.push({id: 'drunk', name: 'Пьяный грузчик', faction: 'podmoste'
   brow: 'sad', nose: 'big', mouth: 'open', mouthW: 4, ruddy: true, cloth: {style: 'shirt', ramp: 'darkgreen', ramp2: 'linen'}, acc: ['charm'], broad: 22});
 CAST_BY.drunk = CAST[CAST.length - 1];
 const TUT = {
-  ryapa: {cast: 'ryapa', name: 'Бабка Ряпа', faction: 'podmoste', kind: 'buy', wants: ['food'], budget: 12, tut: true,
+  ryapa: {cast: 'ryapa', name: 'Бабка Ряпа', faction: 'podmoste', kind: 'buy', wants: ['food'], budget: 12, tut: true, bag: [2, 2],
     line: 'Хлеба мне. Только не чёрствого, я по зубам знаю.', bye: 'Ишь, новенький. Ну, бывай.'},
-  savva: {cast: 'savva', name: 'Лодочник Савва', faction: 'podmoste', kind: 'sell', offer: 'roach', price: 3, tut: true,
+  savva: {cast: 'savva', name: 'Лодочник Савва', faction: 'podmoste', kind: 'sell', lot: [{id: 'roach', price: 3}], price: 3, tut: true, bag: [2, 1],
     line: 'Плотва вяленая, сам ловил, сам вялил. Три монеты, и разошлись.', bye: 'Вот и ладно. Мне на сеть.'},
-  drunk: {cast: 'drunk', name: 'Пьяный грузчик', faction: 'podmoste', kind: 'buy', wants: ['arms'], budget: 2, tut: true,
+  drunk: {cast: 'drunk', name: 'Пьяный грузчик', faction: 'podmoste', kind: 'buy', wants: ['arms'], budget: 2, tut: true, bag: [2, 2],
     line: 'Ки... кинжал мне. Вон тот. За две. Больше нету.', bye: 'Ну и ладно. Пойду к реке.'}
 };
 
@@ -1782,11 +1986,14 @@ const SET = (function () { let s = {}; try { s = JSON.parse(localStorage.getItem
 function saveSet() { try { localStorage.setItem(SET_KEY, JSON.stringify(SET)); } catch (_) {} }
 let uidN = 1;
 function newState() {
-  const s = {v: 1, day: 1, phase: 'morning', clock: 8 * 60, coins: 300, inv: [], counter: [], queue: [], cust: null, shut: 0,
+  const s = {v: 1, day: 1, phase: 'morning', clock: 8 * 60, coins: 300, counter: {w: 4, h: 2, items: []}, queue: [], cust: null, shut: 0,
+    grids: {main: {w: 6, h: 5, items: []}, stash: {w: 2, h: 2, items: [], locked: true}, vitr: {w: 2, h: 3, items: []}}, tray: [], shelves: 0, vitrDay: null,
     rep: {podmoste: 0, holm: 0, strazha: 0, teni: 0, volnye: 0}, repDay: {}, whisper: 0, heat: 0,
     notes: [], lessons: {}, flags: {}, stolen: [], bought: false, ended: null,
     log: {earned: 0, spent: 0, sold: 0, bought: 0, served: 0}, seed: Math.floor(Math.random() * 1e9), uid: 1};
-  for (const id of START_INV) s.inv.push({id, u: s.uid++});
+  const keep = G; G = s;
+  for (const id of START_INV) autoStore(mkItem(id), true);
+  G = keep;
   return s;
 }
 function save() {
@@ -1794,10 +2001,9 @@ function save() {
   try { localStorage.setItem(SAVE_KEY, JSON.stringify(G)); } catch (_) {}
 }
 function loadSave() {
-  try { const s = JSON.parse(localStorage.getItem(SAVE_KEY)); if (s && s.v === 1) return s; } catch (_) {}
+  try { const s = JSON.parse(localStorage.getItem(SAVE_KEY)); if (s && s.v === 1) return migrateSave(s); } catch (_) {}
   return null;
 }
-function invCells(inv) { return inv.reduce((n, it) => n + ITEMS[it.id].w * ITEMS[it.id].h, 0); }
 
 /* ---------- клиенты дня ---------- */
 function townsfolkRec(seed) {
@@ -1810,17 +2016,22 @@ function makeQueue(day) {
   for (let i = 0; i < n; i++) {
     const c = townsfolkRec(Math.floor(r() * 1e6) + 1000);
     const lines = LINES[c.faction];
-    if (r() < 0.6) {
-      const cat = WANTS[c.faction][Math.floor(r() * WANTS[c.faction].length)];
+    const V = G.vitrDay;   // витрина: кого звать завтра и насколько богатого
+    if (V && i < 3) { const f = V.value >= 120 ? 'holm' : V.value >= 40 ? (r() < 0.5 ? 'holm' : c.faction) : c.faction; if (f !== c.faction) { const t = townsfolkRec(Math.floor(r() * 1e6) + 5000); if (t.faction === f) Object.assign(c, t); } }
+    if ((V && i < 3) || r() < 0.6) {
+      const cat = V && i < 3 ? V.cat : WANTS[c.faction][Math.floor(r() * WANTS[c.faction].length)];
       const pool = Object.keys(ITEMS).filter(k => ITEMS[k].cat === cat);
       const ref = ITEMS[pool[Math.floor(r() * pool.length)]].price;
       c.kind = 'buy'; c.wants = [cat];
-      c.budget = Math.max(5, Math.round(ref * (1.1 + r() * 1.2) * (c.faction === 'holm' ? 1.5 : 1)));
+      c.budget = Math.max(5, Math.round(ref * (1.1 + r() * 1.2) * (c.faction === 'holm' ? 1.5 : 1) * (V && i < 3 ? 1 + Math.min(0.6, V.value / 250) : 1)));
       c.line = lines.buy[Math.floor(r() * lines.buy.length)];
     } else {
-      const ids = Object.keys(ITEMS);
-      c.kind = 'sell'; c.offer = ids[Math.floor(r() * ids.length)];
-      c.price = Math.max(1, Math.round(ITEMS[c.offer].price * (0.45 + r() * 0.35)));
+      const ids = Object.keys(ITEMS).filter(k => !ITEMS[k].shop);
+      c.kind = 'sell'; c.lot = [];
+      const n = 1 + (r() < 0.4 ? 1 : 0) + (r() < 0.15 ? 1 : 0), same = r() < 0.5;   // бывает оптовый лот одного товара
+      let id = ids[Math.floor(r() * ids.length)];
+      for (let k = 0; k < n; k++) { if (!same && k) id = ids[Math.floor(r() * ids.length)]; c.lot.push({id, price: Math.max(1, Math.round(ITEMS[id].price * (0.45 + r() * 0.35) * (n > 1 && same ? 0.85 : 1)))}); }
+      c.price = c.lot.reduce((t, o) => t + o.price, 0);
       c.line = lines.sell[Math.floor(r() * lines.sell.length)];
     }
     q.push(c);
@@ -1903,11 +2114,17 @@ function renderScene(t) {
   drawWall(ctx, t);
   drawArch(ctx, whisper, t);
   drawCabinet(ctx);
-  [[SP.bread, 52, '4'], [SP.potion, 76, '35'], [SP.tobacco, 100, '25']].forEach(([sp, y, pr]) => {
-    castShadow(shadowMask, W, H, sp, 13, y - 15);
-    draw(ctx, sp, 12, y - 16);
+  // витрина: что лежит в её сетке 2x3, то и стоит на трёх полках шкафа, с ценником
+  const shelfY = [52, 76, 100];
+  for (const it of (G.flags.vitr ? G.grids.vitr.items : [])) {
+    const art = itemArt(it.id, it.r), X = 8 + it.x * 16, Y = shelfY[it.y] - art.height;
+    lctx.drawImage(art, X, Y); castShadow(shadowMask, W, H, {w: art.width, h: art.height, rows: Array(art.height).fill('x'.repeat(art.width))}, X + 1, Y + 1);
+  }
+  if (G.flags.vitr) shelfY.forEach((y, row) => {
+    const items = G.grids.vitr.items.filter(i => i.y === row); if (!items.length) return;
+    const pr = String(items.reduce((t, i) => t + ITEMS[i.id].price, 0));
     for (let yy = y + 1; yy < y + 8; yy++) for (let xx = 30; xx < 39; xx++) px(ctx, xx, yy, yy === y + 1 ? 'o' : (xx === 30 || yy === y + 7 ? 'h' : 'H'));
-    microText(ctx, pr, 32, y + 2, 'r');
+    microText(ctx, pr.slice(0, 2), 32, y + 2, 'r');
   });
   drawHerbs(ctx);
   drawBellAndPoster(ctx, t);
@@ -1915,8 +2132,7 @@ function renderScene(t) {
   drawCounterItems(ctx, t);
   // товар сделки лежит на подоконнике
   if (showWin) {
-    const onSill = G.counter.map(it => it.id);
-    if (G.cust && G.cust.kind === 'sell' && G.cust.offer) onSill.unshift(G.cust.offer);
+    const onSill = G.counter.items.map(it => it.id);
     const spots = [[57, 88], [108, 88], [124, 88]];
     onSill.slice(0, 3).forEach((id, i) => {
       const it = ITEMS[id], sp = SP[it.sp];
@@ -2024,7 +2240,12 @@ function perform(type, d) {
     case 'shutter': return toggleShutter(d);
     case 'bell': return ringBell();
     case 'place': return placeItem(d);
-    case 'unplace': return unplaceItem(d);
+    case 'move': return moveItem(d);
+    case 'rotate': return rotateItem(d);
+    case 'store': return storeItem(d);
+    case 'open': return openItem(d);
+    case 'shop': return shopBuy(d);
+    case 'gordey': return goGordey();
     case 'deal': return deal();
     case 'release': return release();
     case 'tab': return openTab(d);
@@ -2041,10 +2262,12 @@ function toast(msg, ms) {
 }
 function startDay() {
   if (G.phase !== 'morning') return false;
+  G.vitrDay = vitrineEffect();
   G.phase = 'day'; G.clock = 9 * 60; G.queue = makeQueue(G.day);
   G.log = {earned: 0, spent: 0, sold: 0, bought: 0, served: 0}; G.repDay = {};
   closeDrawer();
   if (G.day === 1 && !G.lessons.day1) setTimeout(() => startLesson('day1'), 50);
+  if (G.day >= 2 && !G.lessons.day2 && !sandbox) setTimeout(beginStockLesson, 50);
   return true;
 }
 function toggleShutter(want) {
@@ -2065,32 +2288,125 @@ function ringBell() {
   if (G.cust) { toast('Сначала закончи с этим.'); return 'ring'; }
   if (!G.queue.length) { toEvening(); return 'ring'; }
   G.cust = G.queue.shift(); scn.arrive = performance.now();
+  setupCustomer(G.cust);
+  if (G.cust.kind === 'sell') {   // продавец выкладывает товар на прилавок, если там есть место
+    let left = 0;
+    for (const it of G.cust.bagGrid.items.slice()) { const p = firstFit(G.counter, it); if (p) { detach(it.u); Object.assign(it, p); G.counter.items.push(it); } else left++; }
+    if (left) toast('Прилавок занят, часть товара он держит в мешке.');
+  }
   return 'cust';
 }
-function placeItem(uid) {
-  const c = G.cust;
-  if (!c) { toast('У окна никого нет.'); return false; }
-  if (c.kind !== 'buy') { toast('Этот сам продаёт. Ему ничего не нужно.'); return false; }
-  if (G.counter.length >= 3) { toast('На прилавке места нет.'); return false; }
-  const i = G.inv.findIndex(it => it.u === uid);
-  if (i < 0) return false;
-  G.counter.push(G.inv.splice(i, 1)[0]);
+// Три зоны сделки, как в оригинале: мой склад, мой прилавок (сетка 4x2) и мешок клиента со своей сеткой.
+// Покупатель: я выкладываю товар на прилавок, после сделки он уходит к покупателю в мешок, если влезет.
+// Продавец: его товар лежит у него в мешке, я перетаскиваю нужное на прилавок (или сразу на склад) и плачу.
+const BAGS = {podmoste: [3, 2], holm: [4, 3], strazha: [3, 2], teni: [3, 3], volnye: [3, 2]};
+const CARRY = {podmoste: ['bread', 'roach', 'charm'], holm: ['tobacco', 'cheese'], strazha: ['bread', 'dagger'], teni: ['charm', 'watch'], volnye: ['bread', 'lantern']};
+function setupCustomer(c) {
+  const [w, h] = c.bag || BAGS[c.faction] || [3, 2];
+  const bag = {w, h, items: []};
+  const put = (it) => {
+    let p = firstFit(bag, it);
+    while (!p && bag.w < 5) { bag.w++; p = firstFit(bag, it); }
+    while (!p && bag.h < 4) { bag.h++; p = firstFit(bag, it); }
+    if (p) { Object.assign(it, p); bag.items.push(it); }
+  };
+  if (c.kind === 'sell') for (const o of c.lot) put({u: G.uid++, id: o.id, x: 0, y: 0, r: 0, offer: o.price});
+  else if (!c.tut) {   // у покупателя в мешке уже что-то своё, места меньше
+    const r = rng((c.seed || 7) * 31), n = Math.floor(r() * 3), pool = CARRY[c.faction] || ['bread'];
+    for (let i = 0; i < n; i++) { const it = {u: G.uid++, id: pool[Math.floor(r() * pool.length)], x: 0, y: 0, r: 0, theirs: true}; const p = firstFit(bag, it); if (p) { Object.assign(it, p); bag.items.push(it); } }
+  }
+  c.bagGrid = bag;
+}
+function uOf(d) { return typeof d === 'object' && d ? d.u : d; }
+function sackName(id) { return id === 'sack' ? 'мешка' : id === 'chest' ? 'сундука' : 'ящика'; }
+// любая вещь на прилавок: своя (выложить на продажу) или вещь продавца (отложить к покупке)
+function placeItem(d) {
+  const u = uOf(d), f = findAny(u);
+  if (!f || f.where === 'counter') return false;
+  if (G.phase !== 'day') { toast('Лавка закрыта.'); return false; }
+  if (f.it.theirs) { toast('Это его вещи, не твои.'); return false; }
+  if (f.g === 'vitr' && G.shut > 0.5) { toast('Витрину переставляют, пока ставни закрыты.'); return false; }
+  if (f.it.box && f.it.box.items.length) { toast('Сначала выложи всё из ' + sackName(f.it.id) + '.'); return false; }
+  const r = typeof d === 'object' && 'r' in d ? d.r : f.it.r, [w, h] = dims({id: f.it.id, r});
+  let p = null;
+  if (typeof d === 'object' && 'x' in d && fits(G.counter, w, h, d.x, d.y)) p = {x: d.x, y: d.y, r};
+  if (!p) p = firstFit(G.counter, {id: f.it.id, r});
+  if (!p) { toast('На прилавке места нет.'); return false; }
+  const it = detach(u); Object.assign(it, p); G.counter.items.push(it);
   return true;
 }
-function unplaceItem(idx) {
-  if (!G.counter[idx]) return false;
-  G.inv.push(G.counter.splice(idx, 1)[0]);
+// перенос в сетку склада, хранилища, тайника или обратно в мешок продавца
+function moveItem(d) {
+  const f = findAny(d.u), gr = gridById(d.g);
+  if (!f || !gr) return false;
+  if ((d.g === 'vitr' || f.g === 'vitr') && d.g !== f.g && G.shut > 0.5) { toast('Витрину переставляют, пока ставни закрыты.'); return false; }
+  if (d.g === 'vitr') {   // на полку вещь ложится сама; высокое и длинное не встанет
+    const D = ITEMS[f.it.id]; let r = d.r || 0; if ((r ? D.w : D.h) > 1) r = r ? 0 : 1;
+    if ((r ? D.w : D.h) > 1 || (r ? D.h : D.w) > 2 || f.it.box) { toast('На полку витрины это не встанет.'); return false; }
+    d.r = r;
+  }
+  if (f.it.theirs) { toast('Это его вещи, не твои.'); return false; }
+  if (d.g === 'cust' && !f.it.offer) { toast(G.cust && G.cust.kind === 'buy' ? 'Клади на прилавок, он сам заберёт.' : 'Ему это не нужно.'); return false; }
+  if (!canEnter(f.it, d.g)) { toast(f.it.box ? 'Хранилище в хранилище не кладут.' : 'Туда нельзя.'); return false; }
+  const [w, h] = dims({id: f.it.id, r: d.r});
+  if (!fits(gr, w, h, d.x, d.y, f.it.u)) { toast('Не влезает.'); return false; }
+  const buying = f.it.offer && d.g !== 'cust' && d.g !== 'counter';
+  if (buying && G.coins < f.it.offer) { toast('Не хватает монет.'); return false; }
+  const it = detach(d.u);
+  if (buying) { G.coins -= it.offer; G.log.spent += it.offer; G.log.bought++; sndCoin(); toast('Куплено: ' + ITEMS[it.id].name + ', минус ' + it.offer + '.'); delete it.offer; }
+  Object.assign(it, {x: d.x, y: d.y, r: d.r}); gr.items.push(it);
+  if (buying && G.cust && G.cust.kind === 'sell' && !G.cust.bagGrid.items.length && !G.counter.items.some(i => i.offer)) { leave(G.cust.bye || BYE.buy[0]); return 'deal'; }
   return true;
 }
+function rotateItem(u) {
+  const f = findAny(u); if (!f || f.it.theirs) return false;
+  const gr = f.where === 'grid' ? f.grid : f.where === 'counter' ? G.counter : f.where === 'cust' ? G.cust.bagGrid : null;
+  if (!gr) return false;
+  const d = ITEMS[f.it.id]; if (d.w === d.h) { toast('Её как ни верти, всё одно.'); return false; }
+  const r = f.it.r ? 0 : 1, [w, h] = r ? [d.h, d.w] : [d.w, d.h];
+  for (const [dx, dy] of [[0, 0], [-1, 0], [0, -1], [-1, -1], [1, 0], [0, 1]]) if (fits(gr, w, h, f.it.x + dx, f.it.y + dy, u)) { f.it.r = r; f.it.x += dx; f.it.y += dy; return true; }
+  toast('Повёрнутой не влезает. Освободи место рядом.'); return false;
+}
+// короткое касание: вещь из лотка или с прилавка разложить само, вещь продавца отложить на прилавок и обратно
+function storeItem(u) {
+  const f = findAny(u); if (!f) return false;
+  if (f.it.theirs) { toast('Это его вещи, не твои.'); return false; }
+  if (f.where === 'cust') return placeItem(u);
+  if (f.it.offer) {   // отложенную вещь продавца вернуть ему в мешок
+    const p = firstFit(G.cust.bagGrid, f.it); if (!p) return false;
+    const it = detach(u); Object.assign(it, p); G.cust.bagGrid.items.push(it); return true;
+  }
+  const it = detach(u);
+  if (!autoStore(it, f.where === 'tray')) { G.tray.push(it); if (f.where === 'tray') { toast('На складе места нет.'); return false; } toast('Места нет. Лежит в лотке.'); }
+  return true;
+}
+let openBox = null;
+function openItem(u) { const f = findAny(u); if (!f || !f.it.box) return false; openBox = openBox === u ? null : u; return 'open'; }
+function simulateStore(list) {
+  const snap = JSON.stringify({g: G.grids, t: G.tray});
+  const ok = list.every(o => autoStore(Object.assign({}, o, {offer: undefined})));
+  const s = JSON.parse(snap); G.grids = s.g; G.tray = s.t;
+  return ok;
+}
+function fitsBag(list) {
+  const bag = {w: G.cust.bagGrid.w, h: G.cust.bagGrid.h, items: G.cust.bagGrid.items.slice()};
+  return list.every(o => { const p = firstFit(bag, o); if (!p) return false; bag.items.push(Object.assign({}, o, p)); return true; });
+}
+function offersForDeal() { const on = G.counter.items.filter(i => i.offer); return on.length ? on : G.cust.bagGrid.items.filter(i => i.offer); }
 function dealInfo() {
   const c = G.cust;
   if (!c) return {ok: false, label: 'Продать'};
-  if (c.kind === 'sell') return {ok: G.coins >= c.price && invCells(G.inv) + ITEMS[c.offer].w * ITEMS[c.offer].h <= CAP, label: 'Купить', sum: c.price,
-    why: G.coins < c.price ? 'Не хватает монет.' : 'На складе нет места.'};
-  const sum = G.counter.reduce((s, it) => s + ITEMS[it.id].price, 0);
-  const bad = G.counter.some(it => !c.wants.includes(ITEMS[it.id].cat));
-  return {ok: G.counter.length > 0 && !bad && sum <= c.budget, label: 'Продать', sum, bad, over: sum > c.budget,
-    why: !G.counter.length ? 'Положи товар на прилавок.' : bad ? 'Это ему не интересно.' : 'Дорого. У него столько нет.'};
+  if (c.kind === 'sell') {
+    const sel = G.counter.items.some(i => i.offer), offers = offersForDeal(), sum = offers.reduce((s, i) => s + i.offer, 0);
+    const room = offers.length && simulateStore(offers);
+    return {ok: offers.length > 0 && G.coins >= sum && room, label: sel ? 'Купить' : 'Купить всё', sum,
+      why: !offers.length ? 'Покупать нечего.' : G.coins < sum ? 'Не хватает монет.' : 'Некуда положить: склад и лоток полны.'};
+  }
+  const own = G.counter.items.filter(i => !i.offer), sum = own.reduce((s, it) => s + ITEMS[it.id].price, 0);
+  const bad = own.some(it => !c.wants.includes(ITEMS[it.id].cat));
+  const room = own.length && fitsBag(own);
+  return {ok: own.length > 0 && !bad && sum <= c.budget && room, label: 'Продать', sum, bad, over: sum > c.budget,
+    why: !own.length ? 'Выложи товар на прилавок.' : bad ? 'Это ему не интересно.' : sum > c.budget ? 'Дорого. У него столько нет.' : 'Не влезет к нему в мешок.'};
 }
 function addRep(f, v) { if (!G.rep[f] && G.rep[f] !== 0) return; G.rep[f] = Math.max(-100, Math.min(100, G.rep[f] + v)); G.repDay[f] = (G.repDay[f] || 0) + v; }
 function deal() {
@@ -2098,14 +2414,17 @@ function deal() {
   if (!c) return false;
   if (!info.ok) { toast(info.why); return false; }
   if (c.kind === 'sell') {
-    G.coins -= c.price; G.log.spent += c.price; G.log.bought++;
-    G.inv.push({id: c.offer, u: G.uid++});
-    toast('Куплено: ' + ITEMS[c.offer].name + ', минус ' + c.price + '.');
+    const offers = offersForDeal();
+    G.coins -= info.sum; G.log.spent += info.sum; G.log.bought += offers.length;
+    let tray = 0;
+    for (const o of offers) { const it = detach(o.u); delete it.offer; it.r = 0; if (autoStore(it) === 'tray') tray++; }
+    toast('Куплено на ' + info.sum + '.' + (tray ? ' Не влезло, лежит в лотке: ' + tray + '.' : ''));
   } else {
-    G.coins += info.sum; G.log.earned += info.sum; G.log.sold += G.counter.length;
+    const own = G.counter.items.filter(i => !i.offer);
+    for (const o of own) { const it = detach(o.u); const p = firstFit(c.bagGrid, it); Object.assign(it, p, {theirs: true}); c.bagGrid.items.push(it); }
+    G.coins += info.sum; G.log.earned += info.sum; G.log.sold += own.length;
     addRep(c.faction, 1);
     toast('Продано на ' + info.sum + '. ' + FACTIONS[c.faction].name + ' плюс 1.');
-    G.counter = [];
     $('status').classList.remove('flash'); void $('status').offsetWidth; $('status').classList.add('flash');
   }
   sndCoin();
@@ -2114,15 +2433,34 @@ function deal() {
 }
 function release() {
   const c = G.cust; if (!c) return false;
-  while (G.counter.length) G.inv.push(G.counter.pop());
   leave(c.tut ? c.bye : BYE.no[G.log.served % BYE.no.length]);
   return 'release';
 }
 function leave(line) {
   scn.leave = {p: personOf(G.cust), t0: performance.now()};
   lastBye = line ? (G.cust.name + ': ' + line) : '';
+  G.counter.items = G.counter.items.filter(i => !i.offer);   // отложенное продавца уходит вместе с ним, своё остаётся на прилавке
   G.cust = null; G.log.served++; G.clock = Math.min(20 * 60, G.clock + 70);
   if (!G.queue.length) toEvening();
+}
+// вечером всё с прилавка убирается на склад
+function clearCounter() { for (const it of G.counter.items.slice()) { detach(it.u); if (!it.offer && !autoStore(it)) G.tray.push(it); } }
+// лавка Гордея ночью: хранилища и полки
+function shopBuy(id) {
+  if (drawerKind !== 'gordey') return false;
+  if (id === 'shelf') {
+    const s = SHELVES[G.shelves || 0]; if (!s) return false;
+    if (G.coins < s.price) { toast('Не хватает монет.'); return false; }
+    G.coins -= s.price; G.log.spent += s.price; G.shelves = (G.shelves || 0) + 1; G.grids.main.w = s.w; G.grids.main.h = s.h;
+    toast(s.name + ': склад теперь ' + s.w + 'x' + s.h + '.'); sndCoin(); return true;
+  }
+  const def = ITEMS[id]; if (!def || !def.shop) return false;
+  if (G.coins < def.price) { toast('Не хватает монет.'); return false; }
+  if (!canStore(id)) { toast('Некуда поставить: склад и лоток полны.'); return false; }
+  G.coins -= def.price; G.log.spent += def.price;
+  const where = autoStore(mkItem(id));
+  toast(def.name + (where === 'tray' ? ' лежит в лотке.' : ' стоит на складе.')); sndCoin();
+  return true;
 }
 let lastBye = '';
 function toEvening() {
@@ -2130,8 +2468,21 @@ function toEvening() {
   G.phase = 'evening'; G.clock = 19 * 60 + 30;
   if (G.day === 1 && G.lessons.day1 && !G.lessons.day1eve && !sandbox) setTimeout(() => startLesson('day1eve'), 600);
 }
+function vitrineEffect() {
+  if (!G.flags.vitr || !G.grids.vitr.items.length) return null;
+  const by = {}; let value = 0;
+  for (const it of G.grids.vitr.items) { const c = ITEMS[it.id].cat; by[c] = (by[c] || 0) + 1; value += ITEMS[it.id].price; }
+  const cat = Object.keys(by).sort((a, b) => by[b] - by[a])[0];
+  return WANTS.podmoste.concat(WANTS.holm, WANTS.strazha, WANTS.teni, WANTS.volnye).includes(cat) ? {cat, value} : null;
+}
+function goGordey() {
+  if (G.phase !== 'night' || G.day < 2) return false;
+  G.nightGordey = G.day; openDrawer('gordey');
+  if (!G.lessons.gordey && !sandbox) setTimeout(() => startLesson('gordey'), 200);
+  return true;
+}
 function endDay() {
-  G.phase = 'night';
+  G.phase = 'night'; clearCounter();
   openDrawer('summary');
 }
 function sleep() {
@@ -2142,7 +2493,9 @@ function sleep() {
     G.coins -= rent;
   }
   if (G.day >= 10) return endGame(G.bought ? 'owned' : 'lost');
-  G.day++; G.phase = 'morning'; G.clock = 8 * 60; G.stolen = [];
+  G.stolen = [];
+  for (const it of G.tray.slice()) if (Math.random() < 0.35) { G.tray.splice(G.tray.indexOf(it), 1); G.stolen.push(ITEMS[it.id].name + ' из лотка'); }
+  G.day++; G.phase = 'morning'; G.clock = 8 * 60;
   closeDrawer(); openDrawer('morning');
   return true;
 }
@@ -2213,32 +2566,20 @@ function renderCustomer() {
   $('cType').classList.toggle('sell', c.kind === 'sell');
   $('cLine').textContent = c.line;
   if (c.kind === 'sell') {
-    const it = ITEMS[c.offer];
-    $('cInfo').innerHTML = '<span>Предлагает: <b>' + esc(it.name) + '</b></span><span class="dim">обычно ' + it.price + '</span>' +
-      '<span class="budget"><span class="dim">Просит</span><span class="num">' + c.price + '</span></span>';
+    const all = G.counter.items.filter(i => i.offer).concat(c.bagGrid.items), usual = all.reduce((t, i) => t + ITEMS[i.id].price, 0);
+    $('cInfo').innerHTML = '<span class="dim">Продаёт ' + all.length + ' шт., обычно за ' + usual + '</span>' +
+      '<span class="budget"><span class="dim">Просит</span><span class="num">' + all.reduce((t, i) => t + (i.offer || 0), 0) + '</span></span>';
   } else {
     $('cInfo').innerHTML = '<span class="dim">Хочет:</span>' + c.wants.map(w => '<span class="chip">' + CATS[w] + '</span>').join('') +
       '<span class="budget"><span class="dim">В кошеле</span><span class="num">' + c.budget + '</span></span>';
   }
+  // мешок клиента: у покупателя видно, сколько ещё влезет, у продавца там то, что не легло на прилавок
+  const bag = $('cBag'); bag.innerHTML = '<div class="glab">' + (c.kind === 'sell' ? 'Мешок продавца' : 'Его мешок') + '</div>';
+  bag.appendChild(gridEl('cust', c.bagGrid, 'cust', cellK('small')));
 }
 function renderCounter() {
   const c = G.cust, el = $('slots'); el.innerHTML = '';
-  const show = c && c.kind === 'sell' ? [{id: c.offer, offer: true}] : G.counter;
-  for (let i = 0; i < 3; i++) {
-    const d = document.createElement('div'); d.className = 'slot';
-    const it = show[i];
-    if (it) {
-      const def = ITEMS[it.id];
-      const sc = def.w === 1 && def.h === 1 ? (LAY.pc ? 4 : 3) : (Math.max(def.w, def.h) >= 3 ? 1 : (LAY.pc ? 2 : 1.5));
-      const cv = iconCanvas(it.id, sc); cv.style.maxWidth = '100%'; cv.style.maxHeight = '100%';
-      d.appendChild(cv);
-      d.insertAdjacentHTML('beforeend', '<span class="pr">' + (it.offer ? c.price : def.price) + '</span>');
-      if (!it.offer && c && c.kind === 'buy' && !c.wants.includes(def.cat)) d.insertAdjacentHTML('beforeend', '<span class="no">не интересно</span>');
-      if (!it.offer) d.onclick = () => act('unplace', i);
-      d.title = def.name;
-    }
-    el.appendChild(d);
-  }
+  el.appendChild(gridEl('counter', G.counter, 'counter', cellK('small')));
   const info = dealInfo();
   $('sum').textContent = info.sum || 0;
   $('sum').style.color = info.over ? '#d9543f' : '';
@@ -2249,39 +2590,77 @@ function renderCounter() {
 function renderTabs() {
   document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', drawerKind === b.dataset.tab));
   let dock = '';
-  if (G.phase === 'day' && !drawerKind) dock = G.cust ? (G.cust.kind === 'buy' ? 'Открой склад и перетащи товар на прилавок или нажми на него.' : 'Цена устраивает - покупай. Нет - отпусти.') : '';
+  if (G.phase === 'day' && !drawerKind) dock = G.cust ? (G.cust.kind === 'buy' ? 'Открой склад и перетащи товар на прилавок.' : 'Его товар на прилавке. Лишнее верни ему в мешок, нужное тащи сразу на склад или жми Купить.') : (G.tray.length ? 'В лотке ' + G.tray.length + ' вещ. Разложи по складу, ночью из лотка воруют.' : '');
   $('dock').textContent = dock;
 }
 function renderUI() {
+  dockTrade(false);
   renderStatus(); renderCustomer(); renderCounter(); renderTabs();
   if (drawerKind) fillDrawer();
+  placeDrawer();
+}
+// телефон: склад открывается панелью от низа сцены, а клиент и прилавок переезжают в её верх
+function dockTrade(on) {
+  const cust = $('cust'), ctr = $('counter'), top = $('tradeTop');
+  if (on && top) { if (G.cust) { top.appendChild(cust); cust.classList.add('compact'); } top.appendChild(ctr); return; }
+  if (!on && (cust.parentElement !== $('side') || ctr.parentElement !== $('side'))) { $('side').insertBefore(cust, $('side').firstChild); cust.after(ctr); cust.classList.remove('compact'); }
+}
+function placeDrawer() {
+  const dr = $('drawer'), tall = !LAY.pc && drawerKind === 'stock';
+  dr.classList.toggle('tall', tall);
+  if (LAY.pc && drawerKind) { const s = $('side').getBoundingClientRect(), c = $('counter').getBoundingClientRect(); dr.style.top = (c.bottom - s.top) + 'px'; dr.style.maxHeight = 'none'; }
+  else { dr.style.top = ''; dr.style.maxHeight = ''; }
 }
 function openTab(name) {
   if (drawerKind === name) return closeDrawer();
   openDrawer(name); return true;
 }
-function openDrawer(kind) { drawerKind = kind; $('drawer').classList.remove('closed'); fillDrawer(); renderTabs(); return true; }
+function openDrawer(kind) { const fresh = drawerKind !== kind; drawerKind = kind; $('drawer').classList.remove('closed'); fillDrawer(); if (fresh) $('drawerBody').scrollTop = 0; renderTabs(); placeDrawer(); return true; }
 function closeDrawer() {
   if (G.phase === 'night' && !G.ended) { if (drawerKind === 'summary') return false; return openDrawer('summary'); }
-  drawerKind = null; $('drawer').classList.add('closed'); renderTabs(); return true;
+  drawerKind = null; dockTrade(false); $('drawer').classList.add('closed'); renderTabs(); placeDrawer(); return true;
 }
 function fillDrawer() {
   const b = $('drawerBody');
   const k = drawerKind;
+  dockTrade(false);
   if (k === 'stock') {
-    b.innerHTML = '<h3>Склад</h3><div class="capLine">Занято ' + invCells(G.inv) + ' из ' + CAP + ' ячеек. Тащи вещь на прилавок или нажми на неё.</div><div class="inv" id="inv"></div>';
-    const groups = {};
-    G.inv.forEach(it => { (groups[it.id] = groups[it.id] || []).push(it); });
-    Object.keys(groups).forEach(id => {
-      const def = ITEMS[id], d = document.createElement('div');
-      d.className = 'tile'; d.dataset.id = id; d.dataset.u = groups[id][0].u; d.title = def.name + ', ' + def.price;
-      const sc = def.w === 1 && def.h === 1 ? 3 : (Math.max(def.w, def.h) >= 3 ? 1 : 2);
-      d.appendChild(iconCanvas(id, LAY.pc ? sc + 1 : sc));
-      d.insertAdjacentHTML('beforeend', '<span class="pr">' + def.price + '</span>' + (groups[id].length > 1 ? '<span class="cnt">' + groups[id].length + '</span>' : ''));
-      bindDrag(d);
-      b.querySelector('#inv').appendChild(d);
-    });
-    if (!G.inv.length) b.insertAdjacentHTML('beforeend', '<p class="dim">Пусто.</p>');
+    const m = G.grids.main, kk = cellK();
+    b.innerHTML = (LAY.pc ? '' : '<div id="tradeTop"></div>') +
+      '<div class="ghead"><h3>Склад ' + m.w + 'x' + m.h + '</h3><span>занято ' + usedCells(m) + ' из ' + m.w * m.h + '</span></div>' +
+      '<div class="gtip">' + (LAY.pc ? 'Тащи мышью. R или правая кнопка поворачивает, двойной клик тоже.' : 'Тащи пальцем. Двойной тап или второй палец поворачивает.') + '</div>' +
+      '<div id="trayBox"></div><div id="vitrTop"></div><div id="gMain" class="gbox"></div>';
+    if (G.tray.length) {
+      $('trayBox').innerHTML = '<div class="ghead"><h3>Лоток у прилавка</h3><span>' + G.tray.length + ' из ' + TRAY_MAX + '</span></div><div class="gtip">Не влезло на склад. Тащи по местам или нажми, чтобы разложить само. Ночью из лотка воруют.</div>';
+      $('trayBox').appendChild(trayEl(kk));
+    }
+    $('gMain').appendChild(gridEl('main', m, 'main', kk));
+    const ob = openBox && m.items.find(i => i.u === openBox && i.box);
+    if (ob) {
+      const d = ITEMS[ob.id];
+      b.insertAdjacentHTML('beforeend', '<div class="ghead"><h3>' + d.name + ' ' + ob.box.w + 'x' + ob.box.h + '</h3><span>' + (ob.box.hidden ? 'стража не найдёт' : 'занято ' + usedCells(ob.box) + ' из ' + ob.box.w * ob.box.h) + '</span></div>');
+      const w = document.createElement('div'); w.className = 'gbox'; w.appendChild(gridEl('b' + ob.u, ob.box, ob.box.hidden ? 'hidden' : 'box', kk)); b.appendChild(w);
+    } else if (m.items.some(i => i.box)) b.insertAdjacentHTML('beforeend', '<div class="gtip">Нажми на мешок, ящик или сундук, чтобы открыть.</div>');
+    if (G.flags.vitr) {   // при закрытых ставнях витрина стоит сразу под лотком, её как раз сейчас и переставляют
+      const host = G.shut < 0.5 ? $('vitrTop') : b;
+      host.insertAdjacentHTML('beforeend', '<div class="ghead"><h3>Витрина</h3><span>' + (G.shut > 0.5 ? 'переставлять при закрытых ставнях' : 'три полки') + '</span></div><div class="gtip">Что стоит на витрине утром, за тем и придут. Дорогое зовёт Холм.</div>');
+      const w = document.createElement('div'); w.className = 'gbox'; w.appendChild(gridEl('vitr', G.grids.vitr, 'vitr', kk)); host.appendChild(w);
+    }
+    if (!G.grids.stash.locked) {
+      b.insertAdjacentHTML('beforeend', '<div class="ghead"><h3>Тайник за плакатом</h3><span>стража не обыскивает</span></div>');
+      const w = document.createElement('div'); w.className = 'gbox'; w.appendChild(gridEl('stash', G.grids.stash, 'stash', kk)); b.appendChild(w);
+    }
+    if (!LAY.pc) dockTrade(true);
+    if (L.id && L.spot) setTimeout(() => { const h = $('gHint'); if (h) h.scrollIntoView({block: 'nearest'}); }, 0);
+  } else if (k === 'gordey') {
+    const sh = SHELVES[G.shelves || 0];
+    b.innerHTML = '<h3>Старая мельница, лавка Гордея</h3><p class="dim">Пахнет маслом и стружкой. Гордей не видит, но слышит, как ты считаешь монеты.</p><div class="shop" id="shopList">' +
+      ['sack', 'crate', 'chest'].map(id => '<div class="sh"><span class="ic" data-ic="' + id + '"></span><span class="tx"><b>' + ITEMS[id].name + '</b><br><span class="dim">снаружи ' + ITEMS[id].w + 'x' + ITEMS[id].h + ', внутри ' + ITEMS[id].box.w + 'x' + ITEMS[id].box.h + (ITEMS[id].box.hidden ? ', стража не найдёт' : '') + '</span></span><button class="px" data-buy="' + id + '"' + (G.coins < ITEMS[id].price ? ' disabled' : '') + '>' + ITEMS[id].price + '</button></div>').join('') +
+      (sh ? '<div class="sh"><span class="ic"></span><span class="tx"><b>' + sh.name + '</b><br><span class="dim">' + sh.d + '</span></span><button class="px" data-buy="shelf"' + (G.coins < sh.price ? ' disabled' : '') + '>' + sh.price + '</button></div>' : '') +
+      '</div><div class="btnRow"><button class="px on" id="bHome">Домой, спать</button></div>';
+    b.querySelectorAll('[data-ic]').forEach(e => e.appendChild(scaled(itemArt(e.dataset.ic, 0), 2)));
+    b.querySelectorAll('[data-buy]').forEach(x => x.onclick = () => act('shop', x.dataset.buy));
+    $('bHome').onclick = () => act('sleep');
   } else if (k === 'book') {
     b.innerHTML = '<h3>Справочник</h3><p class="dim">Пока пусто. Образцы табака, жетонов и зелий Наставник принесёт на третий день, вместе с лупой.</p>' +
       '<div class="rows">' + Object.keys(ITEMS).map(id => '<div><span>' + ITEMS[id].name + ' <span class="dim">' + CATS[ITEMS[id].cat] + '</span></span><span class="num">' + ITEMS[id].price + '</span></div>').join('') + '</div>' +
@@ -2323,49 +2702,198 @@ function fillDrawer() {
       '<div><span>В кошеле</span><span class="num">' + G.coins + '</span></div></div>' +
       (rent && G.coins < rent ? '<p style="color:#d9543f">На аренду не хватает. Утром лавку заберут.</p>' : '') +
       '<p class="dim">Ночь. ' + (G.day === 1 ? 'Сегодня только спать, остальное потом.' : 'Вылазки, мастерская и ночной рынок откроются позже.') + '</p>' +
-      '<div class="btnRow">' + (bp ? '<button class="px" id="bBuy"' + (G.coins < bp ? ' disabled' : '') + '>Выкупить лавку, ' + bp + '</button>' : '') +
+      '<div class="btnRow">' + (G.day >= 2 && G.lessons.day2 ? '<button class="px" id="bGordey">К Гордею на мельницу</button>' : '') + (bp ? '<button class="px" id="bBuy"' + (G.coins < bp ? ' disabled' : '') + '>Выкупить лавку, ' + bp + '</button>' : '') +
       '<button class="px on" id="bSleep">Спать</button></div>';
     $('bSleep').onclick = () => act('sleep');
     if ($('bBuy')) $('bBuy').onclick = () => act('buyout');
+    if ($('bGordey')) $('bGordey').onclick = () => act('gordey');
   }
 }
 
-/* перетаскивание товара пальцем или мышью; короткое касание тоже кладёт товар */
-let drag = null;
+/* ---------- сетки на экране и перетаскивание ---------- */
+const ART_CACHE = new Map();
+// рисунок вещи в её клетках (16 пикселей на клетку), с учётом поворота
+function itemArt(id, r) {
+  const key = id + '|' + (r ? 1 : 0);
+  let c = ART_CACHE.get(key); if (c) return c;
+  const d = ITEMS[id], sp = SP[d.sp], w = (r ? d.h : d.w) * 16, h = (r ? d.w : d.h) * 16;
+  const base = document.createElement('canvas'); base.width = d.w * 16; base.height = d.h * 16;
+  const b = base.getContext('2d');
+  const ox = Math.floor((d.w * 16 - sp.w) / 2), oy = Math.floor((d.h * 16 - sp.h) / 2);
+  draw(b, sp, ox + 1, oy + 1, {map: SIL}); draw(b, sp, ox, oy);
+  c = document.createElement('canvas'); c.width = w; c.height = h;
+  const x = c.getContext('2d'); x.imageSmoothingEnabled = false;
+  if (r) { x.translate(w, 0); x.rotate(Math.PI / 2); }
+  x.drawImage(base, 0, 0);
+  ART_CACHE.set(key, c); return c;
+}
+function scaled(src, k) {
+  const out = document.createElement('canvas'), dpr = window.devicePixelRatio || 1;
+  out.width = src.width * k * dpr; out.height = src.height * k * dpr;
+  out.style.width = src.width * k + 'px'; out.style.height = src.height * k + 'px';
+  blit(src, out); return out;
+}
+// фон сетки пиксель-артом: склад тёмный, прилавок деревянный, тайник каменный, заначка лиловая, мешок клиента холщовый
+const GRID_LOOK = {main: ['2', '1', 'q'], counter: ['w', 'W', 'o'], stash: ['2', 'q', 'Q'], hidden: ['1', 'v', 'V'], box: ['w', 'z', 'W'], cust: ['u', 'O', 'h'], vitr: ['z', 'w', 'o']};
+function gridBg(gw, gh, look) {
+  const [edge, fill, hi] = GRID_LOOK[look];
+  const c = document.createElement('canvas'); c.width = gw * 16; c.height = gh * 16;
+  const x = c.getContext('2d');
+  for (let gy = 0; gy < gh; gy++) for (let gx = 0; gx < gw; gx++) {
+    rect(x, gx * 16, gy * 16, 16, 16, edge); rect(x, gx * 16 + 1, gy * 16 + 1, 14, 14, fill);
+    px(x, gx * 16 + 1, gy * 16 + 1, hi); px(x, gx * 16 + 2, gy * 16 + 1, hi); px(x, gx * 16 + 1, gy * 16 + 2, hi);
+  }
+  return c;
+}
+function cellK(kind) {   // целый масштаб клетки: склад крупнее, прилавок и мешок клиента мельче
+  const big = LAY.pc ? Math.max(3, Math.min(6, Math.floor(parseFloat(document.documentElement.style.fontSize) / 16 * 3))) : 3;
+  return kind === 'small' ? Math.max(2, big - 1) : big;
+}
+function gridEl(g, gr, look, k) {
+  const cell = 16 * k, el = document.createElement('div');
+  el.className = 'grid'; el.dataset.g = g; el.dataset.cell = cell;
+  el.style.width = gr.w * cell + 'px'; el.style.height = gr.h * cell + 'px';
+  el.appendChild(scaled(gridBg(gr.w, gr.h, look), k));
+  const cust = G.cust;
+  for (const it of gr.items) {
+    const [w, h] = dims(it), d = document.createElement('div');
+    d.className = 'tile gi' + (it.theirs ? ' theirs' : '') + (it.offer ? ' offer' : '') + (it.box ? ' boxi' : '') + (openBox === it.u ? ' opened' : '');
+    d.dataset.u = it.u; d.dataset.id = it.id;
+    d.style.left = it.x * cell + 'px'; d.style.top = it.y * cell + 'px'; d.style.width = w * cell + 'px'; d.style.height = h * cell + 'px';
+    d.appendChild(scaled(itemArt(it.id, it.r), k));
+    const pr = it.offer || ITEMS[it.id].price;
+    if (!it.theirs) d.insertAdjacentHTML('beforeend', '<span class="pr">' + pr + '</span>');
+    if (it.box) d.insertAdjacentHTML('beforeend', '<span class="bx">' + (it.box.items.length ? it.box.items.length : '') + (it.box.hidden ? ' тайно' : '') + '</span>');
+    if (g === 'counter' && cust && cust.kind === 'buy' && !it.offer && !cust.wants.includes(ITEMS[it.id].cat)) d.insertAdjacentHTML('beforeend', '<span class="no">не интересно</span>');
+    d.title = ITEMS[it.id].name + ', ' + pr;
+    if (!it.theirs) bindDrag(d); else d.onclick = () => toast('Это его вещи: ' + ITEMS[it.id].name.toLowerCase() + '.');
+    el.appendChild(d);
+  }
+  if (L.spot && L.spot.g === g && L.id) {
+    const s = document.createElement('div'); s.id = 'gHint'; s.className = 'ghint';
+    Object.assign(s.style, {left: L.spot.x * cell + 'px', top: L.spot.y * cell + 'px', width: L.spot.w * cell + 'px', height: L.spot.h * cell + 'px'});
+    el.appendChild(s);
+  }
+  return el;
+}
+function trayEl(k) {
+  const el = document.createElement('div'); el.className = 'tray';
+  G.tray.forEach(it => {
+    const d = document.createElement('div'); d.className = 'tile gi trayi'; d.dataset.u = it.u; d.dataset.id = it.id;
+    const art = itemArt(it.id, it.r), kk = Math.max(1, Math.min(k, Math.floor(16 * k / Math.max(art.width, art.height))));
+    d.appendChild(scaled(art, kk)); d.insertAdjacentHTML('beforeend', '<span class="pr">' + ITEMS[it.id].price + '</span>');
+    d.title = ITEMS[it.id].name; bindDrag(d); el.appendChild(d);
+  });
+  return el;
+}
+
+/* перетаскивание пальцем и мышью: вещь поднимается над пальцем, под ней подсвечиваются клетки.
+   Поворот: двойной тап, второй палец во время перетаскивания, клавиша R или правая кнопка мыши. */
+let drag = null, tapMemo = {u: 0, t: 0, timer: 0}, hoverU = 0;
 function overCounter(cx, cy) {
-  const r = $('counter').getBoundingClientRect();
-  if (cx >= r.left && cx <= r.right && cy >= r.top && cy <= r.bottom) return true;
+  const el = document.querySelector('.grid[data-g="counter"]');
+  if (el) { const r = el.parentElement.getBoundingClientRect(); if (cx >= r.left && cx <= r.right && cy >= r.top && cy <= r.bottom) return true; }
   const [x, y] = screenToScene(cx, cy);
-  return x >= 0 && x < W && y >= 80 && y < H;
+  return x >= 44 && x < 150 && y >= 84 && y < 118;
+}
+function gridUnder(ax, ay) {
+  for (const el of document.querySelectorAll('.grid[data-g]')) {
+    const r = el.getBoundingClientRect(); if (!r.width) continue;
+    const cell = +el.dataset.cell;
+    if (ax >= r.left - cell / 2 && ax < r.right + cell / 2 && ay >= r.top - cell / 2 && ay < r.bottom + cell / 2) return {el, r, cell, g: el.dataset.g};
+  }
+  return null;
+}
+function dragDims(g) {   // на витрину вещь ложится сама
+  let r = drag.r; const d = ITEMS[drag.id];
+  if (g === 'vitr' && (r ? d.w : d.h) > 1 && (r ? d.h : d.w) <= 2) r = r ? 0 : 1;
+  return [r, ...(r ? [d.h, d.w] : [d.w, d.h])];
+}
+function setGhost() {
+  const g = $('ghost'), k = cellK(), art = itemArt(drag.id, drag.r), cv = scaled(art, k);
+  g.width = cv.width; g.height = cv.height; g.style.width = cv.style.width; g.style.height = cv.style.height;
+  const c = g.getContext('2d'); c.imageSmoothingEnabled = false; c.clearRect(0, 0, g.width, g.height); c.drawImage(cv, 0, 0);
+  drag.gw = art.width * k; drag.gh = art.height * k; drag.cellPx = 16 * k;
+}
+function ghostPos(cx, cy) {
+  if (drag.touch) return [cx - drag.gw / 2, cy - drag.gh - drag.cellPx * 0.45];
+  return [cx - drag.gw / 2, cy - drag.gh / 2];
+}
+function dragTarget(cx, cy) {
+  const [gx, gy] = ghostPos(cx, cy);
+  const t = gridUnder(gx + drag.cellPx / 2, gy + drag.cellPx / 2);
+  if (!t) return null;
+  const [r, w, h] = dragDims(t.g), gr = t.g === 'counter' ? G.counter : t.g === 'cust' ? (G.cust && G.cust.bagGrid) : gridById(t.g);
+  if (!gr) return null;
+  // клетка под левым верхним углом вещи; у края сетки вещь прижимается внутрь
+  const x = Math.max(0, Math.min(gr.w - w, Math.floor((gx + t.cell / 2 - t.r.left) / t.cell)));
+  const y = Math.max(0, Math.min(gr.h - h, Math.floor((gy + t.cell / 2 - t.r.top) / t.cell)));
+  const ok = w <= gr.w && h <= gr.h && fits(gr, w, h, x, y, drag.u);
+  return {g: t.g, el: t.el, cell: t.cell, x, y, r, w, h, ok};
+}
+function showPreview(tg) {
+  document.querySelectorAll('.prev').forEach(p => p.remove());
+  if (!tg) return;
+  const p = document.createElement('div'); p.className = 'prev ' + (tg.ok ? 'ok' : 'bad');
+  Object.assign(p.style, {left: Math.max(0, tg.x) * tg.cell + 'px', top: Math.max(0, tg.y) * tg.cell + 'px', width: tg.w * tg.cell + 'px', height: tg.h * tg.cell + 'px'});
+  tg.el.appendChild(p);
 }
 function bindDrag(el) {
+  el.addEventListener('pointerenter', () => { hoverU = +el.dataset.u; });
+  el.addEventListener('pointerleave', () => { if (hoverU === +el.dataset.u) hoverU = 0; });
+  el.addEventListener('contextmenu', e => { e.preventDefault(); if (drag) { drag.r ^= 1; setGhost(); } else act('rotate', +el.dataset.u); });
   el.addEventListener('pointerdown', e => {
+    if (e.button === 2) return;
+    if (drag && drag.moved) { drag.r ^= 1; setGhost(); return; }   // второй палец поворачивает
     e.preventDefault();
-    drag = {el, x0: e.clientX, y0: e.clientY, moved: false, u: +el.dataset.u};
+    const u = +el.dataset.u, f = findAny(u); if (!f) return;
+    drag = {el, u, id: f.it.id, r: f.it.r || 0, x0: e.clientX, y0: e.clientY, moved: false, touch: e.pointerType === 'touch', pid: e.pointerId};
     try { el.setPointerCapture(e.pointerId); } catch (_) {}
   });
   el.addEventListener('pointermove', e => {
-    if (!drag || drag.el !== el) return;
+    if (!drag || drag.el !== el || e.pointerId !== drag.pid) return;
     if (!drag.moved && Math.hypot(e.clientX - drag.x0, e.clientY - drag.y0) > 8) {
-      drag.moved = true;
-      const g = $('ghost'), src = el.querySelector('canvas');
-      g.width = src.width; g.height = src.height; g.style.width = src.style.width; g.style.height = src.style.height;
-      g.getContext('2d').drawImage(src, 0, 0); g.classList.remove('hidden');
+      drag.moved = true; setGhost(); $('ghost').classList.remove('hidden'); el.classList.add('lifted');
     }
-    if (drag.moved) {
-      const g = $('ghost'); g.style.left = (e.clientX - g.offsetWidth / 2) + 'px'; g.style.top = (e.clientY - g.offsetHeight / 2) + 'px';
-      $('counter').querySelectorAll('.slot').forEach(s => s.classList.toggle('drop', overCounter(e.clientX, e.clientY)));
+    if (!drag.moved) return;
+    const [gx, gy] = ghostPos(e.clientX, e.clientY), g = $('ghost');
+    g.style.left = gx + 'px'; g.style.top = gy + 'px';
+    drag.last = [e.clientX, e.clientY];
+    showPreview(dragTarget(e.clientX, e.clientY));
+    const body = $('drawerBody'), br = body.getBoundingClientRect();   // прокрутка у края панели
+    if (!$('drawer').classList.contains('closed') && e.clientX > br.left && e.clientX < br.right && Math.abs(e.clientY - drag.y0) > 40) {
+      if (e.clientY < br.top + 36) body.scrollTop -= 10; else if (e.clientY > br.bottom - 36) body.scrollTop += 10;
     }
   });
   const end = e => {
-    if (!drag || drag.el !== el) return;
+    if (!drag || drag.el !== el || e.pointerId !== drag.pid) return;
     const d = drag; drag = null;
-    $('ghost').classList.add('hidden');
-    $('counter').querySelectorAll('.slot').forEach(s => s.classList.remove('drop'));
+    $('ghost').classList.add('hidden'); el.classList.remove('lifted'); showPreview(null);
     if (e.type === 'pointercancel') return;
-    if (!d.moved || overCounter(e.clientX, e.clientY)) act('place', d.u);
+    if (!d.moved) return tap(d.u);
+    drag = d; const tg = dragTarget(e.clientX, e.clientY); drag = null;
+    if (tg && tg.ok) {
+      if (tg.g === 'counter') act('place', {u: d.u, x: tg.x, y: tg.y, r: tg.r});
+      else act('move', {u: d.u, g: tg.g, x: tg.x, y: tg.y, r: tg.r});
+    } else if (!tg && overCounter(e.clientX, e.clientY)) act('place', {u: d.u, r: d.r});
+    else if (tg) toast('Не влезает.');
   };
   el.addEventListener('pointerup', end); el.addEventListener('pointercancel', end);
+}
+// касание: одно - открыть хранилище, отдать на прилавок или убрать; два подряд - повернуть
+function tap(u) {
+  const now = performance.now();
+  if (tapMemo.u === u && now - tapMemo.t < 320) { clearTimeout(tapMemo.timer); tapMemo.u = 0; act('rotate', u); return; }
+  tapMemo = {u, t: now, timer: setTimeout(() => {
+    tapMemo.u = 0;
+    const f = findAny(u); if (!f) return;
+    if (f.where === 'grid' && f.it.box) return act('open', u);
+    if (f.where === 'grid' && (f.g === 'main' || f.g[0] === 'b' || f.g === 'stash')) {
+      if (G.cust && G.cust.kind === 'buy') return act('place', u);
+      return toast(ITEMS[f.it.id].name + ', ' + ITEMS[f.it.id].price + '. ' + ITEMS[f.it.id].d);
+    }
+    act('store', u);
+  }, 300)};
 }
 
 /* касания сцены: колокольчик, ставни (нажать или провести вверх и вниз) */
@@ -2416,8 +2944,8 @@ const HOLD = {
 /* горячие клавиши ПК (раздел 3.21), переназначение будет в меню настроек на этапе 14 */
 const KEYS = {Space: 'bell', Enter: 'deal', NumpadEnter: 'deal', Backspace: 'release', KeyS: 'shutter',
   Digit1: 'tab:stock', Digit2: 'tab:book', Digit3: 'tab:notes', Digit4: 'tab:rep'};
-const LATER = {KeyT: 'Торг откроется на четвёртый день.', KeyL: 'Лупа откроется на третий день.', KeyV: 'Витрина откроется на второй день.',
-  KeyZ: 'Зеркальце появится на шестой день.', KeyR: 'Поворачивать вещи научишься на второй день.'};
+const LATER = {KeyT: 'Торг откроется на четвёртый день.', KeyL: 'Лупа откроется на третий день.',
+  KeyZ: 'Зеркальце появится на шестой день.'};
 document.addEventListener('keydown', e => {
   if (e.code === 'F11') { e.preventDefault(); toggleFull(); return; }
   if (e.code === 'F5') { e.preventDefault(); save(); toast('Сохранено.'); return; }
@@ -2439,6 +2967,8 @@ document.addEventListener('keydown', e => {
   }
   if (e.code === 'Enter' && G.phase === 'morning') { e.preventDefault(); return act('start'); }
   if (e.code === 'Enter' && G.phase === 'night' && drawerKind === 'summary') { e.preventDefault(); return act('sleep'); }
+  if (e.code === 'KeyR') { if (drag && drag.moved) { drag.r ^= 1; setGhost(); if (drag.last) showPreview(dragTarget(drag.last[0], drag.last[1])); } else if (hoverU) act('rotate', hoverU); return; }
+  if (e.code === 'KeyV') { act('tab', 'stock'); return; }
   const k = KEYS[e.code];
   if (k) { e.preventDefault(); const [t, d] = k.split(':'); act(t, d); return; }
   if (LATER[e.code]) { toast(LATER[e.code]); return; }
@@ -2533,8 +3063,8 @@ const LESSONS = {
       {say: () => 'Колокольчик зовёт следующего. Звони, не стесняйся.' + (LAY.pc ? ' Можно пробелом.' : ''), target: T.bell, wait: 'bell', check: r => r === 'cust', wrong: 'Колокольчик, справа на кронштейне.'},
       {say: 'Смотри сюда. Покупает. Хочет еды. В кошеле двенадцать монет.', target: T.cust, wait: 'next', btn: 'Понял'},
       {say: 'Каравай подойдёт. Тащи на прилавок.', target: T.bread, wait: 'place', enter: () => openDrawer('stock'),
-        check: (r, d) => (G.inv.find(it => it.u === d) || {}).id === 'bread',
-        wrong: (t, d) => { const it = G.inv.find(x => x.u === d); return it && it.id === 'roach' ? 'Не то. Каравай, а не рыба.' : 'Не то. Ей нужен каравай.'; }, allow: ['tab']},
+        check: (r, d) => ((findAny(uOf(d)) || {}).it || {}).id === 'bread',
+        wrong: (t, d) => { const f = findAny(uOf(d)); return f && f.it.id === 'roach' ? 'Не то. Каравай, а не рыба.' : 'Не то. Ей нужен каравай.'; }, allow: ['tab']},
       {say: () => 'Цена четыре. Ей по карману. Продавай.' + (LAY.pc ? ' Enter тоже продаёт.' : ''), target: T.deal, also: 'sum', wait: 'deal', enter: () => closeDrawer()},
       {who: 'ryapa', say: 'Ишь, новенький. Ну, бывай.', wait: 'next'},
       {say: 'Это твоё серебро. Аренду платят из него, каждые три дня.', target: T.coins, wait: 'next'},
@@ -2543,6 +3073,24 @@ const LESSONS = {
       {say: 'Звони.', target: T.bell, wait: 'bell', check: r => r === 'cust', wrong: 'Колокольчик.'},
       {say: () => 'Не всякий, кто подошёл, покупатель. Отпусти его.' + (LAY.pc ? ' Или Backspace.' : ''), target: T.release, wait: 'release', wrong: 'Отпусти. Кнопка внизу.'},
       {say: 'Дальше сам. Я постою до вечера.', wait: 'next', btn: 'Хорошо'}
+    ]},
+  day2: {title: 'Склад и витрина', note: 'Склад маленький, думай, что куда кладёшь. Вещь тащи пальцем, двойной тап поворачивает. Мешки и сундуки сами занимают место, зато внутри их больше. Что не влезло, лежит в лотке у прилавка, оттуда утащат первым. Что поставишь на витрину, за тем завтра и придут: дешёвое зовёт бедных, дорогое зовёт Холм.',
+    steps: [
+      {say: 'Склад маленький, а вещей будет много. Открой склад.', target: {el: () => document.querySelector('#tabs [data-tab="stock"]')}, wait: 'tab', check: (r, d) => d === 'stock', enter: day2Setup, wrong: 'Склад. Вкладка внизу.'},
+      {say: 'Утром привезли доски, лежат в лотке. Вещи разного размера. Поставь доски в угол, где рамка.', target: {el: 'drawerBody'}, wait: 'move',
+        enter: day2Spot, skip: () => !L.spot, check: (r, d) => ((findAny(d.u) || {}).it || {}).id === 'planks' && d.g === 'main' && (!L.spot || (d.x === L.spot.x && d.y === L.spot.y)), wrong: 'Доски из лотка. В угол, где рамка.'},
+      {say: () => (LAY.pc ? 'Клавиша R или правая кнопка поворачивает вещь.' : 'Двойной тап поворачивает вещь.') + ' Поверни кинжал.', target: {el: 'drawerBody'}, wait: 'rotate', enter: () => { L.spot = null; day2Knife(); },
+        check: (r, d) => ((findAny(d) || {}).it || {}).id === 'dagger', wrong: 'Кинжал. Покрути его.'},
+      {say: 'Держи мешок, старый, но крепкий. Сам он место занимает, зато внутри больше. Нажми на него.', target: {el: 'drawerBody'}, wait: 'open', enter: day2Sack, wrong: 'Мешок. Нажми на него.'},
+      {say: 'Витрина у тебя слева, в шкафу. Что там стоит утром, за тем и придут. Поставь мёд, придут сладкоежки с Холма.', target: {el: 'drawerBody'}, wait: 'move', enter: day2Honey,
+        check: (r, d) => d.g === 'vitr' && ((findAny(d.u) || {}).it || {}).id === 'honey', wrong: 'Мёд. На витрину, она внизу панели.'},
+      {say: 'Витрину переставляют, пока ставни закрыты. Ночью загляни к Гордею на мельницу, у него мешки и сундуки побольше.', wait: 'next', btn: 'Понял'}
+    ]},
+  gordey: {title: 'Лавка Гордея', note: 'Гордей на Старой мельнице продаёт мешки, сундуки и ящик с двойным дном. Внутри они больше, чем снаружи, но сами занимают место на складе. В двойное дно стража не заглядывает. Полки под потолком расширяют сам склад.',
+    steps: [
+      {who: 'gordey', say: 'Старьёвщик. Слышу по шагам: так ходят те, кто долго копал в поле. Садись.', wait: 'next'},
+      {who: 'gordey', say: 'Мешок, ящик, сундук. Снаружи меньше, чем внутри, руны старые, не спрашивай. Сами они место на складе занимают, это честно.', target: {el: 'shopList'}, wait: 'next'},
+      {who: 'gordey', say: 'Ящик с двойным дном стража не трясёт. Я тебе его не продавал. А полки под потолком сделают шире сам склад.', target: {el: 'shopList'}, wait: 'next'}
     ]},
   day1eve: {title: 'Первая торговля, вечер', steps: [
     {say: () => 'Хватит на сегодня. Закрывай.' + (LAY.pc ? ' Клавиша S.' : ''), target: T.shutter, wait: 'shutter', wrong: 'Ставни.'},
@@ -2557,6 +3105,34 @@ const LESSONS = {
   const tile = under && under.closest && under.closest('.tile');
   if (tile && s.wait === 'place') lessonWrong(s, 'place', +tile.dataset.u); else lessonWrong(s, 'tap');
 }));
+// подготовка урока склада: доски в лоток, кинжал, мешок и мёд, место в углу
+function day2Setup() {
+  closeDrawer();
+  if (!G.flags.l2planks) { const p = mkItem('planks'); G.tray.push(p); G.flags.l2planks = p.u; }
+}
+function day2Spot() {
+  const m = G.grids.main; L.spot = null;
+  for (let y = m.h - 2; y >= 0 && !L.spot; y--) for (let x = m.w - 2; x >= 0; x--) if (fits(m, 2, 2, x, y)) { L.spot = {g: 'main', x, y, w: 2, h: 2}; break; }
+  if (!L.spot) { const i = G.tray.findIndex(t => t.u === G.flags.l2planks); if (i >= 0) G.tray.splice(i, 1); toast('Склад забит, доски Наставник унёс обратно.'); }
+  fillDrawer();
+}
+function day2Knife() {   // кинжал кладётся туда, где его точно можно повернуть
+  const m = G.grids.main;
+  let k = m.items.find(i => i.id === 'dagger');
+  if (k) m.items.splice(m.items.indexOf(k), 1); else k = mkItem('dagger');
+  k.r = 0;
+  for (let y = 0; y <= m.h - 2 && !k.ok; y++) for (let x = 0; x <= m.w - 2; x++) if (fits(m, 2, 2, x, y)) { k.x = x; k.y = y; k.ok = 1; break; }
+  delete k.ok;
+  if (fits(m, 1, 2, k.x, k.y)) m.items.push(k); else autoStore(k);
+  fillDrawer();
+}
+function day2Sack() { if (!G.flags.l2sack) { G.flags.l2sack = 1; autoStore(mkItem('sack')); } openBox = null; fillDrawer(); }
+function day2Honey() {
+  G.flags.vitr = true;
+  if (!G.flags.l2honey) { G.flags.l2honey = 1; G.tray.push(mkItem('honey')); }
+  fillDrawer();
+  $('drawerBody').scrollTop = 0;
+}
 function lessonStep() { return L.id ? LESSONS[L.id].steps[L.i] : null; }
 function startLesson(id) {
   if (L.id) return;
@@ -2569,6 +3145,7 @@ function enterStep() {
   if (!s) return endLesson(false);
   L.wrongMsg = '';
   if (s.enter) s.enter();
+  if (s.skip && s.skip()) { L.i++; return enterStep(); }
   renderUI(); showBubble();
 }
 function lessonGate(type, d) {
@@ -2577,7 +3154,7 @@ function lessonGate(type, d) {
   if (L.confirm) return false;
   if (s.allow && s.allow.includes(type)) return true;
   if (type === s.wait) {
-    if (type === 'place' && s.check && !s.check(null, d)) { lessonWrong(s, type, d); return false; }
+    if (PRECHECK.includes(type) && s.check && !s.check(null, d)) { lessonWrong(s, type, d); return false; }
     return true;
   }
   lessonWrong(s, type, d); return false;
@@ -2586,10 +3163,11 @@ function lessonWrong(s, type, d) {
   L.wrongMsg = typeof s.wrong === 'function' ? s.wrong(type, d) : (s.wrong || (s.wait === 'next' ? 'Дослушай сначала.' : 'Не то. Смотри, куда показываю.'));
   showBubble();
 }
+const PRECHECK = ['place', 'move', 'rotate', 'tab', 'open'];
 function lessonAfter(type, d, res) {
   const s = lessonStep();
   if (!s || type !== s.wait) return;
-  if (s.check && type !== 'place' && !s.check(res, d)) { lessonWrong(s, type, d); return; }
+  if (s.check && !PRECHECK.includes(type) && !s.check(res, d)) { lessonWrong(s, type, d); return; }
   L.i++; setTimeout(enterStep, type === 'bell' ? 380 : 60);
 }
 function lessonNextClick() { act('next'); }
@@ -2602,14 +3180,36 @@ function lessonSkipAnswer(yes) {
 function endLesson(skipped) {
   const id = L.id; if (!id) return;
   const les = LESSONS[id];
-  L.id = null; hideLesson();
-  if (sandbox) { G = JSON.parse(sandbox); sandbox = null; afterLoad(); toast('Урок повторён. Всё как было.'); return; }
+  L.id = null; L.spot = null; hideLesson();
+  if (sandbox && sandboxKind === 'day2') {   // урок склада шёл на учебном складе: вернуть настоящий и выдать подарки
+    const real = JSON.parse(sandbox); sandbox = null; sandboxKind = '';
+    real.lessons = Object.assign(real.lessons, G.lessons, {day2: true});
+    if (!real.notes.some(n => n.id === 'day2')) real.notes.push({id: 'day2', title: 'День ' + real.day + '. ' + les.title, text: les.note, lesson: 'day2'});
+    real.flags.vitr = true; G = real; openBox = null;
+    if (!G.grids.vitr.items.length) G.grids.vitr.items.push(Object.assign(mkItem('honey'), {x: 0, y: 0, r: 1}));
+    else autoStore(mkItem('honey'));
+    autoStore(mkItem('sack'));
+    save(); afterLoad(); closeDrawer(); renderUI();
+    toast(skipped ? 'Урок пропущен. Мешок и мёд Наставник всё равно оставил.' : 'Мешок лёг на склад, мёд стоит на витрине.', 3000);
+    return;
+  }
+  if (sandbox) { G = JSON.parse(sandbox); sandbox = null; sandboxKind = ''; afterLoad(); toast('Урок повторён. Всё как было.'); return; }
   G.lessons[id] = true;
   if (id === 'day1') G.lessons.day1 = true;
   if (les.note && !G.notes.some(n => n.id === id)) G.notes.push({id, title: 'День ' + G.day + '. ' + les.title, text: les.note, lesson: id});
   if (skipped && id === 'day1') { G.lessons.day1eve = true; if (G.shut < 0.5 && G.phase === 'day') { G.shut = 1; scn.shutTarget = 1; } }
   save(); renderUI();
   if (skipped) toast('Урок пропущен. Его можно повторить из Заметок.');
+}
+// урок склада идёт на учебном складе, чтобы его нельзя было провалить из-за тесноты
+let sandboxKind = '';
+function beginStockLesson() {
+  if (L.id) return;
+  sandbox = JSON.stringify(G); sandboxKind = 'day2';
+  const lay = [['bread', 0, 0, 0], ['bread', 1, 0, 0], ['roach', 2, 0, 0], ['charm', 3, 0, 0], ['potion', 4, 0, 0], ['tobacco', 5, 0, 0], ['dagger', 0, 1, 0], ['lantern', 2, 1, 0], ['charm', 3, 1, 0]];
+  G.grids.main = {w: 6, h: 5, items: lay.map(([id, x, y, r]) => Object.assign(mkItem(id), {x, y, r}))};
+  G.tray = []; G.flags.l2planks = 0; G.flags.l2sack = 0; G.flags.l2honey = 0;
+  startLesson('day2');
 }
 function replayLesson(id) {
   if (L.id) return;
@@ -2681,16 +3281,27 @@ function placeLesson() {
     hand.style.left = hx + 'px'; hand.style.top = hy + 'px';
   }
   // облачко: над целью, если цель внизу, иначе под ней
-  const bub = $('lBubble'), bh = bub.offsetHeight;
+  const bub = $('lBubble');
+  if (LAY.pc) { const sr0 = $('side').getBoundingClientRect(); bub.style.width = (sr0.width - 24) + 'px'; } else bub.style.width = '';
+  const bh = bub.offsetHeight;
   let by;
   if (!r) by = Math.max(8, (vh - bh) / 2 - vh * 0.1);
   else if (r.top + r.height / 2 > vh * 0.5) by = r.top - bh - 14;
   else by = r.top + r.height + 14 + (SP.hand.h * hs);
   by = Math.max(8, Math.min(vh - bh - 8, by));
+  // облачко не ложится на вторую цель (куда тащить): пробуем место над и под целью
+  if (r && ra) {
+    const hit = y => !(y + bh < ra.top - 4 || y > ra.top + ra.height + 4) || !(y + bh < r.top || y > r.top + r.height);
+    if (hit(by)) {
+      const top = Math.min(r.top, ra.top), bot = Math.max(r.top + r.height, ra.top + ra.height) + SP.hand.h * hs;
+      const cands = [top - bh - 12, bot + 12, 8, vh - bh - 8].filter(y => y >= 8 && y + bh <= vh - 8);
+      const ok = cands.find(y => !hit(y)); if (ok !== undefined) by = ok;
+    }
+  }
   if (LAY.pc) {   // на ПК облачко живёт в правой колонке и не закрывает сцену
     const sr = $('side').getBoundingClientRect();
     bub.style.margin = '0'; bub.style.left = (sr.left + 12) + 'px'; bub.style.right = 'auto'; bub.style.width = (sr.width - 24) + 'px';
-    if (r && r.left < sr.left) by = Math.max(sr.top + 8, Math.min(vh - bh - 8, r.top));
+    if (r && r.left + r.width <= sr.left + 12) by = Math.max(sr.top + 8, Math.min(vh - bh - 8, r.top));
   } else { bub.style.margin = '0 auto'; bub.style.left = '8px'; bub.style.right = '8px'; bub.style.width = ''; }
   bub.style.top = by + 'px';
 }
@@ -2703,7 +3314,7 @@ function idleHint(now) {
   if (G.shut < 0.5) h = {say: 'Ставни сами не откроются.', target: T.shutter};
   else if (!G.cust) h = {say: 'Звони, не стой. Очередь не ждёт.', target: T.bell};
   else if (G.cust.kind === 'sell') h = {say: G.coins >= G.cust.price ? 'Цена честная? Бери. Нет - отпусти.' : 'Денег не хватает. Отпусти.', target: G.coins >= G.cust.price ? T.deal : T.release};
-  else if (!G.counter.length) h = {say: 'Загляни на склад. Может, найдётся, что ему нужно.', target: {el: () => document.querySelector('#tabs [data-tab="stock"]')}};
+  else if (!G.counter.items.length) h = {say: 'Загляни на склад. Может, найдётся, что ему нужно.', target: {el: () => document.querySelector('#tabs [data-tab="stock"]')}};
   else h = {say: dealInfo().ok ? 'По рукам, чего ждать.' : 'Так не пойдёт. Убери лишнее с прилавка или отпусти.', target: dealInfo().ok ? T.deal : T.release};
   hintShown = true; curHint = h;
   $('lesson').classList.remove('hidden');
@@ -2769,7 +3380,7 @@ scn.shut = scn.shutTarget = G.phase === 'day' ? G.shut : 0;
 renderUI();
 showTitle();
 requestAnimationFrame(frame);
-window.__game = {get G() { return G; }, act, L, LESSONS, layout, startLesson, dealInfo, LAY, scene: sceneLogical, scn};
+window.__game = {get G() { return G; }, act, L, LESSONS, layout, startLesson, dealInfo, LAY, scene: sceneLogical, scn, ITEMS};
 </script>
 </body>
 </html>
