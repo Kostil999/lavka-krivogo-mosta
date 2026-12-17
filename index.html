@@ -2,9 +2,17 @@
 <html lang="ru">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="theme-color" content="#0d0b10">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Лавка">
 <title>Лавка у Кривого моста</title>
+<meta name="claude:search" content="Пиксельная игра-симулятор лавочника в фэнтезийном городе у старого моста. Игрок звонит в колокольчик, торгуется с покупателями и продавцами, следит за монетами и арендой, учится у Наставника. Тёплая ночная лавка с фонарём и свечой, окно на мост и реку. Похоже на симулятор магазина и игры про проверку документов.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;600&family=PT+Sans:wght@400;700&display=swap" rel="stylesheet">
@@ -13,101 +21,224 @@
   --bg:#0d0b10; --panel:#1a1622; --panel2:#262033; --line:#3a2546;
   --text:#e8e2d6; --dim:#8e8794; --gold:#c9a65a; --copper:#e08a3c; --flame:#f4c25a;
   --podmoste:#6c8a45; --holm:#c9a65a; --strazha:#8aa6c1; --teni:#8e6aa8; --volnye:#d9543f;
+  --sat:env(safe-area-inset-top); --sab:env(safe-area-inset-bottom);
+  --sal:env(safe-area-inset-left); --sar:env(safe-area-inset-right);
 }
-*{box-sizing:border-box}
-html,body{margin:0;background:var(--bg);color:var(--text)}
-body{font-family:"PT Sans",system-ui,sans-serif;font-size:16px;line-height:1.4;
-  padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom);overflow-x:hidden}
-.wrap{max-width:480px;margin:0 auto;padding:12px}
-h1,h2,.px{font-family:"Pixelify Sans","PT Sans",monospace;font-weight:600;letter-spacing:.5px}
-h1{font-size:26px;margin:6px 0 2px;color:var(--flame);text-shadow:2px 2px 0 #4a2e20}
-.sub{color:var(--dim);margin:0 0 12px;font-size:15px}
-h2{font-size:20px;margin:22px 0 8px;color:var(--copper)}
-p{margin:6px 0}
-.card{background:var(--panel);border:2px solid var(--line);padding:10px;margin:8px 0}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--text);overflow:hidden;overscroll-behavior:none}
+body{font-family:"PT Sans",system-ui,sans-serif;font-size:1rem;line-height:1.3;
+  -webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 canvas{image-rendering:pixelated;image-rendering:crisp-edges;display:block}
-.stage{margin:0 -12px;background:#0d0b10;border-top:2px solid var(--line);border-bottom:2px solid var(--line)}
-#scene{margin:0 auto;touch-action:manipulation;cursor:pointer}
-.btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
-button{font-family:"Pixelify Sans","PT Sans",monospace;font-size:16px;min-height:44px;min-width:44px;
-  padding:8px 12px;background:#4a2e20;color:var(--text);border:2px solid #9a6a3c;
-  box-shadow:inset 0 -3px 0 #2e1d17;cursor:pointer;flex:1 1 auto}
+.px{font-family:"Pixelify Sans","PT Sans",monospace;font-weight:600;letter-spacing:.03em}
+.num{font-family:"PT Sans",sans-serif;font-weight:700;color:var(--flame);font-size:max(18px,1.25rem);line-height:1}
+.dim{color:var(--dim)}
+.hidden{display:none!important}
+button{font-family:"Pixelify Sans","PT Sans",monospace;font-size:1rem;min-height:44px;min-width:44px;
+  padding:.4rem .7rem;background:#4a2e20;color:var(--text);border:2px solid #9a6a3c;border-radius:0;
+  box-shadow:inset 0 -3px 0 #2e1d17;cursor:pointer;position:relative;touch-action:manipulation}
 button:active{transform:translateY(1px);box-shadow:none}
 button.on{background:#7a3b1e;border-color:var(--flame)}
-.pal{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
-.sw{background:var(--panel2);padding:4px;font-size:12px;line-height:1.2;min-width:0}
-.sw b{display:block;height:28px;margin-bottom:4px;border:1px solid #0d0b10}
-.sw span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.ramp{display:flex;align-items:center;gap:6px;margin:4px 0;font-size:13px}
-.ramp i{display:inline-block;width:22px;height:22px;border:1px solid #0d0b10}
-.ramp em{font-style:normal;color:var(--dim);min-width:92px}
-.items{display:grid;grid-template-columns:repeat(auto-fill,minmax(100px,1fr));gap:8px}
-.item{background:var(--panel2);border:2px solid transparent;padding:6px;text-align:center;cursor:pointer;min-height:44px}
-.item.sel{border-color:var(--flame)}
-.item canvas{margin:0 auto 4px}
-.item .nm{font-size:13px;line-height:1.2}
-.item .pr{font-family:"PT Sans",sans-serif;font-weight:700;font-size:20px;color:var(--flame)}
-#desc{min-height:66px}
-.busts{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin-top:8px}
-.bust{background:var(--panel2);padding:6px 2px;text-align:center;font-size:13px;line-height:1.25;min-width:0}
-.bust b,.bust span{display:block;margin:2px 4px 0}
-.bust canvas{margin:0 auto 4px}
-.note{color:var(--dim);font-size:14px}
-.big{font-family:"Pixelify Sans",monospace;font-size:22px;color:var(--flame)}
-.num{font-family:"PT Sans",sans-serif;font-weight:700;font-size:22px;color:var(--flame)}
-footer{color:var(--dim);font-size:13px;text-align:center;margin:24px 0 12px}
+button:disabled{background:#262033;border-color:#3a2546;color:#57525e;box-shadow:none;cursor:default}
+button.danger{border-color:#9c2f2a;overflow:hidden}
+button.danger .fill{position:absolute;left:0;top:0;bottom:0;width:0;background:#5c1d1f;z-index:0}
+button.danger .lbl{position:relative;z-index:1}
+kbd{display:none;font-family:"PT Sans",sans-serif;font-size:.72rem;font-weight:700;color:var(--dim);
+  border:1px solid #57525e;padding:0 .25rem;margin-left:.35rem;vertical-align:middle;line-height:1.3}
+.pc kbd{display:inline-block}
+
+#app{position:fixed;inset:0;display:flex;flex-direction:column;
+  padding:var(--sat) var(--sar) var(--sab) var(--sal)}
+/* строка состояния */
+#status{display:flex;align-items:center;gap:.5rem;padding:0 .5rem;min-height:44px;flex:0 0 auto;
+  background:var(--panel);border-bottom:2px solid var(--line);white-space:nowrap}
+#status .grp{display:flex;align-items:center;gap:.3rem;flex:0 0 auto}
+#stPhase{min-width:2.6em}
+#status .lab{font-size:.8rem;color:var(--dim);line-height:1.1}
+#stDay{font-size:1.05rem;color:var(--flame)}
+#stPhase{font-size:.85rem;color:var(--text)}
+#stCoins{min-width:2.4em}
+#stRent{display:flex;flex-direction:column;align-items:flex-end;margin-left:auto;font-size:.8rem;line-height:1.15;min-width:0;overflow:hidden}
+#stRent b{font-family:"PT Sans",sans-serif;font-size:.95rem;color:var(--copper)}
+#stHeat{opacity:.55}
+#stHeat.hot{opacity:1}
+#bMenu{min-width:44px;padding:.3rem .5rem;font-size:.85rem}
+#status .coinIco,#status .heatIco{flex:0 0 auto}
+#status.flash #stCoins{animation:flash .5s steps(2) 3}
+@keyframes flash{50%{color:#fff1b8}}
+
+#main{flex:1 1 auto;display:flex;flex-direction:column;min-height:0;position:relative}
+#stageBox{flex:0 0 auto;background:var(--bg);border-bottom:2px solid var(--line);overflow:hidden;display:flex;justify-content:center;position:relative}
+#scene{touch-action:none;cursor:pointer}
+#side{flex:1 1 auto;display:flex;flex-direction:column;min-height:0;position:relative;background:var(--bg)}
+
+/* панель клиента */
+#cust{background:var(--panel);border-bottom:2px solid var(--line);padding:.45rem .6rem;flex:0 0 auto;min-height:7.2rem}
+#cust .head{display:flex;align-items:baseline;gap:.5rem;flex-wrap:wrap}
+#cName{font-size:1.05rem}
+#cFac{font-size:.85rem}
+#cType{margin-left:auto;font-size:.78rem;padding:.05rem .35rem;border:2px solid #9a6a3c;color:var(--flame)}
+#cType.sell{border-color:var(--strazha);color:var(--strazha)}
+#cLine{margin:.3rem 0;font-size:.95rem;min-height:2.5em}
+#cInfo{display:flex;align-items:center;gap:.4rem;flex-wrap:wrap;font-size:.85rem}
+#cInfo .chip{border:1px solid #57525e;padding:0 .35rem;color:var(--text)}
+#cInfo .budget{margin-left:auto;display:flex;align-items:center;gap:.3rem}
+#cEmpty{color:var(--dim);font-size:.95rem;padding:.3rem 0}
+#cEmpty button{margin-top:.4rem}
+
+/* прилавок */
+#counter{display:flex;align-items:center;gap:.5rem;padding:.45rem .6rem;background:var(--panel2);border-bottom:2px solid var(--line);flex:0 0 auto}
+#slots{display:flex;gap:.3rem}
+.slot{width:52px;height:52px;background:#1a1622;border:2px solid #3a2546;display:flex;align-items:center;justify-content:center;position:relative;cursor:pointer}
+.slot.drop{border-color:var(--flame)}
+.slot .no{position:absolute;left:-2px;right:-2px;bottom:-2px;font-size:.62rem;line-height:1.2;text-align:center;background:#5c1d1f;color:var(--text)}
+.slot .pr{position:absolute;right:1px;top:0;font-family:"PT Sans",sans-serif;font-weight:700;font-size:.75rem;color:var(--flame);text-shadow:1px 1px 0 #0d0b10}
+#sumBox{display:flex;flex-direction:column;align-items:center;min-width:3.3rem}
+#sumBox small{font-size:.75rem;color:var(--dim)}
+#bDeal{margin-left:auto;min-width:6.5rem}
+
+/* док и выезжающая панель */
+#dock{flex:1 1 auto;min-height:0;padding:.5rem .6rem;color:var(--dim);font-size:.9rem;overflow:hidden}
+#actions{display:flex;gap:.4rem;padding:.35rem .6rem;flex:0 0 auto;border-top:2px solid var(--line);background:var(--bg)}
+#actions .sp{flex:1}
+#bRelease{min-width:7rem}
+#tabs{display:flex;flex:0 0 auto;background:var(--panel);border-top:2px solid var(--line)}
+#tabs button{flex:1 1 0;border-width:0 2px 0 0;border-color:var(--line);background:var(--panel);box-shadow:none;font-size:.88rem;padding:.3rem .2rem}
+#tabs button:last-child{border-right:0}
+#tabs button.on{background:#4a2e20;color:var(--flame)}
+#drawer{position:absolute;left:0;right:0;bottom:var(--dockBottom,96px);max-height:var(--drawerMax,60vh);display:flex;flex-direction:column;
+  background:var(--panel);border-top:2px solid #9a6a3c;z-index:5;transition:transform .18s steps(4)}
+#drawer.closed{transform:translateY(120%);pointer-events:none;visibility:hidden}
+#drawer .grab{flex:0 0 auto;height:22px;display:flex;align-items:center;justify-content:center;cursor:grab;touch-action:none}
+#drawer .grab i{display:block;width:44px;height:4px;background:#57525e}
+#drawerBody{overflow:auto;padding:0 .6rem .6rem;-webkit-overflow-scrolling:touch}
+#drawerBody h3{font-family:"Pixelify Sans",monospace;font-weight:600;font-size:1.05rem;margin:.1rem 0 .4rem;color:var(--copper)}
+#drawerBody p{margin:.3rem 0}
+.inv{display:flex;flex-wrap:wrap;gap:.35rem;align-items:flex-end}
+.tile{background:#262033;border:2px solid #3a2546;padding:2px;position:relative;cursor:grab;touch-action:none}
+.tile .cnt{position:absolute;right:1px;bottom:0;font-family:"PT Sans",sans-serif;font-weight:700;font-size:.8rem;color:var(--text);text-shadow:1px 1px 0 #0d0b10}
+.tile .pr{position:absolute;left:2px;top:0;font-family:"PT Sans",sans-serif;font-weight:700;font-size:.75rem;color:var(--flame);text-shadow:1px 1px 0 #0d0b10}
+.capLine{font-size:.85rem;color:var(--dim);margin:.2rem 0 .5rem}
+.news{background:#efe0a8;color:#2e1d17;padding:.5rem .6rem;border:2px solid #c9a65a;margin:.4rem 0;font-size:.95rem}
+.news b{font-family:"Pixelify Sans",monospace;font-weight:600;display:block;color:#5c1d1f;margin-bottom:.2rem}
+.news p{margin:.25rem 0}
+.rows div{display:flex;justify-content:space-between;gap:.6rem;padding:.15rem 0;border-bottom:1px solid #262033}
+.rows .num{font-size:max(18px,1.1rem)}
+.btnRow{display:flex;gap:.4rem;flex-wrap:wrap;margin-top:.5rem}
+.btnRow button{flex:1 1 auto}
+#drawerBody .btnRow{position:sticky;bottom:0;background:var(--panel);padding:.4rem 0 .2rem;margin-bottom:0}
+.repRow{margin:.35rem 0 .6rem}
+.repRow .top{display:flex;justify-content:space-between;font-size:.9rem}
+.bar{position:relative;height:12px;background:#1a1622;border:2px solid #3a2546;margin-top:.2rem}
+.bar i{position:absolute;top:0;bottom:0}
+.bar .mid{left:50%;width:2px;background:#57525e}
+.bar .mk{width:1px;background:#3a2546}
+.note{background:#262033;border-left:3px solid #9a6a3c;padding:.45rem .55rem;margin:.4rem 0;font-size:.95rem}
+.note small{display:block;color:var(--dim);margin-bottom:.15rem}
+.note button{margin-top:.35rem;min-height:40px;font-size:.85rem}
+
+/* слой урока */
+#lesson{position:fixed;inset:0;z-index:20;pointer-events:none}
+#lesson .blk{position:fixed;background:rgba(13,11,16,.74);pointer-events:auto}
+#lesson.nodim .blk{background:transparent;pointer-events:none}
+#lFrame{position:fixed;border:3px solid var(--flame);animation:blink .6s steps(1) infinite;pointer-events:none}
+#lAlso{position:fixed;border:2px dashed var(--copper);pointer-events:none}
+@keyframes blink{50%{border-color:#e08a3c}}
+#lHand{position:fixed;pointer-events:none}
+#lBubble{position:fixed;left:8px;right:8px;max-width:30rem;margin:0 auto;display:flex;gap:.55rem;align-items:flex-start;
+  background:#efe0a8;color:#2e1d17;border:2px solid #1a1622;box-shadow:inset 0 0 0 2px #c9a65a;padding:.5rem .6rem;pointer-events:auto}
+#lBubble .who{font-family:"Pixelify Sans",monospace;font-weight:600;font-size:.85rem;color:#5c1d1f}
+#lBubble .say{font-size:1rem;margin:.1rem 0 .3rem}
+#lBubble .bb{display:flex;gap:.4rem;flex-wrap:wrap}
+#lBubble button{min-height:40px;font-size:.9rem;padding:.25rem .6rem}
+#lBubble .skip{background:#c9a65a;border-color:#7a6a48;color:#2e1d17;box-shadow:inset 0 -3px 0 #9a6a3c}
+#lBubble .wrong{color:#9c2f2a;font-weight:700}
+#lPortrait{flex:0 0 auto;background:#262033;border:2px solid #7a6a48}
+
+/* экраны поверх: титул, меню, финал */
+.over{position:fixed;inset:0;z-index:30;display:flex;align-items:center;justify-content:center;background:rgba(13,11,16,.86);padding:1rem}
+.box{background:var(--panel);border:2px solid #9a6a3c;padding:1rem;max-width:26rem;width:100%;max-height:90vh;overflow:auto}
+.box h2{font-family:"Pixelify Sans",monospace;font-weight:600;color:var(--flame);margin:0 0 .5rem;font-size:1.4rem;text-shadow:2px 2px 0 #4a2e20}
+.box button{display:block;width:100%;margin:.45rem 0}
+.box p{margin:.4rem 0}
+#title{background:rgba(13,11,16,.55);align-items:flex-end;padding-bottom:calc(var(--sab) + 1rem)}
+#title .box{background:var(--panel)}
+#title h1{font-family:"Pixelify Sans",monospace;font-weight:600;font-size:2rem;line-height:1.05;margin:0 0 .3rem;color:var(--flame);text-shadow:3px 3px 0 #4a2e20}
+.keys{font-size:.9rem;columns:2;column-gap:1rem}
+.keys div{break-inside:avoid;padding:.1rem 0}
+#toast{position:fixed;left:50%;bottom:120px;transform:translateX(-50%);z-index:25;max-width:92vw;
+  background:#1a1622;border:2px solid #9a6a3c;padding:.4rem .7rem;font-size:.95rem;pointer-events:none;text-align:center}
+#ghost{position:fixed;z-index:40;pointer-events:none;opacity:.9}
+
+/* ПК: сцена слева, панели справа */
+.pc #main{flex-direction:row;align-items:stretch;justify-content:center;gap:0}
+.pc #stageBox{border-bottom:0;border-right:2px solid var(--line);align-items:center}
+.pc #side{flex:0 1 46rem;border-right:2px solid var(--line)}
+.pc #status{padding:0 1rem;gap:1rem;min-height:3rem}
+.pc #cust{min-height:9rem;padding:.8rem 1rem}
+.pc #counter,.pc #actions{padding:.6rem 1rem}
+.pc .slot{width:68px;height:68px}
+.pc #dock{padding:.8rem 1rem}
+.pc #lBubble{max-width:34rem}
+.pc #drawerBody{padding:0 1rem 1rem}
 </style>
 </head>
 <body>
-<div class="wrap">
-  <h1>Лавка у Кривого моста</h1>
-  <p class="sub">Витрина спрайтов и проверка пиксельного движка. Этап 2, доработка графики.</p>
-
-  <h2>Сцена: свет и тень</h2>
-  <div class="stage"><canvas id="scene" aria-label="Лавка ночью"></canvas></div>
-  <div class="card">
-    <div class="btns" style="margin-top:0">
-      <button id="bShut">Ставни</button>
-      <button id="bLamp" class="on">Фонарь</button>
-      <button id="bLight" class="on">Свет</button>
-      <button id="bCust">Клиент</button>
-    </div>
-    <p class="note">Нажми на окно, чтобы поднять или опустить ставни, на колокольчик, чтобы качнуть его. Кнопка с именем меняет клиента у окна. Кнопка "Свет" выключает проход света и показывает спрайты в ровных цветах.</p>
-  </div>
-
-  <h2>Палитра, <span style="font-family:'PT Sans',sans-serif;font-weight:700">40</span> цветов</h2>
-  <div class="card"><div class="pal" id="pal"></div></div>
-  <div class="card" id="ramps"></div>
-
-  <h2>Товары</h2>
-  <div class="card">
-    <div class="items" id="items"></div>
-    <div id="desc" class="note" style="margin-top:10px">Нажми на товар, чтобы прочитать описание.</div>
-  </div>
-
-  <h2>Герои истории</h2>
-  <div class="card">
-    <div class="btns" style="margin-top:0"><button id="bSigns">Признаки Шёпота</button></div>
-    <p class="note">Каждый портрет собран кодом из головы, шеи, плеч, волос, одежды и примет. Свет падает сверху слева, как в лавке. Кнопка показывает признаки Шёпота на всех: руна на виске, медные зрачки, застывшая улыбка, замирание с рывком.</p>
-    <div class="busts" id="busts"></div>
-  </div>
-  <h2>Горожане</h2>
-  <div class="card">
-    <div class="busts" id="rnd"></div>
-    <div class="btns"><button id="bRnd">Новые горожане</button></div>
-    <p class="note">Рядовые клиенты собираются из тех же деталей по фракции. Полный генератор с ложными признаками будет на этапе 5.</p>
-  </div>
-
-  <h2>Шрифты</h2>
-  <div class="card">
-    <canvas id="font"></canvas>
-    <p class="big" style="margin-top:10px">Pixelify Sans: заголовки</p>
-    <p class="num">PT Sans жирный: 1500 монет, 35, 45</p>
-    <p>PT Sans для обычного текста: реплики, описания, записки Наставника.</p>
-  </div>
-
-  <footer>Графика нарисована кодом из строковых карт. Без внешних картинок.</footer>
+<div id="app">
+  <header id="status">
+    <div class="grp"><span id="stDay" class="px">День 1</span><span id="stPhase" class="px">Утро</span></div>
+    <div class="grp" id="stCoinsBox" title="Монеты"><span class="coinIco" id="icoCoin"></span><span id="stCoins" class="num">300</span></div>
+    <div class="grp" id="stHeat" title="Жар склада"><span class="heatIco" id="icoHeat"></span><span class="lab" id="stHeatV">0%</span></div>
+    <div id="stRent"><span class="dim">Аренда</span><b id="stRentV">150 через 3 дн.</b></div>
+    <button id="bMenu" class="px">Меню<kbd>Esc</kbd></button>
+  </header>
+  <main id="main">
+    <div id="stageBox"><canvas id="scene" aria-label="Лавка у Кривого моста"></canvas></div>
+    <section id="side">
+      <div id="cust">
+        <div id="cFull" class="hidden">
+          <div class="head"><b id="cName" class="px"></b><span id="cFac"></span><span id="cType" class="px"></span></div>
+          <div id="cLine"></div>
+          <div id="cInfo"></div>
+        </div>
+        <div id="cEmpty"></div>
+      </div>
+      <div id="counter">
+        <div id="slots"></div>
+        <div id="sumBox"><small>Сумма</small><span id="sum" class="num">0</span></div>
+        <button id="bDeal" class="px" disabled>Продать<kbd>Enter</kbd></button>
+      </div>
+      <div id="dock"></div>
+      <div id="actions">
+        <button id="bRelease" class="px" disabled>Отпустить<kbd>Backspace</kbd></button>
+        <span class="sp"></span>
+        <button id="bGuard" class="px danger hidden"><span class="fill"></span><span class="lbl">Позвать стражу<kbd>G</kbd></span></button>
+        <button id="bBow" class="px danger hidden"><span class="fill"></span><span class="lbl">Арбалет<kbd>F</kbd></span></button>
+      </div>
+      <nav id="tabs">
+        <button data-tab="stock" class="px">Склад<kbd>1</kbd></button>
+        <button data-tab="book" class="px">Справочник<kbd>2</kbd></button>
+        <button data-tab="notes" class="px">Заметки<kbd>3</kbd></button>
+        <button data-tab="rep" class="px">Репутация<kbd>4</kbd></button>
+      </nav>
+      <div id="drawer" class="closed"><div class="grab" id="grab"><i></i></div><div id="drawerBody"></div></div>
+    </section>
+  </main>
 </div>
+<div id="lesson" class="hidden">
+  <div class="blk" id="bT"></div><div class="blk" id="bB"></div><div class="blk" id="bL"></div><div class="blk" id="bR"></div>
+  <div id="lFrame"></div><div id="lAlso" class="hidden"></div>
+  <canvas id="lHand"></canvas>
+  <div id="lBubble"><canvas id="lPortrait"></canvas><div style="flex:1;min-width:0"><div class="who" id="lWho">Наставник</div><div class="say" id="lSay"></div><div class="bb" id="lBtns"></div></div></div>
+</div>
+<div id="title" class="over"><div class="box">
+  <h1>Лавка у<br>Кривого моста</h1>
+  <p class="dim">Мостовая будка, долг Наставнику и десять дней до выкупа.</p>
+  <div id="titleBtns"></div>
+</div></div>
+<div id="menu" class="over hidden"><div class="box" id="menuBox"></div></div>
+<div id="ending" class="over hidden"><div class="box" id="endBox"></div></div>
+<div id="toast" class="hidden"></div>
+<canvas id="ghost" class="hidden"></canvas>
 
 <script>
 'use strict';
@@ -253,7 +384,8 @@ function lightPass(ctx, W, H, lights, ambientFn, shadow, smooth) {
     const key = RGB2KEY.get((d[i] << 16) | (d[i + 1] << 8) | d[i + 2]);
     if (!key || EMISSIVE.has(key)) continue;
     let v = ambientFn(x, y);
-    for (const L of lights) {
+    if (v >= 10) v -= 10;   // 10 и больше: точка без источников, только своё окружение (дневная улица за окном)
+    else for (const L of lights) {
       if (L.i <= 0) continue;
       const dx = x - L.x, dy = y - L.y, dd = dx * dx + dy * dy;
       if (dd < L.r * L.r) v += L.i * (1 - Math.sqrt(dd) / L.r);
@@ -1127,8 +1259,6 @@ const W = 180, H = 160;
 const WIN = {x0: 52, x1: 128, cx: 90, bottom: 98};
 function archTop(x) { const u = (x + 0.5 - WIN.cx) / 38; return Math.round(23 + 11 * u * u); }
 function inOpen(x, y) { return x >= WIN.x0 && x < WIN.x1 && y >= archTop(x) && y < WIN.bottom; }
-const scn = {shut: 1, shutTarget: 1, lamp: true, light: true, bellT: -9999, cust: 0, t: 0};
-const SCENE_CAST = ['nika', 'vega', 'mentor', 'frol', 'sorokin', 'ryapa', 'agata', 'sych', 'marfa', 'gordey', 'timokha', 'ferapont'];
 const sceneLogical = document.createElement('canvas'); sceneLogical.width = W; sceneLogical.height = H;
 const lctx = sceneLogical.getContext('2d', {willReadFrequently: true});
 const shadowMask = new Uint8Array(W * H), custMask = new Uint8Array(W * H);
@@ -1136,8 +1266,8 @@ const STARS = (function () { const r = rng(7), a = []; for (let i = 0; i < 34; i
 const MOTES = (function () { const r = rng(3), a = []; for (let i = 0; i < 14; i++) a.push([r() * 70 + 4, r() * 70 + 10, r() * 1000, 0.3 + r() * 0.7]); return a; })();
 const WALL = (function () {   // каменная кладка: блоки разной длины, ряды со сдвигом
   const r = rng(21), rows = []; let y = 8;
-  while (y < 104) { const hgt = 6 + Math.floor(r() * 2); const blocks = []; let x = -Math.floor(r() * 10);
-    while (x < W) { const w = 9 + Math.floor(r() * 8); blocks.push([x, w, r()]); x += w; }
+  while (y < 104) { const hgt = 6 + Math.floor(r() * 2); const blocks = []; let x = -90 - Math.floor(r() * 10);
+    while (x < W + 90) { const w = 9 + Math.floor(r() * 8); blocks.push([x, w, r()]); x += w; }
     rows.push([y, hgt, blocks]); y += hgt; }
   return rows;
 })();
@@ -1175,22 +1305,30 @@ const MICRO = {'0': '### #.# #.# #.# ###', '1': '.#. ##. .#. .#. ###', '2': '###
   '5': '### #.. ### ..# ###', '6': '### #.. ### #.# ###', '7': '### ..# .#. .#. .#.', '8': '### #.# ### #.# ###', '9': '### #.# ### ..# ###'};
 function microText(ctx, s, x, y, ch) { for (const d of s) { const g = MICRO[d]; if (!g) { x += 2; continue; } g.split(' ').forEach((r, yy) => { for (let xx = 0; xx < 3; xx++) if (r[xx] === '#') px(ctx, x + xx, y + yy, ch); }); x += 4; } }
 
+// Небо и огни по времени суток: утро, день, вечер, ночь. outA, inA, custA - окружение в проходе света
+const SKY = {
+  morning: {top: 'n', mid: 'N', low: 'h', stars: 0, moon: false, win: false, lamps: false, outA: 0.6, inA: 0.11, custA: 0.2},
+  day: {top: 'N', mid: 'N', low: 'b', stars: 0, moon: false, win: false, lamps: false, outA: 0.66, inA: 0.15, custA: 0.28},
+  evening: {top: 'n', mid: 'N', low: 'c', stars: 0.35, moon: true, win: true, lamps: true, outA: 0.7, inA: 0.08, custA: 0.15},
+  night: {top: '0', mid: 'n', low: 'N', stars: 1, moon: true, win: true, lamps: true, outA: 0.66, inA: 0.07, custA: 0.12}
+};
+let SKYP = SKY.night;
 function drawOutside(ctx, t, whisper) {
-  const X0 = WIN.x0, X1 = WIN.x1;
+  const X0 = WIN.x0, X1 = WIN.x1, K = SKYP;
   for (let y = 12; y < 64; y++) for (let x = X0; x < X1; x++) {
     const tt = (y - 22) / 40;   // полосы неба с узкими переходами
     const f1 = Math.min(1, Math.max(0, (tt - 0.25) / 0.05)), f2 = Math.min(1, Math.max(0, (tt - 0.65) / 0.05));
-    px(ctx, x, y, f2 > 0 ? (f2 > bayer(x, y) ? 'N' : 'n') : (f1 > bayer(x, y) ? 'n' : '0'));
+    px(ctx, x, y, f2 > 0 ? (f2 > bayer(x, y) ? K.low : K.mid) : (f1 > bayer(x, y) ? K.mid : K.top));
   }
-  for (const [sx, sy, ph] of STARS) px(ctx, sx, sy, Math.sin(t / 650 + ph * 30) > 0.65 ? 'x' : ph > 0.5 ? 'B' : 'b');
+  for (const [sx, sy, ph] of STARS) if (ph < K.stars) px(ctx, sx, sy, Math.sin(t / 650 + ph * 30) > 0.65 ? 'x' : ph > 0.5 ? 'B' : 'b');
   // луна и гало
   const mx = 72, my = 36;
-  for (let y = -10; y <= 10; y++) for (let x = -10; x <= 10; x++) {
+  if (K.moon) for (let y = -10; y <= 10; y++) for (let x = -10; x <= 10; x++) {
     const d = Math.hypot(x, y), X = mx + x, Y = my + y;
     if (d <= 4.6) px(ctx, X, Y, (x + y > 2.5) ? 'h' : (x + y < -3 ? 'x' : 'H'));
     else if (d <= 7.5 && (1 - (d - 4.6) / 2.9) * 0.3 > bayer(X, Y)) px(ctx, X, Y, 'N');
   }
-  px(ctx, mx - 1, my, 'h'); px(ctx, mx + 1, my + 2, 'h'); px(ctx, mx + 2, my - 1, 'h');
+  if (K.moon) { px(ctx, mx - 1, my, 'h'); px(ctx, mx + 1, my + 2, 'h'); px(ctx, mx + 2, my - 1, 'h'); }
   // облака плывут
   [[30, 0.004, 22, 'N'], [47, 0.007, 30, '2']].forEach(([cy, sp, len, ch], i) => {
     const base = ((t * sp + i * 60) % 140) - 30 + X0;
@@ -1209,10 +1347,10 @@ function drawOutside(ctx, t, whisper) {
     if (roof === 1) for (let k = 0; k < 4; k++) for (let x = hx + k; x < hx + hw - k; x++) px(ctx, x, base - hh - 1 - k, '1');
     if (roof === 2) for (let k = 0; k < 9; k++) px(ctx, hx + 3, base - hh - 1 - k, '1'), (k < 5 && (px(ctx, hx + 2, base - hh - 1 - k, '1'), px(ctx, hx + 4, base - hh - 1 - k, '1')));
     for (let wy = base - hh + 2; wy < base - 1; wy += 3) for (let wx = hx + 1; wx < hx + hw - 1; wx += 2) {
-      if (hash(wx, wy, 3) < 0.4) px(ctx, wx, wy, Math.sin(t / 1300 + wx * wy) > -0.85 ? (hash(wx, wy, 5) < 0.5 ? 'y' : 'k') : 'c');
+      if (K.win && hash(wx, wy, 3) < 0.4) px(ctx, wx, wy, Math.sin(t / 1300 + wx * wy) > -0.85 ? (hash(wx, wy, 5) < 0.5 ? 'y' : 'k') : 'c');
     }
   });
-  px(ctx, 118, 32, Math.sin(t / 500) > 0 ? 'Y' : 'y');
+  px(ctx, 118, 32, K.win ? (Math.sin(t / 500) > 0 ? 'Y' : 'y') : '1');
   // Подмостье слева: дома на сваях, бельё, дым
   [[52, 9, 9], [60, 7, 6], [66, 10, 8], [76, 7, 5]].forEach(([hx, hw, hh], i) => {
     const base = 75;
@@ -1220,7 +1358,7 @@ function drawOutside(ctx, t, whisper) {
     for (let k = 0; k < 3; k++) for (let x = hx - 1 + k; x < hx + hw + 1 - k; x++) px(ctx, x, base - hh - 1 - k, k === 2 ? '1' : '2');
     for (let x = hx; x < hx + hw; x += 3) for (let y = base; y < 82; y++) px(ctx, x, y, '1');
     const wx = hx + 2 + (i % 2), wy = base - hh + 3;
-    if (wx < X1) { px(ctx, wx, wy, Math.sin(t / 900 + i * 2) > -0.7 ? 'k' : 'c'); px(ctx, wx + 1, wy, 'c'); }
+    if (wx < X1 && K.win) { px(ctx, wx, wy, Math.sin(t / 900 + i * 2) > -0.7 ? 'k' : 'c'); px(ctx, wx + 1, wy, 'c'); }
     if (i === 2) for (let k = 0; k < 8; k++) { const sy = base - hh - 4 - k * 2 - ((t / 160) % 2), sx = hx + 6 + Math.round(Math.sin(t / 700 + k) * 1.2 + k * 0.5);
       if (k / 8 < 1 - bayer(sx, Math.round(sy)) * 0.8) px(ctx, sx, Math.round(sy), k < 3 ? 'q' : '2'); }
   });
@@ -1232,13 +1370,13 @@ function drawOutside(ctx, t, whisper) {
     const deep = y > 90;
     px(ctx, x, y, rip ? (deep ? 'j' : 'N') : (deep ? 'n' : ((x + y) % 5 ? 'n' : 'j')));
   }
-  for (let y = 80; y < WIN.bottom; y++) { const wob = Math.round(Math.sin(t / 300 + y * 1.3) * 1.5); if ((y + Math.floor(t / 200)) % 3) { px(ctx, mx + wob, y, y < 86 ? 'H' : 'h'); if (y % 2) px(ctx, mx + wob + 1, y, 'h'); } }
+  if (K.moon) for (let y = 80; y < WIN.bottom; y++) { const wob = Math.round(Math.sin(t / 300 + y * 1.3) * 1.5); if ((y + Math.floor(t / 200)) % 3) { px(ctx, mx + wob, y, y < 86 ? 'H' : 'h'); if (y % 2) px(ctx, mx + wob + 1, y, 'h'); } }
   // лодка с фонарём
   const bx = ((t * 0.004) % 110) - 20 + X0;
   if (bx > X0 - 14 && bx < X1) {
     draw(ctx, SP.boat, bx, 87);
-    px(ctx, Math.round(bx) + 6, 86, (t % 600) < 300 ? 'Y' : 'y');
-    for (let y = 95; y < WIN.bottom; y++) if (y % 2) px(ctx, Math.round(bx) + 6 + (y % 3 === 0 ? 1 : 0), y, 'k');
+    px(ctx, Math.round(bx) + 6, 86, !K.lamps ? 'c' : (t % 600) < 300 ? 'Y' : 'y');
+    if (K.lamps) for (let y = 95; y < WIN.bottom; y++) if (y % 2) px(ctx, Math.round(bx) + 6 + (y % 3 === 0 ? 1 : 0), y, 'k');
   }
   // мост
   const water = 80;
@@ -1260,7 +1398,7 @@ function drawOutside(ctx, t, whisper) {
     if (x < X0 - 4 || x >= X1) return;
     const yb = bridgeY(x + 2), fr = SP.walker[Math.floor(t / 260 + i) % 2];
     draw(ctx, fr, x, yb - 13, {flip: sp < 0});
-    if (lamp) px(ctx, x + (sp < 0 ? -1 : 4), yb - 8, (t % 400) < 200 ? 'Y' : 'y');
+    if (lamp && K.lamps) px(ctx, x + (sp < 0 ? -1 : 4), yb - 8, (t % 400) < 200 ? 'Y' : 'y');
   });
   // перила поверх ног прохожих
   for (let x = X0; x < X1; x++) { const yb = bridgeY(x); px(ctx, x, yb - 5, 'Q'); px(ctx, x, yb - 4, 'q'); }
@@ -1269,7 +1407,8 @@ function drawOutside(ctx, t, whisper) {
     const yb = bridgeY(lx) - 5;
     for (let y = yb - 5; y < yb; y++) px(ctx, lx, y, 'w');
     px(ctx, lx - 1, yb - 7, 'c'); px(ctx, lx + 1, yb - 7, 'c'); px(ctx, lx, yb - 8, 'c');
-    px(ctx, lx, yb - 7, Math.sin(t / 170 + i * 2) > -0.3 ? 'Y' : 'y'); px(ctx, lx, yb - 6, 'k');
+    px(ctx, lx, yb - 7, !K.lamps ? 'c' : Math.sin(t / 170 + i * 2) > -0.3 ? 'Y' : 'y'); px(ctx, lx, yb - 6, K.lamps ? 'k' : 'c');
+    if (!K.lamps) return;
     for (let y = -4; y <= 4; y++) for (let x = -4; x <= 4; x++) { const d = Math.hypot(x, y); if (d > 1.5 && d < 4.5 && (1 - d / 4.5) * 0.7 > bayer(lx + x, yb - 7 + y)) { const X = lx + x, Y = yb - 7 + y; if (X >= X0 && X < X1) px(ctx, X, Y, 'k'); } }
     for (let x = lx - 4; x <= lx + 4; x++) if (x >= X0 && x < X1 && bayer(x, 1) < 0.6) px(ctx, x, yb, 'h');
     for (let y = water + 1; y < WIN.bottom; y++) { const wob = Math.round(Math.sin(t / 250 + y * 1.7 + i)); if ((y + Math.floor(t / 180)) % 3) px(ctx, lx + wob, y, y < water + 6 ? 'y' : 'k'); }
@@ -1285,10 +1424,11 @@ function drawOutside(ctx, t, whisper) {
   if (whisper) draw(ctx, SP.walker[1], 98, bridgeY(100) - 13);
 }
 
-function drawWall(ctx, t) {
+function drawWall(ctx, t, xa = 0, xb = W) {
+  const main = xa === 0 && xb === W;
   for (const [y, hgt, blocks] of WALL) for (const [bx, bw, n] of blocks) {
     for (let yy = y; yy < y + hgt; yy++) for (let xx = bx; xx < bx + bw; xx++) {
-      if (xx < 0 || xx >= W || inOpen(xx, yy)) continue;
+      if (xx < xa || xx >= xb || inOpen(xx, yy)) continue;
       let ch;
       if (yy === y + hgt - 1 || xx === bx + bw - 1) ch = '1';
       else if (yy === y && hash(xx, yy, 2) < 0.7) ch = 'Q';
@@ -1298,6 +1438,11 @@ function drawWall(ctx, t) {
       if (yy > 88 && ch === 'q' && hash(xx, yy, 4) < 0.25) ch = 'G';
       px(ctx, xx, yy, ch);
     }
+  }
+  if (!main) {   // за краем сцены: балки и тёмный угол
+    for (let x = xa; x < xb; x++) { px(ctx, x, 0, '0'); for (let y = 1; y < 8; y++) px(ctx, x, y, y === 1 ? 'o' : y === 7 ? 'z' : ((x * 7 + y * 3) % 13 === 0 ? 'w' : 'W')); }
+    for (let bx = 8 - 42 * 3; bx < xb; bx += 42) for (let y = 2; y < 7; y++) for (let x = bx; x < bx + 6; x++) if (x >= xa && x < xb) px(ctx, x, y, x === bx ? 'O' : (x === bx + 5 ? 'w' : ((x + y) % 3 ? 'o' : 'W')));
+    return;
   }
   // трещина
   [[160, 60], [161, 61], [161, 62], [162, 63], [163, 63], [163, 64], [164, 65]].forEach(([x, y]) => px(ctx, x, y, '1'));
@@ -1433,9 +1578,9 @@ function drawHerbs(ctx) {
   [12, 16, 20, 24].forEach((y, i) => { const x = 169 + (i % 2 ? 1 : -1); px(ctx, x, y, 'x'); px(ctx, x + 1, y, 't'); px(ctx, x, y + 1, 't'); px(ctx, x + 1, y + 1, 'Q'); px(ctx, x + 2, y, 'Q'); });
 }
 
-function drawCounter(ctx, t) {
+function drawCounter(ctx, t, xa = 0, xb = W) {
   // столешница
-  for (let y = 104; y < 116; y++) for (let x = 0; x < W; x++) {
+  for (let y = 104; y < 116; y++) for (let x = xa; x < xb; x++) {
     let ch;
     if (y === 104) ch = 'W';
     else if (y === 113) ch = 'k';
@@ -1444,9 +1589,9 @@ function drawCounter(ctx, t) {
     else ch = ((x * 3 + y * 17) % 29 < 2 || hash(x >> 2, y, 6) < 0.08) ? 'o' : ((x + y * 5) % 47 === 0 ? 'W' : 'O');
     px(ctx, x, y, ch);
   }
-  [[30, 109], [31, 109], [118, 111], [70, 107]].forEach(([x, y]) => px(ctx, x, y, 'W'));
+  if (xa === 0) [[30, 109], [31, 109], [118, 111], [70, 107]].forEach(([x, y]) => px(ctx, x, y, 'W'));
   // филёнки спереди
-  for (let y = 116; y < H; y++) for (let x = 0; x < W; x++) {
+  for (let y = 116; y < H; y++) for (let x = xa; x < xb; x++) {
     const p = Math.floor(x / 45), lx = x - p * 45, ly = y - 116;
     let ch = 'W';
     if (lx < 4 || lx > 41 || ly < 4 || ly > 37) ch = (lx === 0 || ly === 0) ? 'O' : (lx === 44 ? 'z' : ((x + y) % 11 === 0 ? 'w' : 'o'));
@@ -1459,7 +1604,7 @@ function drawCounter(ctx, t) {
     }
     px(ctx, x, y, ch);
   }
-  for (let p = 0; p < 4; p++) [[p * 45 + 1, 117], [p * 45 + 40, 117]].forEach(([x, y]) => { for (let i = 0; i < 4; i++) { px(ctx, x + (p * 45 + 1 === x ? i : -i + 3), y, 'q'); } px(ctx, x + 1, y + 1, 'Q'); });
+  for (let p = Math.floor(xa / 45); p <= Math.floor((xb - 1) / 45); p++) [[p * 45 + 1, 117], [p * 45 + 40, 117]].forEach(([x, y]) => { for (let i = 0; i < 4; i++) { const X = x + (p * 45 + 1 === x ? i : -i + 3); if (X >= xa && X < xb) px(ctx, X, y, 'q'); } if (x + 1 >= xa && x + 1 < xb) px(ctx, x + 1, y + 1, 'Q'); });
 }
 
 function drawCounterItems(ctx, t) {
@@ -1502,24 +1647,262 @@ function drawCounterItems(ctx, t) {
   draw(ctx, SP.flame[Math.floor(t / 120) % 3], 153, 92);
 }
 
+/* ================= КАРКАС ИГРЫ ================= */
+// Порядок: данные, состояние и сохранение, сцена, слой ввода (действия), интерфейс, уроки, цикл.
+const $ = id => document.getElementById(id);
+
+/* ---------- данные ---------- */
+SP.roach = (function () {   // связка вяленой плотвы: три рыбины головой вниз на бечёвке
+  const g = grid(16, 16);
+  for (let x = 2; x < 14; x++) g[1][x] = x % 3 ? 'o' : 'O';
+  [[4, 11], [8, 13], [12, 10]].forEach(([cx, len]) => {
+    g[2][cx] = 'o';
+    for (let k = 0; k < len; k++) {
+      const y = 3 + k, half = k < 2 ? (k === 0 ? 1 : 0) : (k < len - 2 ? 1 : 0);
+      for (let x = cx - half; x <= cx + half; x++) {
+        let ch = x < cx ? 'H' : x > cx ? 'O' : 'h';
+        if (k === 0) ch = 'O';
+        if (k === len - 2 && x === cx) ch = 'x';
+        if (k > len - 2) ch = 'o';
+        if (y < 16) g[y][x] = ch;
+      }
+      if (k > 2 && k < len - 3 && k % 3 === 0 && y < 16) g[y][cx] = 'O';
+    }
+  });
+  addOutline(g);
+  return fromGrid('roach', g);
+})();
+SP.hand = S('hand', [
+'...11......',
+'..1aS1.....',
+'..1aS1.....',
+'..1aS1.....',
+'..1aS111...',
+'..1aS1aS11.',
+'111aSSaSaS1',
+'1aS1SSSSSs1',
+'1aSSSSSSSs1',
+'.1SSSSSSs1.',
+'.1sSSSSss1.',
+'..1ssss11..',
+'...1111....']);
+SP.coin = S('coin', [
+'..1111..',
+'.1xttQ1.',
+'1xtxxtQ1',
+'1txQQtq1',
+'1txQQtq1',
+'1QttttQ1',
+'.1QqqQ1.',
+'..1111..']);
+SP.heat = S('heat', [
+'...1...',
+'..1k1..',
+'..1k1..',
+'.1kyk1.',
+'1kyYyk1',
+'1kyYyC1',
+'1CkykC1',
+'.1CCc1.',
+'..111..']);
+
+const CATS = {food: 'еда', med: 'снадобья', arcane: 'обереги', arms: 'оружие', tool: 'инструменты', lux: 'роскошь'};
+const ITEMS = {
+  bread: {sp: 'bread', name: 'Ржаной каравай', cat: 'food', w: 1, h: 1, price: 4, d: 'Тяжёлый, с отрубями. В Подмостье его режут на шесть частей.'},
+  roach: {sp: 'roach', name: 'Вяленая плотва', cat: 'food', w: 1, h: 1, price: 6, d: 'Связка рыбин, пахнет на всю лавку.'},
+  cheese: {sp: 'cheese', name: 'Головка сыра', cat: 'food', w: 2, h: 2, price: 45, d: 'Овечий сыр в воске. Слуги с Холма берут для господ.'},
+  potion: {sp: 'potion', name: 'Целебное зелье', cat: 'med', w: 1, h: 1, price: 35, d: 'Алая жидкость под сургучом Палаты целителей.'},
+  charm: {sp: 'charm', name: 'Медный оберег', cat: 'arcane', w: 1, h: 1, price: 3, d: 'Бляшка со знаком на шнурке. Сорокины продают их тысячами.'},
+  dbell: {sp: 'bell', name: 'Утопленный колокольчик', cat: 'arcane', w: 1, h: 1, price: 55, d: 'Медный колокольчик со дна Ветлы. Звенит, только когда его не трогают.'},
+  dagger: {sp: 'dagger', name: 'Кинжал', cat: 'arms', w: 1, h: 2, price: 45, d: 'Простой кинжал в ножнах.'},
+  spear: {sp: 'spear', name: 'Рогатина', cat: 'arms', w: 1, h: 3, price: 35, d: 'Охотничья рогатина на медведя. Медведей у моста нет, рогатины есть.'},
+  lantern: {sp: 'lantern', name: 'Медный фонарь', cat: 'tool', w: 1, h: 2, price: 38, d: 'Фонарь с цветным стеклом, такие висят на мосту.'},
+  watch: {sp: 'watch', name: 'Карманные часы', cat: 'lux', w: 1, h: 1, price: 160, d: 'Тикают громко. Ни разу не показывали верного времени.'},
+  tobacco: {sp: 'tobacco', name: 'Табак гильдейский', cat: 'lux', w: 1, h: 1, price: 25, d: 'Пачка в бурой бумаге с печатью Табачной гильдии.'}
+};
+const START_INV = ['bread', 'bread', 'bread', 'roach', 'charm', 'charm', 'charm', 'dagger', 'lantern', 'tobacco', 'potion'];
+const CAP = 30;   // ячеек склада, сетка 6x5 будет на этапе 6
+const RENT = {3: 150, 6: 220, 9: 300}, BUYOUT = {3: 1500, 6: 1650, 9: 1800};
+const PHASE_NAME = {morning: 'Утро', day: 'День', evening: 'Вечер', night: 'Ночь'};
+const NEWS = {
+  1: ['Совет Семи Ключей напоминает: пошлина за проход по Кривому мосту отменена ещё при деде нынешнего короля, а кто требует плату, тот вор. Мостовая будка снова сдана под лавку. Новому хозяину удачи и крепких ставней.',
+      'Лихоманки в этом году не ждут. Дом Сорокиных благодарит горожан за верность оберегам.'],
+  2: ['На пристанях сгорел склад дома Сорокиных. Пострадавших нет, товар списан. Стража ищет поджигателя.',
+      'Хлебный приказ снова платит грузчикам жетонами вместо серебра. Казённая пекарня просит не толпиться.'],
+  3: ['Капитан Вега объявляет обход лавок у моста. Честным бояться нечего, остальным тоже недолго.',
+      'Стража вывесила плакат розыска. Три имени, три награды. Глашатай читать имена отказался: вдруг кто из родни слушает.'],
+  4: ['В Подмостье пропали ещё двое лодочников. Вернулись утром, улыбаются, где были - не помнят. Стража советует меньше пить.',
+      'На Холме праздник урожая. Слуги скупают мёд и вино по любой цене.'],
+  5: ['Найден поджигатель склада: грузчик Тимофей Ряднов, рыжий, двадцати лет. Награда за поимку 200 монет.',
+      'Палата целителей отзывает зелья партий 17, 18 и 19 из-за трещин в сургуче. Кто купил, пусть несёт назад и получит половину цены.'],
+  6: ['Ночью на мосту видели людей, которые стояли у парапета и слушали воду. Утром их не нашли. Глашатай просит горожан не стоять у парапета ночью.',
+      'Цена меди выросла вдвое. Кто скупает медь, никто не знает.'],
+  7: ['Облава Стражи на пристанях. Изъято три бочонка рома и мешок дурман-корня. Лейтенант Мухин доволен собой.',
+      'Вольные снова клеят листки на Медной улице. Совет называет это мусором.'],
+  8: ['Совет обсуждает Тихий закон: комендантский час, обыски без приказа, запрет сходов. Лорд-комендант Брагин говорит, что готов.',
+      'Мост гудел всю ночь. Учёные из гильдии говорят, что это ветер в пролётах.'],
+  9: ['Капитан Вега не спит третью неделю, но обходит мост сам. Подмостье относит ему пироги, он не берёт.',
+      'Кто видел старика в выцветшем плаще с дубовой тростью, пусть скажет страже. Ищут для беседы.'],
+  10: ['Завтра Совет решит, вводить ли Тихий закон. Глашатай советует запастись хлебом, маслом и терпением.']
+};
+const LINES = {
+  podmoste: {buy: ['Мне соли бы, да нету. Что из еды подешевле?', 'Сеть порвали. Кто-то ночью резал, будто нарочно. Мне бы чего поесть.', 'Бинты есть? Не мне. Соседке.'],
+    sell: ['Возьмёте? Не спрашивайте чьё. Утопленника, если честно.', 'Продам задёшево, мне до вечера дотянуть.']},
+  holm: {buy: ['Хозяйка велела купить что-нибудь из Подмостья. Сказала, для гостей, чтобы посмеялись.', 'У вас пахнет рыбой. Ничего, я быстро.'],
+    sell: ['Господа выбросили, а мне жалко. Купите?', 'Это из дома, где я служил. Мне отдали. Честно.']},
+  strazha: {buy: ['Жалованье опять задержали. Что-нибудь недорогое.', 'Покажи, что на полке. Нет, это не проверка. Просто смотрю. Пока.'],
+    sell: ['Казённое списали, а выбросить жалко. Возьмёшь?']},
+  teni: {buy: ['Хороший замок у вас на ставне. Был бы плохой, я бы не заходил, а так зашёл.', 'Мне бы вещицу. Не спрашивай, для кого.'],
+    sell: ['Тут вещица одна. Возьмёшь недорого?', 'Нашёл на мостовой. Мостовая щедрая.']},
+  volnye: {buy: ['Читал листок? Не наш, а настоящий? Ладно, потом прочтёшь.', 'Масло для фонарей бы. Много. Ну нет, так нет, давай что есть.'],
+    sell: ['Отдам за серебро, нам на бумагу не хватает.']}
+};
+const WANTS = {podmoste: ['food', 'food', 'arcane', 'tool'], holm: ['lux', 'food', 'arcane'], strazha: ['food', 'med', 'arms'],
+  teni: ['lux', 'arms', 'tool'], volnye: ['arms', 'tool', 'food']};
+const BYE = {buy: ['Спасибо. Бывай.', 'Ну, пойду.', 'Пригодится.'], no: ['Ну и ладно.', 'Пойду в другую лавку.', 'Жадный ты.']};
+// дополнительный учебный клиент для урока 1
+CAST.push({id: 'drunk', name: 'Пьяный грузчик', faction: 'podmoste', seed: 23, role: 'Хочет кинжал за две монеты.',
+  head: {rx: 10.5, ry: 12.5, jaw: 0.2, sq: 2.5}, hair: {style: 'messy', color: 'brown'}, beard: 'stub', eyes: {iris: 'o', narrow: true},
+  brow: 'sad', nose: 'big', mouth: 'open', mouthW: 4, ruddy: true, cloth: {style: 'shirt', ramp: 'darkgreen', ramp2: 'linen'}, acc: ['charm'], broad: 22});
+CAST_BY.drunk = CAST[CAST.length - 1];
+const TUT = {
+  ryapa: {cast: 'ryapa', name: 'Бабка Ряпа', faction: 'podmoste', kind: 'buy', wants: ['food'], budget: 12, tut: true,
+    line: 'Хлеба мне. Только не чёрствого, я по зубам знаю.', bye: 'Ишь, новенький. Ну, бывай.'},
+  savva: {cast: 'savva', name: 'Лодочник Савва', faction: 'podmoste', kind: 'sell', offer: 'roach', price: 3, tut: true,
+    line: 'Плотва вяленая, сам ловил, сам вялил. Три монеты, и разошлись.', bye: 'Вот и ладно. Мне на сеть.'},
+  drunk: {cast: 'drunk', name: 'Пьяный грузчик', faction: 'podmoste', kind: 'buy', wants: ['arms'], budget: 2, tut: true,
+    line: 'Ки... кинжал мне. Вон тот. За две. Больше нету.', bye: 'Ну и ладно. Пойду к реке.'}
+};
+
+/* ---------- состояние и сохранение ---------- */
+const SAVE_KEY = 'lavka_save_v1', SET_KEY = 'lavka_settings_v1';
+let G = null;          // текущее состояние игры
+let sandbox = null;    // сохранённое состояние на время повтора урока
+const SET = (function () { let s = {}; try { s = JSON.parse(localStorage.getItem(SET_KEY) || '{}') || {}; } catch (_) {} return Object.assign({sound: true, hints: true}, s); })();
+function saveSet() { try { localStorage.setItem(SET_KEY, JSON.stringify(SET)); } catch (_) {} }
+let uidN = 1;
+function newState() {
+  const s = {v: 1, day: 1, phase: 'morning', clock: 8 * 60, coins: 300, inv: [], counter: [], queue: [], cust: null, shut: 0,
+    rep: {podmoste: 0, holm: 0, strazha: 0, teni: 0, volnye: 0}, repDay: {}, whisper: 0, heat: 0,
+    notes: [], lessons: {}, flags: {}, stolen: [], bought: false, ended: null,
+    log: {earned: 0, spent: 0, sold: 0, bought: 0, served: 0}, seed: Math.floor(Math.random() * 1e9), uid: 1};
+  for (const id of START_INV) s.inv.push({id, u: s.uid++});
+  return s;
+}
+function save() {
+  if (sandbox || !G) return;
+  try { localStorage.setItem(SAVE_KEY, JSON.stringify(G)); } catch (_) {}
+}
+function loadSave() {
+  try { const s = JSON.parse(localStorage.getItem(SAVE_KEY)); if (s && s.v === 1) return s; } catch (_) {}
+  return null;
+}
+function invCells(inv) { return inv.reduce((n, it) => n + ITEMS[it.id].w * ITEMS[it.id].h, 0); }
+
+/* ---------- клиенты дня ---------- */
+function townsfolkRec(seed) {
+  const tf = randomTownsfolk(seed);
+  return {seed, faction: tf.faction, name: tf.name};
+}
+function makeQueue(day) {
+  const r = rng(G.seed + day * 7919), q = [];
+  const n = 7 + (day % 3);
+  for (let i = 0; i < n; i++) {
+    const c = townsfolkRec(Math.floor(r() * 1e6) + 1000);
+    const lines = LINES[c.faction];
+    if (r() < 0.6) {
+      const cat = WANTS[c.faction][Math.floor(r() * WANTS[c.faction].length)];
+      const pool = Object.keys(ITEMS).filter(k => ITEMS[k].cat === cat);
+      const ref = ITEMS[pool[Math.floor(r() * pool.length)]].price;
+      c.kind = 'buy'; c.wants = [cat];
+      c.budget = Math.max(5, Math.round(ref * (1.1 + r() * 1.2) * (c.faction === 'holm' ? 1.5 : 1)));
+      c.line = lines.buy[Math.floor(r() * lines.buy.length)];
+    } else {
+      const ids = Object.keys(ITEMS);
+      c.kind = 'sell'; c.offer = ids[Math.floor(r() * ids.length)];
+      c.price = Math.max(1, Math.round(ITEMS[c.offer].price * (0.45 + r() * 0.35)));
+      c.line = lines.sell[Math.floor(r() * lines.sell.length)];
+    }
+    q.push(c);
+  }
+  if (day === 1) q.unshift(Object.assign({}, TUT.ryapa), Object.assign({}, TUT.savva), Object.assign({}, TUT.drunk));
+  return q;
+}
+const TF_CACHE = new Map();
+function personOf(c) {
+  if (!c) return null;
+  if (c.cast) return CAST_BY[c.cast];
+  let p = TF_CACHE.get(c.seed);
+  if (!p) { p = randomTownsfolk(c.seed); TF_CACHE.set(c.seed, p); }
+  return p;
+}
+
+/* ---------- звук: колокольчик и монеты (полное озвучание на этапе 14) ---------- */
+let AC = null;
+function audio() {
+  if (!SET.sound) return null;
+  try { if (!AC) AC = new (window.AudioContext || window.webkitAudioContext)(); if (AC.state === 'suspended') AC.resume(); } catch (_) { AC = null; }
+  return AC;
+}
+function tone(freqs, dur, vol, type) {
+  const ac = audio(); if (!ac) return;
+  const t0 = ac.currentTime, g = ac.createGain(); g.connect(ac.destination);
+  g.gain.setValueAtTime(vol, t0); g.gain.exponentialRampToValueAtTime(0.0005, t0 + dur);
+  freqs.forEach((f, i) => { const o = ac.createOscillator(); o.type = type || 'sine'; o.frequency.value = f;
+    const gg = ac.createGain(); gg.gain.value = 1 / (i + 1.5); o.connect(gg); gg.connect(g); o.start(t0); o.stop(t0 + dur); });
+}
+function sndBell() { tone([1046, 2890, 5650, 1568], 1.4, 0.16); }
+function sndCoin() { tone([2637, 3520], 0.18, 0.08, 'triangle'); setTimeout(() => tone([3136, 4186], 0.16, 0.06, 'triangle'), 70); }
+function sndShut() { tone([110, 95, 140], 0.25, 0.08, 'sawtooth'); }
+function buzz(ms) { if (navigator.vibrate) try { navigator.vibrate(ms); } catch (_) {} }
+
+/* ---------- сцена ---------- */
+const scn = {shut: 0, shutTarget: 0, lamp: true, light: true, bellT: -9999, arrive: 0, leave: null};
+const LAY = {pc: false, scale: 2, LW: W, ext: 0};
+const compCv = document.createElement('canvas');
+const sceneCv = $('scene');
+let sideCache = null, sideKey = '';
+function mentorAtWindow() { return L.id === 'day1' && L.i < 5 && !G.cust; }
+// боковые продолжения сцены для широких телефонов: стена, балки и прилавок тянутся за край
+function renderSides() {
+  const key = LAY.LW + '|' + G.phase;
+  if (sideKey === key && sideCache) return;
+  sideKey = key;
+  const c = document.createElement('canvas'); c.width = LAY.LW; c.height = H;
+  const x = c.getContext('2d', {willReadFrequently: true});
+  rect(x, 0, 0, LAY.LW, H, '0');
+  if (LAY.ext > 0) {
+    x.save(); x.translate(LAY.ext, 0);
+    const R = LAY.LW - LAY.ext - W;
+    drawWall(x, 0, -LAY.ext, 0); drawWall(x, 0, W, W + R);
+    drawCounter(x, 0, -LAY.ext, 0); drawCounter(x, 0, W, W + R);
+    x.restore();
+    const lights = [{x: 46 + LAY.ext, y: 20, r: 128, i: 1.0}, {x: 155 + LAY.ext, y: 94, r: 70, i: 0.85}];
+    lightPass(x, LAY.LW, H, lights, () => SKYP.inA, null, null);
+  }
+  sideCache = c;
+}
 function renderScene(t) {
   const ctx = lctx;
+  SKYP = SKY[G.phase] || SKY.night;
   shadowMask.fill(0); custMask.fill(0);
-  const c = CAST_BY[SCENE_CAST[scn.cust]];
-  const showCust = scn.shut > 0.6;
-  const whisper = showCust && !!c.whisper;
+  const showWin = scn.shut > 0.6, A = 450;
+  let who = null, wx = 66;
+  if (scn.leave) { const k = (t - scn.leave.t0) / A; if (k >= 1) scn.leave = null; else { who = scn.leave.p; wx = 66 - Math.round(k * k * 62); } }
+  if (!who && G.cust) { const k = Math.min(1, (t - scn.arrive) / A); who = personOf(G.cust); wx = 66 + Math.round((1 - k) * (1 - k) * 62); }
+  if (!who && mentorAtWindow()) who = CAST_BY.mentor;
+  const whisper = showWin && who && !!who.whisper;
   drawOutside(ctx, t, whisper);
-  if (showCust) {
-    const p = drawPerson(ctx, c, 66, 34, t);
-    castShadow(custMask, W, H, p.sp, 66, 33); castShadow(custMask, W, H, p.sp, 66, 35);
+  if (showWin && who) {
+    const p = drawPerson(ctx, who, wx, 34, t);
+    castShadow(custMask, W, H, p.sp, wx, 33); castShadow(custMask, W, H, p.sp, wx, 35);
   }
-  // кошка не подходит к окну, если там нашёптанный
-  if (showCust && !whisper) draw(ctx, SP.cat[Math.floor(t / 900) % 2], 115, 87);
+  if (showWin && !whisper && !who) draw(ctx, SP.cat[Math.floor(t / 900) % 2], 115, 87);
+  else if (showWin && !whisper && wx < 70) draw(ctx, SP.cat[Math.floor(t / 900) % 2], 115, 87);
   drawShutter(ctx, scn.shut);
   drawWall(ctx, t);
   drawArch(ctx, whisper, t);
   drawCabinet(ctx);
-  // товары на витрине и ценники
   [[SP.bread, 52, '4'], [SP.potion, 76, '35'], [SP.tobacco, 100, '25']].forEach(([sp, y, pr]) => {
     castShadow(shadowMask, W, H, sp, 13, y - 15);
     draw(ctx, sp, 12, y - 16);
@@ -1530,21 +1913,30 @@ function renderScene(t) {
   drawBellAndPoster(ctx, t);
   drawCounter(ctx, t);
   drawCounterItems(ctx, t);
-  // фонарь на цепи
+  // товар сделки лежит на подоконнике
+  if (showWin) {
+    const onSill = G.counter.map(it => it.id);
+    if (G.cust && G.cust.kind === 'sell' && G.cust.offer) onSill.unshift(G.cust.offer);
+    const spots = [[57, 88], [108, 88], [124, 88]];
+    onSill.slice(0, 3).forEach((id, i) => {
+      const it = ITEMS[id], sp = SP[it.sp];
+      if (it.w !== 1 || it.h !== 1) return;
+      castShadow(shadowMask, W, H, sp, spots[i][0] + 1, spots[i][1] + 1);
+      draw(ctx, sp, spots[i][0], spots[i][1]);
+    });
+  }
   for (let y = 0; y < 8; y++) px(ctx, 46, y + 1, y % 2 ? 'q' : 'Q');
   draw(ctx, SP.lantern, 38, 8);
   if (scn.lamp) draw(ctx, SP.flame[Math.floor(t / 130 + 1) % 3], 44, 17);
-  else { px(ctx, 45, 20, '1'); px(ctx, 46, 20, '1'); }
   if (scn.light) {
     const fl = Math.sin(t / 97) * 0.03 + Math.sin(t / 233) * 0.04 + (whisper ? Math.sin(t / 61) * 0.05 : 0);
     const lights = [{x: 46, y: 20, r: 128, i: scn.lamp ? 1.0 + fl : 0}, {x: 155, y: 94, r: 70, i: 0.85 + fl * 1.5}];
     const openNow = scn.shut > 0.02, liftEdge = WIN.bottom - Math.round(scn.shut * 76);
     lightPass(ctx, W, H, lights, (x, y) => {
-      if (custMask[y * W + x] && scn.shut > 0.6) return 0.12;
-      if (openNow && inOpen(x, y) && y >= liftEdge) return 0.66;
-      return 0.07;
+      if (custMask[y * W + x] && scn.shut > 0.6) return SKYP.custA;
+      if (openNow && inOpen(x, y) && y >= liftEdge) return SKYP.lamps ? SKYP.outA : 10 + SKYP.outA;
+      return SKYP.inA;
     }, shadowMask, custMask);
-    // свечение вокруг огня и пылинки в луче фонаря
     const glow = (gx, gy, r0, r1, ch) => { for (let y = -r1; y <= r1; y++) for (let x = -r1; x <= r1; x++) { const d = Math.hypot(x, y); if (d >= r0 && d <= r1 && (1 - (d - r0) / (r1 - r0)) * 0.16 > bayer(gx + x, gy + y)) px(ctx, gx + x, gy + y, ch); } };
     if (scn.lamp) {
       glow(46, 20, 7, 11, 'k');
@@ -1556,167 +1948,828 @@ function renderScene(t) {
     glow(155, 94, 4, 7, 'k');
   }
 }
-
-/* вывод на экран с целым масштабом */
-const sceneCv = document.getElementById('scene');
-let sceneScale = 2;
-function fitScene() {
-  const avail = Math.min(sceneCv.parentElement.clientWidth, 720);
-  sceneScale = Math.max(1, Math.floor(avail / W));
-  const dpr = window.devicePixelRatio || 1;
-  sceneCv.style.width = W * sceneScale + 'px'; sceneCv.style.height = H * sceneScale + 'px';
-  sceneCv.width = Math.round(W * sceneScale * dpr); sceneCv.height = Math.round(H * sceneScale * dpr);
+function compose() {
+  renderSides();
+  const c = compCv.getContext('2d');
+  c.drawImage(sideCache, 0, 0);
+  c.drawImage(sceneLogical, LAY.ext, 0);
 }
 function blit(src, dst) {
   const c = dst.getContext('2d'); c.imageSmoothingEnabled = false;
-  c.clearRect(0, 0, dst.width, dst.height);
   c.drawImage(src, 0, 0, dst.width, dst.height);
 }
-const $ = id => document.getElementById(id);
-function custLabel() { $('bCust').textContent = CAST_BY[SCENE_CAST[scn.cust]].name; }
-sceneCv.addEventListener('pointerdown', e => {
+// перевод координат сцены в точки экрана и обратно
+function sceneToScreen(x, y, w, h) {
+  const r = sceneCv.getBoundingClientRect(), k = r.width / LAY.LW;
+  return {left: r.left + (x + LAY.ext) * k, top: r.top + y * k, width: w * k, height: h * k};
+}
+function screenToScene(cx, cy) {
   const r = sceneCv.getBoundingClientRect();
-  const x = (e.clientX - r.left) / r.width * W, y = (e.clientY - r.top) / r.height * H;
-  if (x > 144 && x < 172 && y > 30 && y < 54) { scn.bellT = performance.now(); if (navigator.vibrate) try { navigator.vibrate(20); } catch (_) {} }
-  else if (x > WIN.x0 && x < WIN.x1 && y > 22 && y < WIN.bottom) toggleShut();
-});
-function toggleShut() { scn.shutTarget = scn.shutTarget > 0.5 ? 0 : 1; }
-$('bShut').onclick = toggleShut;
-$('bLamp').onclick = () => { scn.lamp = !scn.lamp; $('bLamp').classList.toggle('on', scn.lamp); };
-$('bLight').onclick = () => { scn.light = !scn.light; $('bLight').classList.toggle('on', scn.light); };
-$('bCust').onclick = () => { scn.cust = (scn.cust + 1) % SCENE_CAST.length; custLabel(); };
-custLabel();
+  return [(cx - r.left) / r.width * LAY.LW - LAY.ext, (cy - r.top) / r.height * H];
+}
+const ZONE = {bell: [142, 28, 32, 28], shutter: [WIN.x0, 22, WIN.x1 - WIN.x0, WIN.bottom - 22], sill: [44, 84, 100, 32], coins: null};
+function inZone(z, x, y) { return x >= z[0] && x < z[0] + z[2] && y >= z[1] && y < z[1] + z[3]; }
 
-/* ================= ВИТРИНА: палитра ================= */
-(function buildPalette() {
-  const el = $('pal');
-  el.innerHTML = PAL_KEYS.map(k => '<div class="sw"><b style="background:' + PAL[k][0] + '"></b><span>' + k + ' ' + PAL[k][1] + '</span><span style="color:#8e8794">' + PAL[k][0] + '</span></div>').join('');
-  $('ramps').innerHTML = '<p class="note">Рампы: свет и тень идут по ступеням слева направо.</p>' +
-    RAMPS.map(r => '<div class="ramp"><em>' + r[0] + '</em>' + r.slice(1).map(k => '<i title="' + PAL[k][1] + '" style="background:' + PAL[k][0] + '"></i>').join('') + '</div>').join('') +
-    '<p class="note" style="margin-top:8px">Одежда по фракциям:</p>' +
-    Object.values(FACTIONS).map(f => '<div class="ramp"><em style="color:' + f.css + '">' + f.name + '</em>' + f.ramp.map(k => '<i style="background:' + PAL[k][0] + '"></i>').join('') + '</div>').join('');
-})();
+/* ---------- раскладка: телефон в портрете, ПК в альбоме ---------- */
+function layout() {
+  const vw = window.innerWidth, vh = window.innerHeight;
+  const forced = /[?&]layout=(pc|phone)/.exec(location.search);
+  LAY.pc = forced ? forced[1] === 'pc' : (vw > vh && vw >= 900);
+  document.body.classList.toggle('pc', LAY.pc);
+  document.documentElement.style.fontSize = LAY.pc ? Math.max(14, Math.min(34, vh / 720 * 16)) + 'px' : '16px';
+  const st = $('status').getBoundingClientRect().height;
+  const safeV = vh - st;
+  if (LAY.pc) {
+    LAY.scale = Math.max(1, Math.min(Math.floor((safeV - 8) / H), Math.floor(vw * 0.6 / W)));
+    LAY.LW = W; LAY.ext = 0;
+  } else {
+    const box = $('stageBox').clientWidth || vw;
+    LAY.scale = Math.max(1, Math.min(Math.floor(box / W), Math.floor(safeV * 0.46 / H)));
+    LAY.LW = Math.max(W, Math.min(W + 80, Math.ceil(box / LAY.scale)));
+    LAY.ext = Math.floor((LAY.LW - W) / 2);
+  }
+  compCv.width = LAY.LW; compCv.height = H;
+  const dpr = window.devicePixelRatio || 1;
+  sceneCv.style.width = LAY.LW * LAY.scale + 'px'; sceneCv.style.height = H * LAY.scale + 'px';
+  sceneCv.width = Math.round(LAY.LW * LAY.scale * dpr); sceneCv.height = Math.round(H * LAY.scale * dpr);
+  $('stageBox').style.width = LAY.pc ? LAY.LW * LAY.scale + 'px' : '';
+  sideKey = '';
+  // выезжающая панель не заходит на сцену: только поверх панелей под ней
+  const side = $('side').getBoundingClientRect(), act = $('actions').getBoundingClientRect();
+  const bottom = side.bottom - act.top;
+  $('drawer').style.setProperty('--dockBottom', bottom + 'px');
+  $('drawer').style.setProperty('--drawerMax', Math.max(120, act.top - side.top) + 'px');
+  // всплывающая строка живёт над кнопками внизу, не над сценой
+  $('toast').style.bottom = (window.innerHeight - act.top + 10) + 'px';
+  $('toast').style.left = (side.left + side.width / 2) + 'px';
+  renderIcons();
+}
 
-/* ================= ВИТРИНА: товары ================= */
-const ITEMS = [
-  {sp:'bread', name:'Ржаной каравай', w:1, h:1, price:4, d:'Тяжёлый, с отрубями. В Подмостье его режут на шесть частей. Портится.'},
-  {sp:'potion', name:'Целебное зелье', w:1, h:1, price:35, d:'Алая жидкость в склянке, пробка под сургучом Палаты целителей. Бывает поддельным.'},
-  {sp:'tobacco', name:'Табак гильдейский', w:1, h:1, price:25, d:'Пачка в бурой бумаге с сургучной печатью Табачной гильдии. Бывает поддельным.'},
-  {sp:'token', name:'Хлебный жетон', w:1, h:1, price:20, d:'Медный кружок Хлебного приказа. Номиналы 5, 10, 20, 40. Бывает поддельным.'},
-  {sp:'charm', name:'Медный оберег', w:1, h:1, price:3, d:'Бляшка со знаком на шнурке. Сорокины продают их тысячами. Нужен нашёптанным.'},
-  {sp:'watch', name:'Карманные часы', w:1, h:1, price:160, d:'Тикают громко. Ни разу не показывали верного времени. Часто краденые.'},
-  {sp:'bell', name:'Утопленный колокольчик', w:1, h:1, price:55, d:'Медный колокольчик со дна Ветлы. Звенит, только когда его не трогают.'},
-  {sp:'dagger', name:'Кинжал', w:1, h:2, price:45, d:'Простой кинжал в ножнах. В Подмостье спрашивают чаще, чем хлеб.'},
-  {sp:'lantern', name:'Медный фонарь', w:1, h:2, price:38, d:'Фонарь с цветным стеклом, такие висят на мосту.'},
-  {sp:'spear', name:'Рогатина', w:1, h:3, price:35, d:'Охотничья рогатина на медведя. Медведей у моста нет, рогатины есть.'},
-  {sp:'cheese', name:'Головка сыра', w:2, h:2, price:45, d:'Овечий сыр в воске. Слуги с Холма берут для господ.'},
-  {sp:'box', name:'Ларец Наставника', w:2, h:2, price:0, d:'Чёрное дерево, железные углы, восковая печать с перечёркнутым знаком. Продать нельзя.'}
-];
-function iconCanvas(it, scale) {
+/* ---------- слой ввода: каждое касание, клик и клавиша превращаются в действие ---------- */
+let lastAct = performance.now(), hintShown = false;
+function act(type, data) {
+  lastAct = performance.now(); hideHint();
+  if (G.ended) return false;
+  if (L.id && !lessonGate(type, data)) return false;
+  const ok = perform(type, data);
+  if (ok !== false) {
+    if (L.id) lessonAfter(type, data, ok);
+    save(); renderUI();
+  }
+  return ok;
+}
+function perform(type, d) {
+  switch (type) {
+    case 'start': return startDay();
+    case 'shutter': return toggleShutter(d);
+    case 'bell': return ringBell();
+    case 'place': return placeItem(d);
+    case 'unplace': return unplaceItem(d);
+    case 'deal': return deal();
+    case 'release': return release();
+    case 'tab': return openTab(d);
+    case 'close': return closeDrawer();
+    case 'sleep': return sleep();
+    case 'buyout': return buyout();
+    case 'next': return true;
+  }
+  return false;
+}
+function toast(msg, ms) {
+  const el = $('toast'); el.textContent = msg; el.classList.remove('hidden');
+  clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.add('hidden'), ms || 2200);
+}
+function startDay() {
+  if (G.phase !== 'morning') return false;
+  G.phase = 'day'; G.clock = 9 * 60; G.queue = makeQueue(G.day);
+  G.log = {earned: 0, spent: 0, sold: 0, bought: 0, served: 0}; G.repDay = {};
+  closeDrawer();
+  if (G.day === 1 && !G.lessons.day1) setTimeout(() => startLesson('day1'), 50);
+  return true;
+}
+function toggleShutter(want) {
+  const open = G.shut > 0.5;
+  if (want === 'open' && open) return false;
+  if (want === 'close' && !open) return false;
+  if (G.phase === 'morning' || G.phase === 'night') { toast(G.phase === 'morning' ? 'Сначала прочитай утренний листок и начни день.' : 'Ночь. Лавка закрыта.'); return false; }
+  if (open && G.cust) { toast('У окна человек. Сначала закончи с ним.'); return false; }
+  if (!open && G.phase === 'evening') { toast('Вечер. Пора закрываться, а не открываться.'); return false; }
+  G.shut = open ? 0 : 1; scn.shutTarget = G.shut; sndShut();
+  if (open && G.phase === 'evening') endDay();
+  return true;
+}
+function ringBell() {
+  scn.bellT = performance.now(); sndBell(); buzz(25);
+  if (G.phase !== 'day') { toast(G.phase === 'evening' ? 'Больше никого. Вечереет.' : 'Лавка ещё не открыта.'); return 'ring'; }
+  if (G.shut < 0.5) { toast('Ставни закрыты. Открой их.'); return 'ring'; }
+  if (G.cust) { toast('Сначала закончи с этим.'); return 'ring'; }
+  if (!G.queue.length) { toEvening(); return 'ring'; }
+  G.cust = G.queue.shift(); scn.arrive = performance.now();
+  return 'cust';
+}
+function placeItem(uid) {
+  const c = G.cust;
+  if (!c) { toast('У окна никого нет.'); return false; }
+  if (c.kind !== 'buy') { toast('Этот сам продаёт. Ему ничего не нужно.'); return false; }
+  if (G.counter.length >= 3) { toast('На прилавке места нет.'); return false; }
+  const i = G.inv.findIndex(it => it.u === uid);
+  if (i < 0) return false;
+  G.counter.push(G.inv.splice(i, 1)[0]);
+  return true;
+}
+function unplaceItem(idx) {
+  if (!G.counter[idx]) return false;
+  G.inv.push(G.counter.splice(idx, 1)[0]);
+  return true;
+}
+function dealInfo() {
+  const c = G.cust;
+  if (!c) return {ok: false, label: 'Продать'};
+  if (c.kind === 'sell') return {ok: G.coins >= c.price && invCells(G.inv) + ITEMS[c.offer].w * ITEMS[c.offer].h <= CAP, label: 'Купить', sum: c.price,
+    why: G.coins < c.price ? 'Не хватает монет.' : 'На складе нет места.'};
+  const sum = G.counter.reduce((s, it) => s + ITEMS[it.id].price, 0);
+  const bad = G.counter.some(it => !c.wants.includes(ITEMS[it.id].cat));
+  return {ok: G.counter.length > 0 && !bad && sum <= c.budget, label: 'Продать', sum, bad, over: sum > c.budget,
+    why: !G.counter.length ? 'Положи товар на прилавок.' : bad ? 'Это ему не интересно.' : 'Дорого. У него столько нет.'};
+}
+function addRep(f, v) { if (!G.rep[f] && G.rep[f] !== 0) return; G.rep[f] = Math.max(-100, Math.min(100, G.rep[f] + v)); G.repDay[f] = (G.repDay[f] || 0) + v; }
+function deal() {
+  const c = G.cust, info = dealInfo();
+  if (!c) return false;
+  if (!info.ok) { toast(info.why); return false; }
+  if (c.kind === 'sell') {
+    G.coins -= c.price; G.log.spent += c.price; G.log.bought++;
+    G.inv.push({id: c.offer, u: G.uid++});
+    toast('Куплено: ' + ITEMS[c.offer].name + ', минус ' + c.price + '.');
+  } else {
+    G.coins += info.sum; G.log.earned += info.sum; G.log.sold += G.counter.length;
+    addRep(c.faction, 1);
+    toast('Продано на ' + info.sum + '. ' + FACTIONS[c.faction].name + ' плюс 1.');
+    G.counter = [];
+    $('status').classList.remove('flash'); void $('status').offsetWidth; $('status').classList.add('flash');
+  }
+  sndCoin();
+  leave(c.bye || BYE.buy[G.log.served % BYE.buy.length]);
+  return 'deal';
+}
+function release() {
+  const c = G.cust; if (!c) return false;
+  while (G.counter.length) G.inv.push(G.counter.pop());
+  leave(c.tut ? c.bye : BYE.no[G.log.served % BYE.no.length]);
+  return 'release';
+}
+function leave(line) {
+  scn.leave = {p: personOf(G.cust), t0: performance.now()};
+  lastBye = line ? (G.cust.name + ': ' + line) : '';
+  G.cust = null; G.log.served++; G.clock = Math.min(20 * 60, G.clock + 70);
+  if (!G.queue.length) toEvening();
+}
+let lastBye = '';
+function toEvening() {
+  if (G.phase !== 'day') return;
+  G.phase = 'evening'; G.clock = 19 * 60 + 30;
+  if (G.day === 1 && G.lessons.day1 && !G.lessons.day1eve && !sandbox) setTimeout(() => startLesson('day1eve'), 600);
+}
+function endDay() {
+  G.phase = 'night';
+  openDrawer('summary');
+}
+function sleep() {
+  if (G.phase !== 'night') return false;
+  const rent = !G.bought && RENT[G.day];
+  if (rent) {
+    if (G.coins < rent) { G.coins -= rent; return endGame('lost'); }
+    G.coins -= rent;
+  }
+  if (G.day >= 10) return endGame(G.bought ? 'owned' : 'lost');
+  G.day++; G.phase = 'morning'; G.clock = 8 * 60; G.stolen = [];
+  closeDrawer(); openDrawer('morning');
+  return true;
+}
+function buyout() {
+  const p = BUYOUT[G.day];
+  if (G.phase !== 'night' || !p || G.bought || G.coins < p) return false;
+  G.coins -= p; G.bought = true; toast('Лавка твоя. Филат вычеркнул тебя из книги.', 3000);
+  openDrawer('summary');
+  return true;
+}
+function endGame(kind) {
+  G.ended = kind; closeDrawer(); save(); showEnding(); return true;
+}
+
+/* ---------- интерфейс ---------- */
+let drawerKind = null;
+function iconCanvas(id, scale) {
+  const it = ITEMS[id], sp = SP[it.sp];
   const cw = it.w * 16, ch = it.h * 16;
   const c = document.createElement('canvas'); c.width = cw; c.height = ch;
   const x = c.getContext('2d');
-  // ячейки склада
-  for (let gy = 0; gy < it.h; gy++) for (let gx = 0; gx < it.w; gx++) {
-    rect(x, gx * 16, gy * 16, 16, 16, '2'); rect(x, gx * 16 + 1, gy * 16 + 1, 14, 14, '1');
-    px(x, gx * 16 + 1, gy * 16 + 1, '2');
-  }
-  const sp = SP[it.sp];
   const ox = Math.floor((cw - sp.w) / 2), oy = Math.floor((ch - sp.h) / 2);
-  draw(x, sp, ox + 1, oy + 1, {map: SIL});
-  draw(x, sp, ox, oy);
-  const out = document.createElement('canvas');
-  const dpr = window.devicePixelRatio || 1;
+  draw(x, sp, ox + 1, oy + 1, {map: SIL}); draw(x, sp, ox, oy);
+  const out = document.createElement('canvas'), dpr = window.devicePixelRatio || 1;
   out.width = cw * scale * dpr; out.height = ch * scale * dpr;
   out.style.width = cw * scale + 'px'; out.style.height = ch * scale + 'px';
   blit(c, out); return out;
 }
-(function buildItems() {
-  const el = $('items');
-  ITEMS.forEach((it, i) => {
-    const d = document.createElement('div'); d.className = 'item';
-    const sc = it.w === 1 && it.h === 1 ? 3 : 2;
-    d.appendChild(iconCanvas(it, sc));
-    d.insertAdjacentHTML('beforeend', '<div class="nm">' + it.name + '</div><div class="pr">' + (it.price ? it.price : '-') + '</div><div class="note">' + it.w + 'x' + it.h + '</div>');
-    d.onclick = () => {
-      el.querySelectorAll('.item').forEach(n => n.classList.remove('sel')); d.classList.add('sel');
-      $('desc').innerHTML = '<b>' + it.name + '</b>, ' + it.w + 'x' + it.h + (it.price ? ', ' + it.price + ' монет' : '') + '. ' + it.d;
-    };
-    el.appendChild(d);
-  });
-})();
-
-/* ================= ВИТРИНА: персонажи ================= */
-let showSigns = false, rndSeed = 101;
-const galCv = [];
-function galleryScale(el) { return Math.max(1, Math.min(3, Math.floor((el.clientWidth - 8) / 2 / PW))); }
-function buildGallery(list, el) {
-  el.innerHTML = '';
-  const out = [];
-  list.forEach(c => {
-    const d = document.createElement('div'); d.className = 'bust';
-    const cv = document.createElement('canvas'); const dpr = window.devicePixelRatio || 1, bs = galleryScale(el);
-    cv.width = PW * bs * dpr; cv.height = PH * bs * dpr; cv.style.width = PW * bs + 'px'; cv.style.height = PH * bs + 'px';
-    d.appendChild(cv);
-    d.insertAdjacentHTML('beforeend', '<b>' + c.name + '</b><span style="color:' + FACTIONS[c.faction].css + '">' + FACTIONS[c.faction].name + '</span>' + (c.role ? '<span class="note">' + c.role + '</span>' : ''));
-    el.appendChild(d); out.push([c, cv]);
-  });
-  return out;
+function spriteEl(sp, scale) {
+  const out = document.createElement('canvas'), dpr = window.devicePixelRatio || 1;
+  out.width = sp.w * scale * dpr; out.height = sp.h * scale * dpr;
+  out.style.width = sp.w * scale + 'px'; out.style.height = sp.h * scale + 'px';
+  blit(sprCanvas(sp), out); return out;
 }
-const castCards = buildGallery(CAST, $('busts'));
-let rndCards = [];
-function rollTownsfolk() { const list = []; for (let i = 0; i < 4; i++) list.push(randomTownsfolk(rndSeed++)); rndCards = buildGallery(list, $('rnd')); }
-rollTownsfolk();
-$('bSigns').onclick = () => { showSigns = !showSigns; $('bSigns').classList.toggle('on', showSigns); };
-$('bRnd').onclick = rollTownsfolk;
-const galLogical = document.createElement('canvas'); galLogical.width = PW; galLogical.height = PH;
-const galBg = (function () {
-  const c = document.createElement('canvas'); c.width = PW; c.height = PH; const x = c.getContext('2d');
-  for (let yy = 0; yy < PH; yy++) for (let xx = 0; xx < PW; xx++) {
-    const v = yy / 64 + Math.abs(xx - 24) / 60, f = Math.min(1, Math.max(0, (v - 0.55) / 0.05));
-    px(x, xx, yy, f > bayer(xx, yy) ? '1' : '2');
+function renderIcons() {
+  const s = LAY.pc ? Math.max(2, Math.round(parseFloat(document.documentElement.style.fontSize) / 8)) : 2;
+  $('icoCoin').replaceChildren(spriteEl(SP.coin, s));
+  $('icoHeat').replaceChildren(spriteEl(SP.heat, s));
+}
+function esc(s) { return String(s).replace(/[&<>]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;'}[c])); }
+function clockStr(m) { return Math.floor(m / 60) + ':' + String(m % 60).padStart(2, '0'); }
+function renderStatus() {
+  $('stDay').textContent = 'День ' + G.day;
+  $('stPhase').textContent = G.phase === 'day' ? clockStr(G.clock) : PHASE_NAME[G.phase];
+  $('stCoins').textContent = G.coins;
+  $('stHeatV').textContent = G.heat + '%';
+  const nd = [3, 6, 9].find(d => d >= G.day);
+  $('stRentV').textContent = G.bought ? 'лавка твоя' : !nd ? 'нет' : RENT[nd] + (nd === G.day ? ' сегодня' : ' через ' + (nd - G.day) + ' дн.');
+}
+function renderCustomer() {
+  const c = G.cust;
+  $('cFull').classList.toggle('hidden', !c); $('cEmpty').classList.toggle('hidden', !!c);
+  if (!c) {
+    let msg = '';
+    if (G.phase === 'morning') msg = 'Утро. Мост просыпается.<div><button class="px" id="bStart">Начать день</button></div>';
+    else if (G.phase === 'night') msg = 'Ночь. Ставни на засове.';
+    else if (G.phase === 'evening') msg = (lastBye ? esc(lastBye) + '<br>' : '') + 'Больше никого. Закрой ставни, и посчитаем день.';
+    else if (G.shut < 0.5) msg = 'Ставни закрыты. Открой их, чтобы торговать: нажми на окно или проведи вверх.';
+    else msg = (lastBye ? esc(lastBye) + '<br>' : '') + 'Окно пусто. Звони в колокольчик, подойдёт следующий. В очереди: ' + G.queue.length + '.';
+    $('cEmpty').innerHTML = msg;
+    if ($('bStart')) $('bStart').onclick = () => act('start');
+    return;
   }
-  return c;
-})();
-function renderGallery(t) {
-  const x = galLogical.getContext('2d');
-  [...castCards, ...rndCards].forEach(([c, cv], i) => {
-    x.drawImage(galBg, 0, 0);
-    drawPerson(x, c, 0, 1, t + i * 517, showSigns ? {rune: true, eyes: true, smile: true, move: true} : null);
-    blit(galLogical, cv);
-  });
+  const f = FACTIONS[c.faction];
+  $('cName').textContent = c.name;
+  $('cFac').textContent = f.name; $('cFac').style.color = f.css;
+  $('cType').textContent = c.kind === 'sell' ? 'ПРОДАЁТ' : 'ПОКУПАЕТ';
+  $('cType').classList.toggle('sell', c.kind === 'sell');
+  $('cLine').textContent = c.line;
+  if (c.kind === 'sell') {
+    const it = ITEMS[c.offer];
+    $('cInfo').innerHTML = '<span>Предлагает: <b>' + esc(it.name) + '</b></span><span class="dim">обычно ' + it.price + '</span>' +
+      '<span class="budget"><span class="dim">Просит</span><span class="num">' + c.price + '</span></span>';
+  } else {
+    $('cInfo').innerHTML = '<span class="dim">Хочет:</span>' + c.wants.map(w => '<span class="chip">' + CATS[w] + '</span>').join('') +
+      '<span class="budget"><span class="dim">В кошеле</span><span class="num">' + c.budget + '</span></span>';
+  }
+}
+function renderCounter() {
+  const c = G.cust, el = $('slots'); el.innerHTML = '';
+  const show = c && c.kind === 'sell' ? [{id: c.offer, offer: true}] : G.counter;
+  for (let i = 0; i < 3; i++) {
+    const d = document.createElement('div'); d.className = 'slot';
+    const it = show[i];
+    if (it) {
+      const def = ITEMS[it.id];
+      const sc = def.w === 1 && def.h === 1 ? (LAY.pc ? 4 : 3) : (Math.max(def.w, def.h) >= 3 ? 1 : (LAY.pc ? 2 : 1.5));
+      const cv = iconCanvas(it.id, sc); cv.style.maxWidth = '100%'; cv.style.maxHeight = '100%';
+      d.appendChild(cv);
+      d.insertAdjacentHTML('beforeend', '<span class="pr">' + (it.offer ? c.price : def.price) + '</span>');
+      if (!it.offer && c && c.kind === 'buy' && !c.wants.includes(def.cat)) d.insertAdjacentHTML('beforeend', '<span class="no">не интересно</span>');
+      if (!it.offer) d.onclick = () => act('unplace', i);
+      d.title = def.name;
+    }
+    el.appendChild(d);
+  }
+  const info = dealInfo();
+  $('sum').textContent = info.sum || 0;
+  $('sum').style.color = info.over ? '#d9543f' : '';
+  $('bDeal').firstChild.textContent = info.label;
+  $('bDeal').disabled = !c;
+  $('bRelease').disabled = !c;
+}
+function renderTabs() {
+  document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', drawerKind === b.dataset.tab));
+  let dock = '';
+  if (G.phase === 'day' && !drawerKind) dock = G.cust ? (G.cust.kind === 'buy' ? 'Открой склад и перетащи товар на прилавок или нажми на него.' : 'Цена устраивает - покупай. Нет - отпусти.') : '';
+  $('dock').textContent = dock;
+}
+function renderUI() {
+  renderStatus(); renderCustomer(); renderCounter(); renderTabs();
+  if (drawerKind) fillDrawer();
+}
+function openTab(name) {
+  if (drawerKind === name) return closeDrawer();
+  openDrawer(name); return true;
+}
+function openDrawer(kind) { drawerKind = kind; $('drawer').classList.remove('closed'); fillDrawer(); renderTabs(); return true; }
+function closeDrawer() {
+  if (G.phase === 'night' && !G.ended) { if (drawerKind === 'summary') return false; return openDrawer('summary'); }
+  drawerKind = null; $('drawer').classList.add('closed'); renderTabs(); return true;
+}
+function fillDrawer() {
+  const b = $('drawerBody');
+  const k = drawerKind;
+  if (k === 'stock') {
+    b.innerHTML = '<h3>Склад</h3><div class="capLine">Занято ' + invCells(G.inv) + ' из ' + CAP + ' ячеек. Тащи вещь на прилавок или нажми на неё.</div><div class="inv" id="inv"></div>';
+    const groups = {};
+    G.inv.forEach(it => { (groups[it.id] = groups[it.id] || []).push(it); });
+    Object.keys(groups).forEach(id => {
+      const def = ITEMS[id], d = document.createElement('div');
+      d.className = 'tile'; d.dataset.id = id; d.dataset.u = groups[id][0].u; d.title = def.name + ', ' + def.price;
+      const sc = def.w === 1 && def.h === 1 ? 3 : (Math.max(def.w, def.h) >= 3 ? 1 : 2);
+      d.appendChild(iconCanvas(id, LAY.pc ? sc + 1 : sc));
+      d.insertAdjacentHTML('beforeend', '<span class="pr">' + def.price + '</span>' + (groups[id].length > 1 ? '<span class="cnt">' + groups[id].length + '</span>' : ''));
+      bindDrag(d);
+      b.querySelector('#inv').appendChild(d);
+    });
+    if (!G.inv.length) b.insertAdjacentHTML('beforeend', '<p class="dim">Пусто.</p>');
+  } else if (k === 'book') {
+    b.innerHTML = '<h3>Справочник</h3><p class="dim">Пока пусто. Образцы табака, жетонов и зелий Наставник принесёт на третий день, вместе с лупой.</p>' +
+      '<div class="rows">' + Object.keys(ITEMS).map(id => '<div><span>' + ITEMS[id].name + ' <span class="dim">' + CATS[ITEMS[id].cat] + '</span></span><span class="num">' + ITEMS[id].price + '</span></div>').join('') + '</div>' +
+      '<p class="dim">Обычные цены по мосту.</p>';
+  } else if (k === 'notes') {
+    b.innerHTML = '<h3>Заметки</h3>' + (G.notes.length ? G.notes.slice().reverse().map(n => '<div class="note"><small>' + esc(n.title) + '</small>' + esc(n.text) +
+      (n.lesson ? '<div><button class="px" data-replay="' + n.lesson + '">Повторить урок</button></div>' : '') + '</div>').join('') : '<p class="dim">Записок пока нет.</p>');
+    b.querySelectorAll('[data-replay]').forEach(x => x.onclick = () => replayLesson(x.dataset.replay));
+  } else if (k === 'rep') {
+    b.innerHTML = '<h3>Репутация</h3>' + ['podmoste', 'holm', 'strazha', 'teni', 'volnye'].map(f => {
+      const v = G.rep[f], F = FACTIONS[f];
+      const next = v < 30 ? 30 : v < 60 ? 60 : null;
+      const pos = (v + 100) / 2, left = v >= 0 ? 50 : pos, wdt = Math.abs(v) / 2;
+      return '<div class="repRow"><div class="top"><b style="color:' + F.css + '">' + F.name + '</b><span><span class="num" style="font-size:18px">' + (v > 0 ? '+' + v : v) + '</span></span></div>' +
+        '<div class="bar"><i class="mk" style="left:35%"></i><i class="mk" style="left:65%"></i><i class="mk" style="left:80%"></i><i class="mid"></i>' +
+        '<i style="left:' + left + '%;width:' + wdt + '%;background:' + F.css + '"></i></div>' +
+        '<div class="dim" style="font-size:.85rem">' + (v <= -30 ? 'Плохо к тебе относятся. ' : '') + (next ? 'Следующий порог: +' + next + '.' : 'Высший порог взят.') +
+        (f !== 'teni' ? ' На -100 конец игры.' : '') + '</div></div>';
+    }).join('');
+  } else if (k === 'morning') {
+    const news = NEWS[G.day] || [];
+    const rd = Object.keys(G.repDay).filter(f => G.repDay[f]);
+    const nd = [3, 6, 9].find(d => d >= G.day);
+    b.innerHTML = '<h3>Утро, день ' + G.day + '</h3>' +
+      '<p>' + (G.stolen.length ? 'Ночью украли: ' + G.stolen.map(esc).join(', ') + '.' : 'Ночью ничего не пропало.') + '</p>' +
+      (rd.length ? '<p>Вчера: ' + rd.map(f => FACTIONS[f].name + ' ' + (G.repDay[f] > 0 ? '+' : '') + G.repDay[f]).join(', ') + '.</p>' : '') +
+      '<div class="news"><b>МОСТОВОЙ ЛИСТОК</b>' + news.map(n => '<p>' + esc(n) + '</p>').join('') + '</div>' +
+      '<div class="rows">' + (G.bought ? '<div><span>Лавка</span><span>выкуплена</span></div>' : nd ? '<div><span>Аренда на ' + nd + '-й день</span><span class="num">' + RENT[nd] + '</span></div><div><span>Выкуп в день аренды</span><span class="num">' + BUYOUT[nd] + '</span></div>' : '') + '</div>' +
+      '<div class="btnRow"><button class="px on" id="bOpen">Начать день</button></div>';
+    $('bOpen').onclick = () => act('start');
+  } else if (k === 'summary') {
+    const rent = !G.bought && RENT[G.day], bp = !G.bought && BUYOUT[G.day];
+    b.innerHTML = '<h3>Итог дня ' + G.day + '</h3><div class="rows">' +
+      '<div><span>Продано вещей</span><span class="num">' + G.log.sold + '</span></div>' +
+      '<div><span>Выручка</span><span class="num">' + G.log.earned + '</span></div>' +
+      '<div><span>Куплено вещей</span><span class="num">' + G.log.bought + '</span></div>' +
+      '<div><span>Потрачено</span><span class="num">' + G.log.spent + '</span></div>' +
+      (rent ? '<div><span>Филат Гривна придёт за арендой</span><span class="num" style="color:#d9543f">' + rent + '</span></div>' : '') +
+      '<div><span>В кошеле</span><span class="num">' + G.coins + '</span></div></div>' +
+      (rent && G.coins < rent ? '<p style="color:#d9543f">На аренду не хватает. Утром лавку заберут.</p>' : '') +
+      '<p class="dim">Ночь. ' + (G.day === 1 ? 'Сегодня только спать, остальное потом.' : 'Вылазки, мастерская и ночной рынок откроются позже.') + '</p>' +
+      '<div class="btnRow">' + (bp ? '<button class="px" id="bBuy"' + (G.coins < bp ? ' disabled' : '') + '>Выкупить лавку, ' + bp + '</button>' : '') +
+      '<button class="px on" id="bSleep">Спать</button></div>';
+    $('bSleep').onclick = () => act('sleep');
+    if ($('bBuy')) $('bBuy').onclick = () => act('buyout');
+  }
 }
 
-/* ================= ВИТРИНА: шрифт ================= */
-(function buildFont() {
-  const lines = ['АБВГДЕЁЖЗИЙКЛМНОП', 'РСТУФХЦЧШЩЪЫЬЭЮЯ', '0123456789 .,:!?-+%/()', 'ЛАВКА У КРИВОГО МОСТА', 'АРЕНДА 150. ВЫКУП 1500'];
-  const w = 120, h = lines.length * 10 + 4;
-  const c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d');
-  rect(x, 0, 0, w, h, '1');
-  lines.forEach((s, i) => drawText(x, s, 2, 2 + i * 10, i === 3 ? 'y' : i === 4 ? 'k' : 'x', i >= 3 ? 'w' : null));
-  const out = $('font'); const avail = Math.min(out.parentElement.clientWidth - 24, 460);
-  const sc = Math.max(1, Math.floor(avail / w)); const dpr = window.devicePixelRatio || 1;
-  out.width = w * sc * dpr; out.height = h * sc * dpr; out.style.width = w * sc + 'px'; out.style.height = h * sc + 'px';
-  blit(c, out);
-})();
+/* перетаскивание товара пальцем или мышью; короткое касание тоже кладёт товар */
+let drag = null;
+function overCounter(cx, cy) {
+  const r = $('counter').getBoundingClientRect();
+  if (cx >= r.left && cx <= r.right && cy >= r.top && cy <= r.bottom) return true;
+  const [x, y] = screenToScene(cx, cy);
+  return x >= 0 && x < W && y >= 80 && y < H;
+}
+function bindDrag(el) {
+  el.addEventListener('pointerdown', e => {
+    e.preventDefault();
+    drag = {el, x0: e.clientX, y0: e.clientY, moved: false, u: +el.dataset.u};
+    try { el.setPointerCapture(e.pointerId); } catch (_) {}
+  });
+  el.addEventListener('pointermove', e => {
+    if (!drag || drag.el !== el) return;
+    if (!drag.moved && Math.hypot(e.clientX - drag.x0, e.clientY - drag.y0) > 8) {
+      drag.moved = true;
+      const g = $('ghost'), src = el.querySelector('canvas');
+      g.width = src.width; g.height = src.height; g.style.width = src.style.width; g.style.height = src.style.height;
+      g.getContext('2d').drawImage(src, 0, 0); g.classList.remove('hidden');
+    }
+    if (drag.moved) {
+      const g = $('ghost'); g.style.left = (e.clientX - g.offsetWidth / 2) + 'px'; g.style.top = (e.clientY - g.offsetHeight / 2) + 'px';
+      $('counter').querySelectorAll('.slot').forEach(s => s.classList.toggle('drop', overCounter(e.clientX, e.clientY)));
+    }
+  });
+  const end = e => {
+    if (!drag || drag.el !== el) return;
+    const d = drag; drag = null;
+    $('ghost').classList.add('hidden');
+    $('counter').querySelectorAll('.slot').forEach(s => s.classList.remove('drop'));
+    if (e.type === 'pointercancel') return;
+    if (!d.moved || overCounter(e.clientX, e.clientY)) act('place', d.u);
+  };
+  el.addEventListener('pointerup', end); el.addEventListener('pointercancel', end);
+}
 
-/* ================= ЦИКЛ ================= */
-let last = 0;
+/* касания сцены: колокольчик, ставни (нажать или провести вверх и вниз) */
+let scenePtr = null;
+sceneCv.addEventListener('pointerdown', e => {
+  const [x, y] = screenToScene(e.clientX, e.clientY);
+  scenePtr = {x, y, cy: e.clientY, t: performance.now()};
+});
+sceneCv.addEventListener('pointerup', e => {
+  if (!scenePtr) return;
+  const p = scenePtr; scenePtr = null;
+  const dy = e.clientY - p.cy;
+  if (inZone(ZONE.bell, p.x, p.y)) return act('bell');
+  if (inZone(ZONE.shutter, p.x, p.y)) {
+    if (dy < -24) return act('shutter', 'open');
+    if (dy > 24) return act('shutter', 'close');
+    return act('shutter');
+  }
+});
+$('bDeal').onclick = () => act('deal');
+$('bRelease').onclick = () => act('release');
+document.querySelectorAll('#tabs button').forEach(b => b.onclick = () => act('tab', b.dataset.tab));
+// закрыть панель свайпом вниз
+(function () {
+  let y0 = null;
+  $('grab').addEventListener('pointerdown', e => { y0 = e.clientY; try { $('grab').setPointerCapture(e.pointerId); } catch (_) {} });
+  $('grab').addEventListener('pointerup', e => { if (y0 !== null && e.clientY - y0 > -4) act('close'); y0 = null; });
+  let ty = null;
+  $('drawerBody').addEventListener('touchstart', e => { ty = $('drawerBody').scrollTop <= 0 ? e.touches[0].clientY : null; }, {passive: true});
+  $('drawerBody').addEventListener('touchend', e => { if (ty !== null && e.changedTouches[0].clientY - ty > 70) act('close'); ty = null; });
+})();
+// кнопки с удержанием 1 секунду (позвать стражу, арбалет): механики откроются на этапах 9 и 10
+function holdButton(el, ms, done) {
+  let t0 = 0, raf = 0;
+  const fill = el.querySelector('.fill');
+  const tick = () => { const k = Math.min(1, (performance.now() - t0) / ms); fill.style.width = Math.round(k * 10) * 10 + '%';
+    if (k >= 1) { stop(); done(); } else raf = requestAnimationFrame(tick); };
+  const stop = () => { cancelAnimationFrame(raf); t0 = 0; fill.style.width = '0'; };
+  el.addEventListener('pointerdown', e => { e.preventDefault(); t0 = performance.now(); tick(); });
+  ['pointerup', 'pointerleave', 'pointercancel'].forEach(n => el.addEventListener(n, stop));
+  return {press: () => { if (!t0) { t0 = performance.now(); tick(); } }, release: stop};
+}
+const HOLD = {
+  guard: holdButton($('bGuard'), 1000, () => toast('Стражу звать пока не за кем.')),
+  bow: holdButton($('bBow'), 1000, () => toast('Арбалет ещё не твой.'))
+};
+
+/* горячие клавиши ПК (раздел 3.21), переназначение будет в меню настроек на этапе 14 */
+const KEYS = {Space: 'bell', Enter: 'deal', NumpadEnter: 'deal', Backspace: 'release', KeyS: 'shutter',
+  Digit1: 'tab:stock', Digit2: 'tab:book', Digit3: 'tab:notes', Digit4: 'tab:rep'};
+const LATER = {KeyT: 'Торг откроется на четвёртый день.', KeyL: 'Лупа откроется на третий день.', KeyV: 'Витрина откроется на второй день.',
+  KeyZ: 'Зеркальце появится на шестой день.', KeyR: 'Поворачивать вещи научишься на второй день.'};
+document.addEventListener('keydown', e => {
+  if (e.code === 'F11') { e.preventDefault(); toggleFull(); return; }
+  if (e.code === 'F5') { e.preventDefault(); save(); toast('Сохранено.'); return; }
+  if (e.code === 'Escape') {
+    e.preventDefault();
+    if (!$('menu').classList.contains('hidden')) return hideMenu();
+    if (L.confirm) return lessonSkipAnswer(false);
+    if (drawerKind && act('close')) return;
+    return showMenu();
+  }
+  if (!$('title').classList.contains('hidden') || !$('menu').classList.contains('hidden') || G.ended) {
+    if (e.code === 'Enter' && !$('title').classList.contains('hidden')) { const b = $('titleBtns').querySelector('button'); if (b) b.click(); }
+    return;
+  }
+  if (e.repeat) return;
+  if ((e.code === 'Enter' || e.code === 'Space') && L.id) {
+    const s = lessonStep();
+    if (s && s.wait === 'next') { e.preventDefault(); return lessonNextClick(); }
+  }
+  if (e.code === 'Enter' && G.phase === 'morning') { e.preventDefault(); return act('start'); }
+  if (e.code === 'Enter' && G.phase === 'night' && drawerKind === 'summary') { e.preventDefault(); return act('sleep'); }
+  const k = KEYS[e.code];
+  if (k) { e.preventDefault(); const [t, d] = k.split(':'); act(t, d); return; }
+  if (LATER[e.code]) { toast(LATER[e.code]); return; }
+  if (e.code === 'KeyG' && !$('bGuard').classList.contains('hidden')) HOLD.guard.press();
+  if (e.code === 'KeyF' && !$('bBow').classList.contains('hidden')) HOLD.bow.press();
+});
+document.addEventListener('keyup', e => { if (e.code === 'KeyG') HOLD.guard.release(); if (e.code === 'KeyF') HOLD.bow.release(); });
+document.addEventListener('contextmenu', e => { if (LAY.pc) e.preventDefault(); });
+function toggleFull() {
+  try { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen(); } catch (_) {}
+}
+
+/* ---------- меню, титул, финал ---------- */
+function showMenu() {
+  const keys = [['Пробел', 'колокольчик'], ['Enter', 'продать или купить'], ['Backspace', 'отпустить'], ['S', 'ставни'], ['1-4', 'вкладки'],
+    ['T', 'торг'], ['L', 'лупа'], ['V', 'витрина'], ['Z', 'зеркальце'], ['R', 'повернуть вещь'], ['G', 'стража, держать'], ['F', 'арбалет, держать'],
+    ['Esc', 'панель или меню'], ['F5', 'сохранить'], ['F11', 'весь экран']];
+  $('menuBox').innerHTML = '<h2>Меню</h2>' +
+    '<button class="px on" id="mBack">Продолжить</button>' +
+    '<button class="px" id="mSave">Сохранить<kbd>F5</kbd></button>' +
+    (LAY.pc ? '<button class="px" id="mFull">Весь экран<kbd>F11</kbd></button>' : '') +
+    '<button class="px" id="mSound">Звук: ' + (SET.sound ? 'включён' : 'выключен') + '</button>' +
+    '<button class="px" id="mHints">Подсказки Наставника: ' + (SET.hints ? 'да' : 'нет') + '</button>' +
+    '<button class="px" id="mNew">Новая игра</button>' +
+    (LAY.pc ? '<p class="dim">Клавиши</p><div class="keys">' + keys.map(k => '<div><kbd style="display:inline-block;margin:0 .3rem 0 0">' + k[0] + '</kbd>' + k[1] + '</div>').join('') + '</div>' : '') +
+    '<p class="dim" style="font-size:.85rem">Игра сохраняется после каждого действия. Полные настройки звука, экрана и клавиш появятся позже.</p>';
+  $('menu').classList.remove('hidden');
+  $('mBack').onclick = hideMenu;
+  $('mSave').onclick = () => { save(); toast('Сохранено.'); };
+  if ($('mFull')) $('mFull').onclick = toggleFull;
+  $('mSound').onclick = () => { SET.sound = !SET.sound; saveSet(); showMenu(); };
+  $('mHints').onclick = () => { SET.hints = !SET.hints; saveSet(); showMenu(); };
+  $('mNew').onclick = () => {
+    $('menuBox').innerHTML = '<h2>Новая игра?</h2><p>Текущая лавка пропадёт.</p><button class="px" id="mYes">Да, начать заново</button><button class="px on" id="mNo">Нет</button>';
+    $('mYes').onclick = () => { hideMenu(); newGame(); };
+    $('mNo').onclick = showMenu;
+  };
+}
+function hideMenu() { $('menu').classList.add('hidden'); }
+$('bMenu').onclick = showMenu;
+function showTitle() {
+  const s = loadSave();
+  $('titleBtns').innerHTML = (s && !s.ended ? '<button class="px on" id="tCont">Продолжить, день ' + s.day + '</button>' : '') +
+    '<button class="px' + (s && !s.ended ? '' : ' on') + '" id="tNew">Новая игра</button>';
+  $('title').classList.remove('hidden');
+  if ($('tCont')) $('tCont').onclick = () => { audio(); G = s; G.uid = G.uid || 999; $('title').classList.add('hidden'); afterLoad(); };
+  $('tNew').onclick = () => {
+    audio();
+    if (s && !s.ended && !$('tNew').dataset.sure) { $('tNew').dataset.sure = 1; $('tNew').textContent = 'Точно? Старая лавка пропадёт'; return; }
+    $('title').classList.add('hidden'); newGame();
+  };
+}
+function newGame() {
+  L.id = null; hideLesson(); sandbox = null;
+  G = newState(); scn.shut = scn.shutTarget = 0; G.cust = null; lastBye = '';
+  save(); afterLoad();
+}
+function afterLoad() {
+  scn.shut = scn.shutTarget = G.shut; drawerKind = null; $('drawer').classList.add('closed');
+  if (G.ended) return showEnding();
+  if (G.phase === 'morning') openDrawer('morning');
+  if (G.phase === 'night') openDrawer('summary');
+  if (G.phase === 'day' && G.day === 1 && !G.lessons.day1) { G.phase = 'morning'; G.cust = null; openDrawer('morning'); }
+  if (G.phase === 'evening' && G.day === 1 && !G.lessons.day1eve) setTimeout(() => startLesson('day1eve'), 300);
+  renderUI();
+}
+const ENDINGS = {
+  lost: ['Чужая вывеска', 'Филат Гривна закрыл книгу и не стал торговаться. Утром Мостовой приказ повесил на будку новый замок. Ставни скрипят уже для другого.'],
+  owned: ['Лавка твоя', 'Десятый день кончился. Будка у Кривого моста записана на тебя, и аренду больше никто не просит. Что было дальше с мостом и с Наставником, ещё не решено.']
+};
+function showEnding() {
+  const e = ENDINGS[G.ended] || ENDINGS.lost;
+  $('endBox').innerHTML = '<h2>' + e[0] + '</h2><p>' + e[1] + '</p><p class="dim">День ' + G.day + ', в кошеле ' + G.coins + '.</p><button class="px on" id="eNew">Новая игра</button>';
+  $('ending').classList.remove('hidden');
+  $('eNew').onclick = () => { $('ending').classList.add('hidden'); newGame(); };
+}
+
+/* ---------- движок уроков Наставника ---------- */
+// Шаг: say (реплика), who (кто говорит), target (что подсветить), wait (действие игрока или next), check, wrong, enter.
+const L = {id: null, i: 0, confirm: false, wrongMsg: ''};
+const T = {
+  shutter: {scene: 'shutter'}, bell: {scene: 'bell'}, cust: {el: 'cust'}, deal: {el: 'bDeal'}, release: {el: 'bRelease'},
+  coins: {el: 'stCoinsBox'}, bread: {el: () => document.querySelector('.tile[data-id="bread"]'), also: 'counter'}, sum: {el: 'counter'}
+};
+const LESSONS = {
+  day1: {title: 'Первая торговля', note: 'Лавка твоя, пока платишь. Звони в колокольчик, к окну подойдёт следующий. Смотри, что человек хочет и сколько у него в кошеле, лишнего не продашь. Аренду берут каждые три дня, деньги не трать на глупости.',
+    steps: [
+      {say: 'Вот и твоя лавка. Будка старая, ставни скрипят, зато место бойкое: через мост идут все.', wait: 'next', enter: () => { G.shut = 0; scn.shutTarget = 0; }},
+      {say: 'Ты спросишь, почему я. Ты не носишь оберега. Мне этого достаточно.', wait: 'next'},
+      {say: 'Долг вернёшь, когда выкупишь лавку. Не выкупишь - вернёшь лавку.', wait: 'next'},
+      {say: () => 'Ставни пока закрыты, открой. ' + (LAY.pc ? 'Нажми на окно или клавишу S.' : 'Нажми на них или проведи пальцем вверх.'), target: T.shutter, wait: 'shutter', wrong: 'Ставни. Окно посередине.'},
+      {say: () => 'Колокольчик зовёт следующего. Звони, не стесняйся.' + (LAY.pc ? ' Можно пробелом.' : ''), target: T.bell, wait: 'bell', check: r => r === 'cust', wrong: 'Колокольчик, справа на кронштейне.'},
+      {say: 'Смотри сюда. Покупает. Хочет еды. В кошеле двенадцать монет.', target: T.cust, wait: 'next', btn: 'Понял'},
+      {say: 'Каравай подойдёт. Тащи на прилавок.', target: T.bread, wait: 'place', enter: () => openDrawer('stock'),
+        check: (r, d) => (G.inv.find(it => it.u === d) || {}).id === 'bread',
+        wrong: (t, d) => { const it = G.inv.find(x => x.u === d); return it && it.id === 'roach' ? 'Не то. Каравай, а не рыба.' : 'Не то. Ей нужен каравай.'; }, allow: ['tab']},
+      {say: () => 'Цена четыре. Ей по карману. Продавай.' + (LAY.pc ? ' Enter тоже продаёт.' : ''), target: T.deal, also: 'sum', wait: 'deal', enter: () => closeDrawer()},
+      {who: 'ryapa', say: 'Ишь, новенький. Ну, бывай.', wait: 'next'},
+      {say: 'Это твоё серебро. Аренду платят из него, каждые три дня.', target: T.coins, wait: 'next'},
+      {say: 'Ещё раз.', target: T.bell, wait: 'bell', check: r => r === 'cust', wrong: 'Колокольчик.'},
+      {say: 'Этот продаёт. Плотва идёт по шесть, а он просит три. Бери.', target: T.deal, also: 'cust', wait: 'deal'},
+      {say: 'Звони.', target: T.bell, wait: 'bell', check: r => r === 'cust', wrong: 'Колокольчик.'},
+      {say: () => 'Не всякий, кто подошёл, покупатель. Отпусти его.' + (LAY.pc ? ' Или Backspace.' : ''), target: T.release, wait: 'release', wrong: 'Отпусти. Кнопка внизу.'},
+      {say: 'Дальше сам. Я постою до вечера.', wait: 'next', btn: 'Хорошо'}
+    ]},
+  day1eve: {title: 'Первая торговля, вечер', steps: [
+    {say: () => 'Хватит на сегодня. Закрывай.' + (LAY.pc ? ' Клавиша S.' : ''), target: T.shutter, wait: 'shutter', wrong: 'Ставни.'},
+    {say: 'Вот что заработал. Ночью сегодня только спать, остальное потом.', target: {el: 'drawer'}, wait: 'sleep', wrong: 'Спать. Кнопка внизу.', allow: ['next']}
+  ]}
+};
+// касание мимо подсветки: Наставник поправляет, а если игрок тянулся к другому товару, говорит, к какому
+['bT', 'bB', 'bL', 'bR'].forEach(id => $(id).addEventListener('pointerdown', e => {
+  const s = lessonStep(); if (!s || curHint || L.confirm) return;
+  const lay = $('lesson'); lay.style.visibility = 'hidden';
+  const under = document.elementFromPoint(e.clientX, e.clientY); lay.style.visibility = '';
+  const tile = under && under.closest && under.closest('.tile');
+  if (tile && s.wait === 'place') lessonWrong(s, 'place', +tile.dataset.u); else lessonWrong(s, 'tap');
+}));
+function lessonStep() { return L.id ? LESSONS[L.id].steps[L.i] : null; }
+function startLesson(id) {
+  if (L.id) return;
+  L.id = id; L.i = 0; L.confirm = false;
+  $('lesson').classList.remove('hidden');
+  enterStep();
+}
+function enterStep() {
+  const s = lessonStep();
+  if (!s) return endLesson(false);
+  L.wrongMsg = '';
+  if (s.enter) s.enter();
+  renderUI(); showBubble();
+}
+function lessonGate(type, d) {
+  const s = lessonStep();
+  if (!s) return true;
+  if (L.confirm) return false;
+  if (s.allow && s.allow.includes(type)) return true;
+  if (type === s.wait) {
+    if (type === 'place' && s.check && !s.check(null, d)) { lessonWrong(s, type, d); return false; }
+    return true;
+  }
+  lessonWrong(s, type, d); return false;
+}
+function lessonWrong(s, type, d) {
+  L.wrongMsg = typeof s.wrong === 'function' ? s.wrong(type, d) : (s.wrong || (s.wait === 'next' ? 'Дослушай сначала.' : 'Не то. Смотри, куда показываю.'));
+  showBubble();
+}
+function lessonAfter(type, d, res) {
+  const s = lessonStep();
+  if (!s || type !== s.wait) return;
+  if (s.check && type !== 'place' && !s.check(res, d)) { lessonWrong(s, type, d); return; }
+  L.i++; setTimeout(enterStep, type === 'bell' ? 380 : 60);
+}
+function lessonNextClick() { act('next'); }
+function lessonSkip() { L.confirm = true; showBubble(); }
+function lessonSkipAnswer(yes) {
+  L.confirm = false;
+  if (yes) return endLesson(true);
+  showBubble();
+}
+function endLesson(skipped) {
+  const id = L.id; if (!id) return;
+  const les = LESSONS[id];
+  L.id = null; hideLesson();
+  if (sandbox) { G = JSON.parse(sandbox); sandbox = null; afterLoad(); toast('Урок повторён. Всё как было.'); return; }
+  G.lessons[id] = true;
+  if (id === 'day1') G.lessons.day1 = true;
+  if (les.note && !G.notes.some(n => n.id === id)) G.notes.push({id, title: 'День ' + G.day + '. ' + les.title, text: les.note, lesson: id});
+  if (skipped && id === 'day1') { G.lessons.day1eve = true; if (G.shut < 0.5 && G.phase === 'day') { G.shut = 1; scn.shutTarget = 1; } }
+  save(); renderUI();
+  if (skipped) toast('Урок пропущен. Его можно повторить из Заметок.');
+}
+function replayLesson(id) {
+  if (L.id) return;
+  if (G.phase !== 'day' && G.phase !== 'evening' && G.phase !== 'morning') { toast('Повторить урок можно днём.'); return; }
+  sandbox = JSON.stringify(G);
+  const keep = {notes: G.notes, lessons: G.lessons};
+  G = newState(); G.notes = keep.notes; G.lessons = Object.assign({}, keep.lessons, {day1eve: true});
+  G.phase = 'day'; G.clock = 9 * 60; G.queue = makeQueue(1).slice(0, 3);
+  scn.shut = scn.shutTarget = 0; closeDrawer(); lastBye = '';
+  startLesson(id);
+}
+function hideLesson() { $('lesson').classList.add('hidden'); $('lesson').classList.remove('nodim'); }
+let bubbleWho = null;
+function showBubble(hint) {
+  const s = hint || lessonStep(); if (!s) return;
+  const who = CAST_BY[s.who || 'mentor'];
+  $('lWho').textContent = who.name;
+  const say = typeof s.say === 'function' ? s.say() : s.say;
+  $('lSay').innerHTML = (L.wrongMsg && !hint ? '<span class="wrong">' + esc(L.wrongMsg) + '</span><br>' : '') + esc(say);
+  const btns = $('lBtns'); btns.innerHTML = '';
+  const mk = (txt, cls, fn) => { const b = document.createElement('button'); b.className = 'px ' + (cls || ''); b.innerHTML = txt; b.onclick = fn; btns.appendChild(b); };
+  if (hint) mk('Понятно', '', hideHint);
+  else if (L.confirm) { $('lSay').textContent = 'Пропустить урок? Его можно будет повторить из Заметок.'; mk('Да, пропустить', '', () => lessonSkipAnswer(true)); mk('Нет', 'on', () => lessonSkipAnswer(false)); }
+  else {
+    if (s.wait === 'next') mk((s.btn || 'Далее') + '<kbd>Enter</kbd>', 'on', lessonNextClick);
+    if (L.id && LESSONS[L.id].steps.length > 2) mk('Я знаю', 'skip', lessonSkip);
+  }
+  if (bubbleWho !== who.id) { bubbleWho = who.id; }
+  $('lesson').classList.toggle('nodim', !!hint || !s.target);
+  placeLesson();
+}
+function targetRect(tg) {
+  if (!tg) return null;
+  if (tg.scene) { const z = ZONE[tg.scene]; return sceneToScreen(z[0], z[1], z[2], z[3]); }
+  const el = typeof tg.el === 'function' ? tg.el() : $(tg.el);
+  if (!el) return null;
+  const r = el.getBoundingClientRect();
+  if (!r.width) return null;
+  return {left: r.left, top: r.top, width: r.width, height: r.height};
+}
+let curHint = null;
+function placeLesson() {
+  if ($('lesson').classList.contains('hidden')) return;
+  const s = curHint || lessonStep(); if (!s) return;
+  const vw = window.innerWidth, vh = window.innerHeight, pad = 4;
+  const r0 = targetRect(s.target);
+  let r = null;
+  if (r0) { const l = Math.max(0, r0.left - pad), t = Math.max(0, r0.top - pad);
+    r = {left: l, top: t, width: Math.min(vw, r0.left + r0.width + pad) - l, height: Math.min(vh, r0.top + r0.height + pad) - t}; }
+  const set = (id, x, y, w, h) => { const e = $(id).style; e.left = x + 'px'; e.top = y + 'px'; e.width = Math.max(0, w) + 'px'; e.height = Math.max(0, h) + 'px'; };
+  if (r && !curHint) {
+    set('bT', 0, 0, vw, r.top); set('bB', 0, r.top + r.height, vw, vh - r.top - r.height);
+    set('bL', 0, r.top, r.left, r.height); set('bR', r.left + r.width, r.top, vw - r.left - r.width, r.height);
+  } else { set('bT', 0, 0, vw, vh); set('bB', 0, 0, 0, 0); set('bL', 0, 0, 0, 0); set('bR', 0, 0, 0, 0); }
+  $('lFrame').classList.toggle('hidden', !r);
+  if (r) set('lFrame', r.left, r.top, r.width, r.height);
+  const also = s.also || (s.target && s.target.also);
+  const ra = also && !curHint ? targetRect({el: also}) : null;
+  $('lAlso').classList.toggle('hidden', !ra);
+  if (ra) set('lAlso', ra.left - 2, ra.top - 2, ra.width + 4, ra.height + 4);
+  // рука-указка у правого нижнего угла цели, качается на пиксель-ступень
+  const hs = LAY.pc ? 4 : 3, hand = $('lHand');
+  hand.classList.toggle('hidden', !r);
+  if (r) {
+    const bob = (Math.floor(performance.now() / 300) % 2) * hs * 2;
+    let hx = r.left + r.width - 10, hy = r.top + r.height - 6 + bob;
+    if (hx + SP.hand.w * hs > vw) hx = vw - SP.hand.w * hs - 2;
+    if (hy + SP.hand.h * hs > vh) hy = r.top - SP.hand.h * hs - 4;
+    hand.style.left = hx + 'px'; hand.style.top = hy + 'px';
+  }
+  // облачко: над целью, если цель внизу, иначе под ней
+  const bub = $('lBubble'), bh = bub.offsetHeight;
+  let by;
+  if (!r) by = Math.max(8, (vh - bh) / 2 - vh * 0.1);
+  else if (r.top + r.height / 2 > vh * 0.5) by = r.top - bh - 14;
+  else by = r.top + r.height + 14 + (SP.hand.h * hs);
+  by = Math.max(8, Math.min(vh - bh - 8, by));
+  if (LAY.pc) {   // на ПК облачко живёт в правой колонке и не закрывает сцену
+    const sr = $('side').getBoundingClientRect();
+    bub.style.margin = '0'; bub.style.left = (sr.left + 12) + 'px'; bub.style.right = 'auto'; bub.style.width = (sr.width - 24) + 'px';
+    if (r && r.left < sr.left) by = Math.max(sr.top + 8, Math.min(vh - bh - 8, r.top));
+  } else { bub.style.margin = '0 auto'; bub.style.left = '8px'; bub.style.right = '8px'; bub.style.width = ''; }
+  bub.style.top = by + 'px';
+}
+// подсказка Наставника после 20 секунд без действия
+function idleHint(now) {
+  if (L.id || hintShown || !SET.hints || G.ended || G.phase !== 'day' || drag) return;
+  if (!$('title').classList.contains('hidden') || !$('menu').classList.contains('hidden')) return;
+  if (now - lastAct < 20000) return;
+  let h;
+  if (G.shut < 0.5) h = {say: 'Ставни сами не откроются.', target: T.shutter};
+  else if (!G.cust) h = {say: 'Звони, не стой. Очередь не ждёт.', target: T.bell};
+  else if (G.cust.kind === 'sell') h = {say: G.coins >= G.cust.price ? 'Цена честная? Бери. Нет - отпусти.' : 'Денег не хватает. Отпусти.', target: G.coins >= G.cust.price ? T.deal : T.release};
+  else if (!G.counter.length) h = {say: 'Загляни на склад. Может, найдётся, что ему нужно.', target: {el: () => document.querySelector('#tabs [data-tab="stock"]')}};
+  else h = {say: dealInfo().ok ? 'По рукам, чего ждать.' : 'Так не пойдёт. Убери лишнее с прилавка или отпусти.', target: dealInfo().ok ? T.deal : T.release};
+  hintShown = true; curHint = h;
+  $('lesson').classList.remove('hidden');
+  showBubble(h);
+}
+function hideHint() {
+  if (!curHint) return;
+  curHint = null; hintShown = false; lastAct = performance.now();
+  if (!L.id) hideLesson();
+  else showBubble();
+}
+
+/* ---------- цикл ---------- */
+let lastFrame = 0;
 function frame(now) {
   requestAnimationFrame(frame);
-  if (now - last < 45) return;
-  const dt = Math.min(100, now - last); last = now;
+  if (now - lastFrame < 45 || !G) return;
+  const dt = Math.min(100, now - lastFrame); lastFrame = now;
   const sp = dt / 300;
   if (scn.shut < scn.shutTarget) scn.shut = Math.min(scn.shutTarget, scn.shut + sp);
   else if (scn.shut > scn.shutTarget) scn.shut = Math.max(scn.shutTarget, scn.shut - sp);
-  renderScene(now);
-  blit(sceneLogical, sceneCv);
-  renderGallery(now);
+  renderScene(now); compose(); blit(compCv, sceneCv);
+  if (L.id || curHint) { placeLesson(); drawHand(); }
+  idleHint(now);
+  if (curHint && now - lastAct > 34000) hideHint();
 }
-fitScene();
-window.addEventListener('resize', fitScene);
+let handDrawn = 0;
+function drawHand() {
+  const hs = LAY.pc ? 4 : 3;
+  if (handDrawn === hs) return;
+  handDrawn = hs;
+  const h = $('lHand'), dpr = window.devicePixelRatio || 1;
+  h.width = SP.hand.w * hs * dpr; h.height = SP.hand.h * hs * dpr;
+  h.style.width = SP.hand.w * hs + 'px'; h.style.height = SP.hand.h * hs + 'px';
+  blit(sprCanvas(SP.hand), h);
+  const p = $('lPortrait'), ps = LAY.pc ? 2 : 1;
+  p.width = PW * ps * dpr; p.height = PH * ps * dpr; p.style.width = PW * ps + 'px'; p.style.height = PH * ps + 'px';
+}
+// портрет говорящего в облачке живой: дышит и моргает
+const portLogical = document.createElement('canvas'); portLogical.width = PW; portLogical.height = PH;
+setInterval(() => {
+  if (!(L.id || curHint)) return;
+  const s = curHint || lessonStep(); if (!s) return;
+  const x = portLogical.getContext('2d');
+  rect(x, 0, 0, PW, PH, '2');
+  for (let yy = 40; yy < PH; yy++) for (let xx = 0; xx < PW; xx++) if ((yy - 40) / 24 > bayer(xx, yy)) px(x, xx, yy, '1');
+  drawPerson(x, CAST_BY[s.who || 'mentor'], 0, 2, performance.now());
+  blit(portLogical, $('lPortrait'));
+}, 90);
+
+window.addEventListener('resize', () => { layout(); renderUI(); });
+window.addEventListener('orientationchange', () => setTimeout(() => { layout(); renderUI(); }, 200));
+document.addEventListener('visibilitychange', () => { if (document.hidden) save(); });
+
+// установка на рабочий стол: сервис-воркер держит игру без сети
+if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
+  try { navigator.serviceWorker.register('sw.js').catch(() => {}); } catch (_) {}
+}
+
+G = loadSave() || newState();
+layout();
+scn.shut = scn.shutTarget = G.phase === 'day' ? G.shut : 0;
+renderUI();
+showTitle();
 requestAnimationFrame(frame);
-window.__engine = {PAL, SP, S, overlay, shear, lightPass, drawText, textWidth, drawPerson, CAST};
+window.__game = {get G() { return G; }, act, L, LESSONS, layout, startLesson, dealInfo, LAY, scene: sceneLogical, scn};
 </script>
 </body>
 </html>
