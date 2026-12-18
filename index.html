@@ -1334,6 +1334,18 @@ S('cat1', [
 '111111....11',
 '1q1111..11q.',
 '1q111111....',
+'.11.111.....']),
+S('cat2', [
+'.1...1......',
+'.11.11......',
+'.1q1q1......',
+'11qq11....1.',
+'.1qq1.....1.',
+'.1111.....1.',
+'.11111....1.',
+'111111...1..',
+'1q1111.11...',
+'1q111111....',
 '.11.111.....'])];
 SP.walker = [S('walk0', ['.11.', '1111', '.11.', '1111', '1111', '1111', '.11.', '.11.', '1..1', '1..1']),
              S('walk1', ['.11.', '1111', '.11.', '1111', '1111', '1111', '.11.', '.11.', '.11.', '.11.'])];
@@ -1350,115 +1362,205 @@ const SKY = {
   night: {top: '0', mid: 'n', low: 'N', stars: 1, moon: true, win: true, lamps: true, outA: 0.66, inA: 0.07, custA: 0.12}
 };
 let SKYP = SKY.night;
-function drawOutside(ctx, t, whisper) {
-  const X0 = WIN.x0, X1 = WIN.x1, K = SKYP;
+// Погода дня (этап 4): ясно, дождь, снег, туман. Дни 1, 4, 6, 10 заданы сюжетом, остальные от зерна игры
+const WEATHER = {
+  clear: {name: 'ясно', line: 'Ясно и морозно. Над Ветлой пар, мост звенит под сапогами.'},
+  rain: {name: 'дождь', line: 'Дождь с утра. Подмостье сидит под навесами, по мосту бегут бегом, у быков бурлит.'},
+  snow: {name: 'снег', line: 'Снег. Грузчики ругаются, мальчишки катаются с горба моста, крыши Подмостья белые.'},
+  fog: {name: 'туман', line: 'Туман с реки. Холма не видно, фонари на мосту горят и днём. В такой день голоса над водой слышны далеко.'}
+};
+function weatherOf(day) {
+  if (scn.wxForce) return scn.wxForce;
+  const fixed = {1: 'clear', 4: 'clear', 6: 'fog', 10: 'snow'};
+  if (fixed[day]) return fixed[day];
+  const r = hash(day, 7, ((G && G.seed) | 0) % 100000);
+  return r < 0.42 ? 'clear' : r < 0.67 ? 'rain' : r < 0.84 ? 'snow' : 'fog';
+}
+// небо в непогоду: день серый, ночь глухая
+const OVERCAST = {
+  rain: {day: ['q', 'q', 'Q', 'Q'], night: ['0', '1', '2', '1'], evening: ['1', '2', '2', '1']},
+  snow: {day: ['q', 'Q', 'Q', 'q'], night: ['0', '1', '2', '1'], evening: ['1', '2', '2', 'q']},
+  fog: {day: ['q', 'Q', 'Q', 'q'], night: ['1', '2', 'N', '2'], evening: ['2', 'N', 'N', '2']}
+};
+const RAIN = (function () { const r = rng(11), a = []; for (let i = 0; i < 46; i++) a.push([r() * 96, r() * 100, 0.06 + r() * 0.03, r() < 0.4 ? 1 : 0]); return a; })();
+const FLAKES = (function () { const r = rng(12), a = []; for (let i = 0; i < 64; i++) a.push([r() * 96, r() * 100, 0.006 + r() * 0.006, r() < 0.45 ? 1 : 0, r() * 7]); return a; })();
+const DRIPS = [58, 84, 121];
+// слои за окном сдвигаются по-разному: даль меньше, мост больше (параллакс)
+function layer(ctx, dx, fn) { ctx.save(); ctx.translate(dx, 0); fn(); ctx.restore(); }
+function drawOutside(ctx, t, whisper, vx) {
+  const X0 = WIN.x0, X1 = WIN.x1, wx = scn.wx || 'clear', ph = G.phase;
+  const tod = ph === 'night' ? 'night' : ph === 'evening' ? 'evening' : 'day';
+  const K = Object.assign({}, SKYP), day = !SKYP.win;
+  if (wx !== 'clear') {
+    const o = OVERCAST[wx][tod]; K.top = o[0]; K.mid = o[1]; K.low = ph === 'morning' && wx !== 'rain' ? 'h' : o[2]; K.cloud = o[3];
+    K.stars = 0; K.moon = false; if (wx === 'fog') K.lamps = true;
+  }
+  const o = k => Math.round(vx * k);
   for (let y = 12; y < 64; y++) for (let x = X0; x < X1; x++) {
     const tt = (y - 22) / 40;   // полосы неба с узкими переходами
     const f1 = Math.min(1, Math.max(0, (tt - 0.25) / 0.05)), f2 = Math.min(1, Math.max(0, (tt - 0.65) / 0.05));
     px(ctx, x, y, f2 > 0 ? (f2 > bayer(x, y) ? K.low : K.mid) : (f1 > bayer(x, y) ? K.mid : K.top));
   }
-  for (const [sx, sy, ph] of STARS) if (ph < K.stars) px(ctx, sx, sy, Math.sin(t / 650 + ph * 30) > 0.65 ? 'x' : ph > 0.5 ? 'B' : 'b');
-  // луна и гало
   const mx = 72, my = 36;
-  if (K.moon) for (let y = -10; y <= 10; y++) for (let x = -10; x <= 10; x++) {
-    const d = Math.hypot(x, y), X = mx + x, Y = my + y;
-    if (d <= 4.6) px(ctx, X, Y, (x + y > 2.5) ? 'h' : (x + y < -3 ? 'x' : 'H'));
-    else if (d <= 7.5 && (1 - (d - 4.6) / 2.9) * 0.3 > bayer(X, Y)) px(ctx, X, Y, 'N');
-  }
-  if (K.moon) { px(ctx, mx - 1, my, 'h'); px(ctx, mx + 1, my + 2, 'h'); px(ctx, mx + 2, my - 1, 'h'); }
-  // облака плывут
-  [[30, 0.004, 22, 'N'], [47, 0.007, 30, '2']].forEach(([cy, sp, len, ch], i) => {
-    const base = ((t * sp + i * 60) % 140) - 30 + X0;
-    for (let x = 0; x < len; x++) { const X = Math.round(base + x); if (X < X0 || X >= X1) continue;
-      const edge = Math.min(x, len - x) / 6; if (edge > bayer(X, cy)) px(ctx, X, cy, ch); if (edge * 0.6 > bayer(X, cy + 1) && x > 3 && x < len - 3) px(ctx, X, cy + 1, ch); }
+  layer(ctx, o(1), () => {
+    for (const [sx, sy, phs] of STARS) if (phs < K.stars) px(ctx, sx, sy, Math.sin(t / 650 + phs * 30) > 0.65 ? 'x' : phs > 0.5 ? 'B' : 'b');
+    if (K.moon) {
+      for (let y = -10; y <= 10; y++) for (let x = -10; x <= 10; x++) {
+        const d = Math.hypot(x, y), X = mx + x, Y = my + y;
+        if (d <= 4.6) px(ctx, X, Y, (x + y > 2.5) ? 'h' : (x + y < -3 ? 'x' : 'H'));
+        else if (d <= 7.5 && (1 - (d - 4.6) / 2.9) * 0.3 > bayer(X, Y)) px(ctx, X, Y, 'N');
+      }
+      px(ctx, mx - 1, my, 'h'); px(ctx, mx + 1, my + 2, 'h'); px(ctx, mx + 2, my - 1, 'h');
+    }
+    if (K.cloud) for (let y = 16; y < 58; y++) for (let x = X0 - 2; x < X1 + 2; x++) {   // сплошные тучи ползут
+      const f = Math.sin((x + t * 0.003) / 9 + Math.sin(y / 5) * 1.7) * 0.5 + 0.5, a = f * (y < 40 ? 0.55 : 0.3);
+      if (a > 0.36 + (bayer(x, y) - 0.5) * 0.16) px(ctx, x, y, K.cloud);
+    }
+    else [[30, 0.004, 22, day ? 'B' : 'N'], [47, 0.007, 30, day ? 'b' : '2']].forEach(([cy, sp, len, ch], i) => {
+      const base = ((t * sp + i * 60) % 140) - 30 + X0;
+      for (let x = 0; x < len; x++) { const X = Math.round(base + x); if (X < X0 - 2 || X >= X1 + 2) continue;
+        const edge = Math.min(x, len - x) / 6; if (edge > bayer(X, cy)) px(ctx, X, cy, ch); if (edge * 0.6 > bayer(X, cy + 1) && x > 3 && x < len - 3) px(ctx, X, cy + 1, ch); }
+    });
   });
-  // Холм: стена, дома, башни, Ратуша
-  for (let x = 92; x < X1; x++) {
-    const top = Math.round(60 - (x - 92) * 0.32 - Math.sin(x / 5) * 0.8);
-    for (let y = top; y < 70; y++) px(ctx, x, y, '1');
-    if (x % 6 < 3) px(ctx, x, top - 1, '1');
-  }
-  [[96, 5, 8, 0], [102, 6, 11, 1], [109, 4, 9, 0], [115, 7, 15, 2], [123, 5, 12, 1]].forEach(([hx, hw, hh, roof], i) => {
-    const base = Math.round(60 - (hx - 92) * 0.32);
-    for (let y = base - hh; y < base; y++) for (let x = hx; x < hx + hw; x++) px(ctx, x, y, '1');
-    if (roof === 1) for (let k = 0; k < 4; k++) for (let x = hx + k; x < hx + hw - k; x++) px(ctx, x, base - hh - 1 - k, '1');
-    if (roof === 2) for (let k = 0; k < 9; k++) px(ctx, hx + 3, base - hh - 1 - k, '1'), (k < 5 && (px(ctx, hx + 2, base - hh - 1 - k, '1'), px(ctx, hx + 4, base - hh - 1 - k, '1')));
-    for (let wy = base - hh + 2; wy < base - 1; wy += 3) for (let wx = hx + 1; wx < hx + hw - 1; wx += 2) {
-      if (K.win && hash(wx, wy, 3) < 0.4) px(ctx, wx, wy, Math.sin(t / 1300 + wx * wy) > -0.85 ? (hash(wx, wy, 5) < 0.5 ? 'y' : 'k') : 'c');
+  // Холм: стена, белые дома с медными крышами, башни, Ратуша. Днём видны цвета, вечером и ночью силуэты с окнами
+  layer(ctx, o(2), () => {
+    const snowy = wx === 'snow';
+    for (let x = 90; x < X1 + 4; x++) {
+      const top = Math.round(60 - (x - 92) * 0.32 - Math.sin(x / 5) * 0.8);
+      for (let y = top; y < 70; y++) px(ctx, x, y, day ? (y === top ? 'Q' : (y - top) % 4 === 3 ? '2' : 'q') : '1');
+      if (x % 6 < 3) px(ctx, x, top - 1, day ? (snowy ? 'x' : 'Q') : (snowy ? '2' : '1'));
+    }
+    [[96, 5, 8, 0], [102, 6, 11, 1], [109, 4, 9, 0], [115, 7, 15, 2], [123, 5, 12, 1], [129, 6, 10, 1]].forEach(([hx, hw, hh, roof]) => {
+      const base = Math.round(60 - (hx - 92) * 0.32);
+      for (let y = base - hh; y < base; y++) for (let x = hx; x < hx + hw; x++) px(ctx, x, y, day ? (x === hx ? 'x' : x === hx + hw - 1 ? 'q' : 't') : '1');
+      if (roof === 0) for (let x = hx; x < hx + hw; x++) px(ctx, x, base - hh - 1, day ? (snowy ? 'x' : 'c') : (snowy ? '2' : '1'));
+      if (roof === 1) for (let k = 0; k < 4; k++) for (let x = hx + k; x < hx + hw - k; x++) px(ctx, x, base - hh - 1 - k, day ? (snowy && k === 3 ? 'x' : x < hx + hw / 2 ? 'C' : 'c') : (snowy && k === 3 ? '2' : '1'));
+      if (roof === 2) for (let k = 0; k < 9; k++) { const c = day ? (k > 6 ? 'C' : 'c') : '1'; px(ctx, hx + 3, base - hh - 1 - k, c); if (k < 5) { px(ctx, hx + 2, base - hh - 1 - k, c); px(ctx, hx + 4, base - hh - 1 - k, c); } }
+      for (let wy = base - hh + 2; wy < base - 1; wy += 3) for (let wxx = hx + 1; wxx < hx + hw - 1; wxx += 2) {
+        if (day) { if (hash(wxx, wy, 3) < 0.6) px(ctx, wxx, wy, '2'); }
+        else if (K.win && hash(wxx, wy, 3) < 0.4) px(ctx, wxx, wy, Math.sin(t / 1300 + wxx * wy) > -0.85 ? (hash(wxx, wy, 5) < 0.5 ? 'y' : 'k') : 'c');
+      }
+    });
+    px(ctx, 118, 32, K.win ? (Math.sin(t / 500) > 0 ? 'Y' : 'y') : day ? 'k' : '1');
+  });
+  // Подмостье слева: дома на сваях, бельё, дым
+  layer(ctx, o(3), () => {
+    [[44, 8, 7], [52, 9, 9], [60, 7, 6], [66, 10, 8], [76, 7, 5]].forEach(([hx, hw, hh], i) => {
+      const base = 75;
+      for (let y = base - hh; y < base; y++) for (let x = hx; x < hx + hw; x++) px(ctx, x, y, day ? (x === hx ? 'o' : (x - hx) % 3 === 2 ? 'w' : 'W') : '1');
+      for (let k = 0; k < 3; k++) for (let x = hx - 1 + k; x < hx + hw + 1 - k; x++) {
+        let c = day ? (k === 2 ? 'o' : k === 1 ? 'W' : 'w') : (k === 2 ? '1' : '2');
+        if (wx === 'snow' && k === 2) c = day ? 'x' : 'q';
+        px(ctx, x, base - hh - 1 - k, c);
+      }
+      for (let x = hx; x < hx + hw; x += 3) for (let y = base; y < 82; y++) px(ctx, x, y, day ? 'w' : '1');
+      const wxx = hx + 2 + (i % 2), wy = base - hh + 3;
+      if (K.win) { px(ctx, wxx, wy, Math.sin(t / 900 + i * 2) > -0.7 ? 'k' : 'c'); px(ctx, wxx + 1, wy, 'c'); }
+      else if (day) { px(ctx, wxx, wy, 'z'); px(ctx, wxx + 1, wy, 'z'); }
+      if (i === 3) for (let k = 0; k < 8; k++) { const sy = base - hh - 4 - k * 2 - ((t / 160) % 2), sx = hx + 6 + Math.round(Math.sin(t / 700 + k) * 1.2 + k * (wx === 'rain' ? 0.2 : 0.5));
+        if (k / 8 < 1 - bayer(sx, Math.round(sy)) * 0.8) px(ctx, sx, Math.round(sy), day ? (k < 3 ? 'Q' : 'q') : (k < 3 ? 'q' : '2')); }
+    });
+    if (wx !== 'rain') { for (let x = 61; x < 66; x++) px(ctx, x, 66 + (x === 63 ? 1 : 0), 'q'); px(ctx, 62, 67, 'p'); px(ctx, 64, 68, 'L'); px(ctx, 64, 67, 'l'); }
+  });
+  // вода: днём светлее, в дождь в кругах от капель
+  layer(ctx, o(2), () => {
+    for (let y = 78; y < WIN.bottom; y++) for (let x = X0 - 3; x < X1 + 3; x++) {
+      const rip = ((x + Math.floor(t / 150) * (y % 2 ? 1 : -1) + y * 7) % 13) < 3, deep = y > 90;
+      px(ctx, x, y, day ? (rip ? (deep ? 'N' : 'B') : (deep ? 'j' : ((x + y) % 5 ? 'N' : 'b'))) : (rip ? (deep ? 'j' : 'N') : (deep ? 'n' : ((x + y) % 5 ? 'n' : 'j'))));
+    }
+    if (wx === 'rain') for (let i = 0; i < 9; i++) {
+      const per = 700 + i * 90, k = ((t + i * 377) % per) / per, cyc = Math.floor((t + i * 377) / per);
+      const rx = X0 + Math.floor(hash(i, cyc, 4) * 76), ry = 82 + Math.floor(hash(i, cyc, 5) * 15), r = Math.round(k * 3);
+      for (let dx = -r; dx <= r; dx++) { if (Math.abs(dx) === r || r === 0) px(ctx, rx + dx, ry, day ? 'B' : 'b'); }
+      if (r > 1) { px(ctx, rx, ry - 1, day ? 'B' : 'b'); }
     }
   });
-  px(ctx, 118, 32, K.win ? (Math.sin(t / 500) > 0 ? 'Y' : 'y') : '1');
-  // Подмостье слева: дома на сваях, бельё, дым
-  [[52, 9, 9], [60, 7, 6], [66, 10, 8], [76, 7, 5]].forEach(([hx, hw, hh], i) => {
-    const base = 75;
-    for (let y = base - hh; y < base; y++) for (let x = hx; x < hx + hw; x++) px(ctx, x, y, '1');
-    for (let k = 0; k < 3; k++) for (let x = hx - 1 + k; x < hx + hw + 1 - k; x++) px(ctx, x, base - hh - 1 - k, k === 2 ? '1' : '2');
-    for (let x = hx; x < hx + hw; x += 3) for (let y = base; y < 82; y++) px(ctx, x, y, '1');
-    const wx = hx + 2 + (i % 2), wy = base - hh + 3;
-    if (wx < X1 && K.win) { px(ctx, wx, wy, Math.sin(t / 900 + i * 2) > -0.7 ? 'k' : 'c'); px(ctx, wx + 1, wy, 'c'); }
-    if (i === 2) for (let k = 0; k < 8; k++) { const sy = base - hh - 4 - k * 2 - ((t / 160) % 2), sx = hx + 6 + Math.round(Math.sin(t / 700 + k) * 1.2 + k * 0.5);
-      if (k / 8 < 1 - bayer(sx, Math.round(sy)) * 0.8) px(ctx, sx, Math.round(sy), k < 3 ? 'q' : '2'); }
+  layer(ctx, o(1), () => {
+    if (K.moon) for (let y = 80; y < WIN.bottom; y++) { const wob = Math.round(Math.sin(t / 300 + y * 1.3) * 1.5); if ((y + Math.floor(t / 200)) % 3) { px(ctx, mx + wob, y, y < 86 ? 'H' : 'h'); if (y % 2) px(ctx, mx + wob + 1, y, 'h'); } }
   });
-  for (let x = 61; x < 66; x++) px(ctx, x, 66 + (x === 63 ? 1 : 0), 'q');
-  px(ctx, 62, 67, 'p'); px(ctx, 64, 68, 'L'); px(ctx, 64, 67, 'l');
-  // вода
-  for (let y = 78; y < WIN.bottom; y++) for (let x = X0; x < X1; x++) {
-    const rip = ((x + Math.floor(t / 150) * (y % 2 ? 1 : -1) + y * 7) % 13) < 3;
-    const deep = y > 90;
-    px(ctx, x, y, rip ? (deep ? 'j' : 'N') : (deep ? 'n' : ((x + y) % 5 ? 'n' : 'j')));
-  }
-  if (K.moon) for (let y = 80; y < WIN.bottom; y++) { const wob = Math.round(Math.sin(t / 300 + y * 1.3) * 1.5); if ((y + Math.floor(t / 200)) % 3) { px(ctx, mx + wob, y, y < 86 ? 'H' : 'h'); if (y % 2) px(ctx, mx + wob + 1, y, 'h'); } }
   // лодка с фонарём
-  const bx = ((t * 0.004) % 110) - 20 + X0;
-  if (bx > X0 - 14 && bx < X1) {
-    draw(ctx, SP.boat, bx, 87);
-    px(ctx, Math.round(bx) + 6, 86, !K.lamps ? 'c' : (t % 600) < 300 ? 'Y' : 'y');
-    if (K.lamps) for (let y = 95; y < WIN.bottom; y++) if (y % 2) px(ctx, Math.round(bx) + 6 + (y % 3 === 0 ? 1 : 0), y, 'k');
-  }
+  layer(ctx, o(3), () => {
+    const bx = ((t * 0.004) % 110) - 20 + X0;
+    if (bx > X0 - 18 && bx < X1 + 4) {
+      draw(ctx, SP.boat, bx, 87, day ? {map: {'1': 'w'}} : undefined);
+      px(ctx, Math.round(bx) + 6, 86, !K.lamps ? 'c' : (t % 600) < 300 ? 'Y' : 'y');
+      if (K.lamps) for (let y = 95; y < WIN.bottom; y++) if (y % 2) px(ctx, Math.round(bx) + 6 + (y % 3 === 0 ? 1 : 0), y, 'k');
+    }
+  });
   // мост
-  const water = 80;
-  for (let x = X0; x < X1; x++) {
-    const yb = bridgeY(x);
-    px(ctx, x, yb - 5, 'Q'); px(ctx, x, yb - 4, 'q');
-    px(ctx, x, yb - 3, (x % 7 === 0) ? '2' : 'q'); px(ctx, x, yb - 2, (x % 7 === 3) ? '2' : 'q'); px(ctx, x, yb - 1, '2');
-    for (let y = yb; y < yb + 4; y++) px(ctx, x, y, (y === yb) ? 'Q' : ((x + (y - yb) * 3) % 6 === 0 ? '2' : 'q'));
-    const span = 20, rel = ((x - 44) % span + span) % span, u = (rel - span / 2) / (span / 2);
-    const top = yb + 4, depth = Math.round((water - top) * (1 - Math.sqrt(Math.max(0, 1 - u * u))));
-    for (let y = top; y < top + depth; y++) px(ctx, x, y, rel < 2 ? 'Q' : ((x * 3 + y * 5) % 11 === 0 ? '2' : 'q'));
-    if (depth < water - top) for (let y = top + depth; y < Math.min(top + depth + 2, water); y++) px(ctx, x, y, '1');
-    if (rel === 0 || rel === 19) for (let y = water; y < water + 2; y++) px(ctx, x, y, (t / 200 + y) % 2 < 1 ? 'x' : 'B');
-  }
-  for (let x = X0; x < X1; x++) for (let y = water; y < water + 3; y++) if (bayer(x, y) < 0.55 - (y - water) * 0.18) px(ctx, x, y, '0');
-  // прохожие на мосту
-  [[0, 0.006, 0, false], [70, -0.005, 1, true], [40, 0.004, 2, false]].forEach(([off, sp, i, lamp]) => {
-    let x = ((off + t * sp) % 100 + 100) % 100 + 40; x = Math.round(x);
-    if (x < X0 - 4 || x >= X1) return;
-    const yb = bridgeY(x + 2), fr = SP.walker[Math.floor(t / 260 + i) % 2];
-    draw(ctx, fr, x, yb - 13, {flip: sp < 0});
-    if (lamp && K.lamps) px(ctx, x + (sp < 0 ? -1 : 4), yb - 8, (t % 400) < 200 ? 'Y' : 'y');
+  layer(ctx, o(4), () => {
+    const water = 80, snowy = wx === 'snow';
+    for (let x = X0 - 5; x < X1 + 5; x++) {
+      const yb = bridgeY(x);
+      px(ctx, x, yb - 5, 'Q'); px(ctx, x, yb - 4, 'q');
+      if (snowy) px(ctx, x, yb - 6, day ? 'x' : (hash(x, 1, 9) < 0.7 ? 'Q' : 't'));
+      px(ctx, x, yb - 3, (x % 7 === 0) ? '2' : 'q'); px(ctx, x, yb - 2, (x % 7 === 3) ? '2' : 'q'); px(ctx, x, yb - 1, '2');
+      for (let y = yb; y < yb + 4; y++) px(ctx, x, y, (y === yb) ? 'Q' : ((x + (y - yb) * 3) % 6 === 0 ? '2' : 'q'));
+      const span = 20, rel = ((x - 44) % span + span) % span, u = (rel - span / 2) / (span / 2);
+      const top = yb + 4, depth = Math.round((water - top) * (1 - Math.sqrt(Math.max(0, 1 - u * u))));
+      for (let y = top; y < top + depth; y++) px(ctx, x, y, rel < 2 ? 'Q' : ((x * 3 + y * 5) % 11 === 0 ? '2' : 'q'));
+      if (depth < water - top) for (let y = top + depth; y < Math.min(top + depth + 2, water); y++) px(ctx, x, y, '1');
+      const foam = wx === 'rain' ? 3 : 2;
+      if (rel === 0 || rel === 19) for (let y = water; y < water + foam; y++) px(ctx, x, y, (t / 200 + y) % 2 < 1 ? 'x' : 'B');
+    }
+    for (let x = X0 - 5; x < X1 + 5; x++) for (let y = water; y < water + 3; y++) if (bayer(x, y) < 0.55 - (y - water) * 0.18) px(ctx, x, y, '0');
+    // прохожие: в дождь спешат и реже, в тумане видны только рядом
+    const walkers = wx === 'rain' ? [[0, 0.011, 0, false]] : [[0, 0.006, 0, false], [70, -0.005, 1, true], [40, 0.004, 2, false]];
+    walkers.forEach(([off, sp, i, lamp]) => {
+      let x = ((off + t * sp) % 100 + 100) % 100 + 36; x = Math.round(x);
+      if (x < X0 - 9 || x >= X1 + 5) return;
+      const yb = bridgeY(x + 2), fr = SP.walker[Math.floor(t / (wx === 'rain' ? 160 : 260) + i) % 2];
+      draw(ctx, fr, x, yb - 13, {flip: sp < 0, map: day ? {'1': '2'} : undefined});
+      if (lamp && K.lamps) px(ctx, x + (sp < 0 ? -1 : 4), yb - 8, (t % 400) < 200 ? 'Y' : 'y');
+    });
+    for (let x = X0 - 5; x < X1 + 5; x++) { const yb = bridgeY(x); px(ctx, x, yb - 5, 'Q'); px(ctx, x, yb - 4, 'q'); if (snowy) px(ctx, x, yb - 6, day ? 'x' : (hash(x, 1, 9) < 0.7 ? 'Q' : 't')); }
+    // фонари на мосту, пятна света; в туман гало шире
+    const halo = wx === 'fog' ? 6.5 : 4.5;
+    [58, 80, 104, 124].forEach((lx, i) => {
+      const yb = bridgeY(lx) - 5;
+      for (let y = yb - 5; y < yb; y++) px(ctx, lx, y, 'w');
+      px(ctx, lx - 1, yb - 7, 'c'); px(ctx, lx + 1, yb - 7, 'c'); px(ctx, lx, yb - 8, snowy ? 'x' : 'c');
+      px(ctx, lx, yb - 7, !K.lamps ? 'c' : Math.sin(t / 170 + i * 2) > -0.3 ? 'Y' : 'y'); px(ctx, lx, yb - 6, K.lamps ? 'k' : 'c');
+      if (!K.lamps) return;
+      for (let y = -7; y <= 7; y++) for (let x = -7; x <= 7; x++) { const d = Math.hypot(x, y); if (d > 1.5 && d < halo && (1 - d / halo) * 0.7 > bayer(lx + x, yb - 7 + y)) px(ctx, lx + x, yb - 7 + y, 'k'); }
+      for (let x = lx - 4; x <= lx + 4; x++) if (bayer(x, 1) < 0.6) px(ctx, x, yb, 'h');
+      for (let y = water + 1; y < WIN.bottom; y++) { const wob = Math.round(Math.sin(t / 250 + y * 1.7 + i)); if ((y + Math.floor(t / 180)) % 3) px(ctx, lx + wob, y, y < water + 6 ? 'y' : 'k'); }
+    });
+    px(ctx, 101, bridgeY(101) - (snowy ? 7 : 6), 'Q');   // рыбья голова на шестом пролёте
+    if (whisper) draw(ctx, SP.walker[1], 98, bridgeY(100) - 13);   // кто-то стоит у парапета и слушает воду
   });
-  // перила поверх ног прохожих
-  for (let x = X0; x < X1; x++) { const yb = bridgeY(x); px(ctx, x, yb - 5, 'Q'); px(ctx, x, yb - 4, 'q'); }
-  // фонари на мосту, пятна света
-  [58, 80, 104, 124].forEach((lx, i) => {
-    const yb = bridgeY(lx) - 5;
-    for (let y = yb - 5; y < yb; y++) px(ctx, lx, y, 'w');
-    px(ctx, lx - 1, yb - 7, 'c'); px(ctx, lx + 1, yb - 7, 'c'); px(ctx, lx, yb - 8, 'c');
-    px(ctx, lx, yb - 7, !K.lamps ? 'c' : Math.sin(t / 170 + i * 2) > -0.3 ? 'Y' : 'y'); px(ctx, lx, yb - 6, K.lamps ? 'k' : 'c');
-    if (!K.lamps) return;
-    for (let y = -4; y <= 4; y++) for (let x = -4; x <= 4; x++) { const d = Math.hypot(x, y); if (d > 1.5 && d < 4.5 && (1 - d / 4.5) * 0.7 > bayer(lx + x, yb - 7 + y)) { const X = lx + x, Y = yb - 7 + y; if (X >= X0 && X < X1) px(ctx, X, Y, 'k'); } }
-    for (let x = lx - 4; x <= lx + 4; x++) if (x >= X0 && x < X1 && bayer(x, 1) < 0.6) px(ctx, x, yb, 'h');
-    for (let y = water + 1; y < WIN.bottom; y++) { const wob = Math.round(Math.sin(t / 250 + y * 1.7 + i)); if ((y + Math.floor(t / 180)) % 3) px(ctx, lx + wob, y, y < water + 6 ? 'y' : 'k'); }
-  });
-  // туман над водой
-  for (let y = 76; y < 86; y++) for (let x = X0; x < X1; x++) {
-    const f = Math.sin((x + t * 0.01) / 9) * 0.5 + 0.5, a = f * (1 - Math.abs(y - 81) / 5) * 0.1;
-    if (a > bayer(x, y)) px(ctx, x, y, 'N');
+  // туман: обычная дымка над водой, в туманный день стена тумана, Холм тонет
+  const fogC = day ? 'Q' : 'n';
+  for (let y = 24; y < WIN.bottom; y++) for (let x = X0; x < X1; x++) {
+    let a;
+    if (wx === 'fog') {   // плотные полосы с узкой шахматкой на краях
+      const f = Math.sin((x + t * 0.012) / 13 + y / 7 + Math.sin(y / 11) * 2) * 0.5 + 0.5;
+      a = (y < 66 ? 0.72 : y < 80 ? 0.5 : 0.42) * (0.45 + f * 0.7);
+      if (a > 0.5 + (bayer(x, y) - 0.5) * 0.3) px(ctx, x, y, fogC);
+      continue;
+    }
+    if (y < 76 || y >= 86) continue;
+    const f = Math.sin((x + t * 0.01) / 9) * 0.5 + 0.5; a = f * (1 - Math.abs(y - 81) / 5) * 0.1;
+    if (a > bayer(x, y)) px(ctx, x, y, fogC);
   }
-  // рыбья голова на шестом пролёте
-  px(ctx, 101, bridgeY(101) - 6, 'Q');
-  // ночью у парапета стоит кто-то и слушает воду
-  if (whisper) draw(ctx, SP.walker[1], 98, bridgeY(100) - 13);
+  // дождь косыми струями, снег хлопьями в два слоя
+  if (wx === 'rain') for (const [rx, ry, sp, near] of RAIN) {
+    const y = (ry + t * sp) % 100 + 4, x = Math.round(X0 + ((rx - y * 0.3) % 96 + 96) % 96) - 8;
+    const len = near ? 4 : 2, c = near ? (day ? 'x' : 'b') : (day ? 'B' : 'N');
+    for (let k = 0; k < len; k++) { const X = x + Math.round(k * 0.3) + o(near ? 4 : 1), Y = Math.round(y) - len + k; if (X >= X0 && X < X1 && Y < WIN.bottom) px(ctx, X, Y, c); }
+  }
+  if (wx === 'snow') for (const [fx, fy, sp, near, phs] of FLAKES) {
+    const y = Math.round((fy + t * sp) % 100) + 2, x = Math.round(X0 + ((fx + Math.sin(t / 900 + phs) * 3 + t * 0.0015) % 96 + 96) % 96) - 8 + o(near ? 4 : 1);
+    if (x < X0 || x >= X1 || y >= WIN.bottom) continue;
+    px(ctx, x, y, near ? 'x' : (day ? 't' : 'Q'));
+    if (near && phs > 5) px(ctx, x + 1, y, day ? 't' : 'Q');
+  }
+  // капли с арки окна в дождь
+  if (wx === 'rain') DRIPS.forEach((dx, i) => {
+    const per = 900 + i * 230, k = ((t + i * 400) % per) / per, top = archTop(dx) + 1;
+    const y = Math.round(top + k * k * (WIN.bottom - 1 - top));
+    px(ctx, dx, y, day ? 'x' : 'B'); if (k > 0.5) px(ctx, dx, y - 1, day ? 'B' : 'b');
+  });
 }
 
 function drawWall(ctx, t, xa = 0, xb = W) {
@@ -1544,6 +1646,57 @@ function drawShutter(ctx, open) {
   const hy = bottom - 7;
   if (hy > 30) { px(ctx, 89, hy, 'Q'); px(ctx, 91, hy, 'q'); px(ctx, 90, hy - 1, 'x'); px(ctx, 90, hy + 1, '1'); }
   for (let x = WIN.x0; x < WIN.x1; x++) if (bottom - 1 >= archTop(x)) px(ctx, x, bottom - 1, '0');
+}
+
+// блок с противовесом ставни: ставня идёт вверх, гиря на верёвке опускается
+function drawPulley(ctx, open) {
+  for (let y = 20; y < 24; y++) px(ctx, 132, y, y === 20 ? 'Q' : 'q');
+  const wheel = ['.111.', '1qQq1', '1Qxq1', '1qq21', '.111.'];
+  wheel.forEach((r, yy) => { for (let xx = 0; xx < 5; xx++) if (r[xx] !== '.') px(ctx, 130 + xx, 24 + yy, r[xx]); });
+  for (let x = 124; x < 130; x++) px(ctx, x, 24, x % 2 ? 'o' : 'O');   // верёвка к ставне уходит в арку
+  const wy = 36 + Math.round(open * 46);
+  for (let y = 29; y < wy; y++) px(ctx, 134, y, (y >> 1) % 2 ? 'o' : 'O');
+  const gw = ['.1.', '1Q1', '.1.'];
+  gw.forEach((r, yy) => { for (let xx = 0; xx < 3; xx++) if (r[xx] !== '.') px(ctx, 133 + xx, wy + yy, r[xx]); });
+  const body = ['11111', '1Qqq1', '1Qqq1', '1Qq21', '1Qq21', '1qq21', '11111'];
+  body.forEach((r, yy) => { for (let xx = 0; xx < 5; xx++) px(ctx, 132 + xx, wy + 3 + yy, r[xx]); });
+  castShadow(shadowMask, W, H, {w: 5, h: 7, rows: Array(7).fill('xxxxx')}, 134, wy + 4);
+}
+// подоконник в непогоду: мокрые пятна и брызги под каплями, снег копится, пока ставни открыты
+function drawSillWeather(ctx, t, open) {
+  if (!open) return;
+  const wx = scn.wx, day = !SKYP.win;
+  if (wx === 'rain') {
+    for (let x = WIN.x0; x < WIN.x1; x++) if (hash(x, 98, 3) < 0.35) px(ctx, x, 98, 'Q');
+    DRIPS.forEach((dx, i) => {
+      px(ctx, dx, 98, 'q'); px(ctx, dx + 1, 98, 'q'); px(ctx, dx - 1, 99, 'q');
+      const per = 900 + i * 230, k = ((t + i * 400) % per) / per;
+      if (k < 0.12) { px(ctx, dx - 1, 97, day ? 'x' : 'B'); px(ctx, dx + 2, 96, day ? 'x' : 'B'); }
+    });
+  }
+  if (wx === 'snow' && scn.snowAcc > 0) for (let x = WIN.x0 - 8; x < WIN.x1 + 8; x++) {
+    const h = hash(x, 98, 7), inn = x >= WIN.x0 && x < WIN.x1;
+    if (h < scn.snowAcc) px(ctx, x, 98, 'x');
+    if (inn && h < scn.snowAcc - 0.45) px(ctx, x, 97, hash(x, 97, 7) < 0.5 ? 'x' : 't');
+    if (inn && h < scn.snowAcc - 0.8) px(ctx, x, 96, 't');
+  }
+}
+// пыль из щелей, когда ставня падает или встаёт на место
+function dustBurst(kind) {
+  const r = rng(Math.floor(performance.now())), now = performance.now();
+  for (let i = 0; i < (kind === 'close' ? 18 : 10); i++) {
+    const x = WIN.x0 + 2 + r() * (WIN.x1 - WIN.x0 - 4);
+    scn.dust.push(kind === 'close' ? {x, y: 96, vx: (r() - 0.5) * 0.03, vy: -0.015 - r() * 0.03, g: 0.00007, t0: now, life: 500 + r() * 400}
+      : {x, y: archTop(Math.round(x)) + 2, vx: (r() - 0.5) * 0.01, vy: 0.004 + r() * 0.01, g: 0.00002, t0: now, life: 700 + r() * 500});
+  }
+}
+function drawDust(ctx, t) {
+  scn.dust = scn.dust.filter(d => t - d.t0 < d.life);
+  for (const d of scn.dust) {
+    const a = t - d.t0, x = Math.round(d.x + d.vx * a), y = Math.round(d.y + d.vy * a + d.g * a * a);
+    if (x < 0 || y < 0 || x >= W || y >= H) continue;
+    px(ctx, x, y, a < d.life * 0.5 ? 'h' : 'u');
+  }
 }
 
 function drawCabinet(ctx) {
@@ -2068,7 +2221,8 @@ function sndShut() { tone([110, 95, 140], 0.25, 0.08, 'sawtooth'); }
 function buzz(ms) { if (navigator.vibrate) try { navigator.vibrate(ms); } catch (_) {} }
 
 /* ---------- сцена ---------- */
-const scn = {shut: 0, shutTarget: 0, lamp: true, light: true, bellT: -9999, arrive: 0, leave: null};
+const scn = {shut: 0, shutTarget: 0, lamp: true, light: true, bellT: -9999, arrive: 0, leave: null,
+  view: 0, mouseV: 0, mouseT: -1e9, tilt: 0, tiltT: -1e9, catT: -1e9, catVis: false, dust: [], anim: null, animTo: null, snowAcc: 0, snowDay: 0, wx: 'clear', wxForce: null};
 const LAY = {pc: false, scale: 2, LW: W, ext: 0};
 const compCv = document.createElement('canvas');
 const sceneCv = $('scene');
@@ -2103,16 +2257,20 @@ function renderScene(t) {
   if (!who && G.cust) { const k = Math.min(1, (t - scn.arrive) / A); who = personOf(G.cust); wx = 66 + Math.round((1 - k) * (1 - k) * 62); }
   if (!who && mentorAtWindow()) who = CAST_BY.mentor;
   const whisper = showWin && who && !!who.whisper;
-  drawOutside(ctx, t, whisper);
+  scn.wx = weatherOf(G.day);
+  drawOutside(ctx, t, whisper, scn.view);
   if (showWin && who) {
     const p = drawPerson(ctx, who, wx, 34, t);
     castShadow(custMask, W, H, p.sp, wx, 33); castShadow(custMask, W, H, p.sp, wx, 35);
   }
-  if (showWin && !whisper && !who) draw(ctx, SP.cat[Math.floor(t / 900) % 2], 115, 87);
-  else if (showWin && !whisper && wx < 70) draw(ctx, SP.cat[Math.floor(t / 900) % 2], 115, 87);
+  // кошка из-под моста: в дождь её нет, если у окна нашёптанный, тоже нет; касание - она жмурится и мурчит
+  scn.catVis = showWin && !whisper && scn.wx !== 'rain' && (!who || wx < 70);
+  if (scn.catVis) draw(ctx, t - scn.catT < 1600 ? SP.cat[2] : SP.cat[Math.floor(t / 900) % 2], 115, 87, scn.wx === 'snow' ? {map: {'q': 'Q'}} : undefined);
   drawShutter(ctx, scn.shut);
   drawWall(ctx, t);
   drawArch(ctx, whisper, t);
+  drawSillWeather(ctx, t, scn.shut > 0.02);
+  drawPulley(ctx, scn.shut);
   drawCabinet(ctx);
   // витрина: что лежит в её сетке 2x3, то и стоит на трёх полках шкафа, с ценником
   const shelfY = [52, 76, 100];
@@ -2147,10 +2305,12 @@ function renderScene(t) {
   if (scn.light) {
     const fl = Math.sin(t / 97) * 0.03 + Math.sin(t / 233) * 0.04 + (whisper ? Math.sin(t / 61) * 0.05 : 0);
     const lights = [{x: 46, y: 20, r: 128, i: scn.lamp ? 1.0 + fl : 0}, {x: 155, y: 94, r: 70, i: 0.85 + fl * 1.5}];
+    // дневной свет из открытого окна ложится на прилавок, в непогоду слабее
+    if (!SKYP.win && scn.shut > 0.02) lights.push({x: 90, y: 62, r: 96, i: (G.phase === 'morning' ? 0.42 : 0.55) * (scn.wx === 'clear' ? 1 : 0.62) * Math.min(1, scn.shut * 1.3)});
     const openNow = scn.shut > 0.02, liftEdge = WIN.bottom - Math.round(scn.shut * 76);
     lightPass(ctx, W, H, lights, (x, y) => {
       if (custMask[y * W + x] && scn.shut > 0.6) return SKYP.custA;
-      if (openNow && inOpen(x, y) && y >= liftEdge) return SKYP.lamps ? SKYP.outA : 10 + SKYP.outA;
+      if (openNow && inOpen(x, y) && y >= liftEdge) return SKYP.lamps && y >= 86 ? SKYP.outA : 10 + SKYP.outA;   // фонарь лавки достаёт только до подоконника, даль живёт своим светом
       return SKYP.inA;
     }, shadowMask, custMask);
     const glow = (gx, gy, r0, r1, ch) => { for (let y = -r1; y <= r1; y++) for (let x = -r1; x <= r1; x++) { const d = Math.hypot(x, y); if (d >= r0 && d <= r1 && (1 - (d - r0) / (r1 - r0)) * 0.16 > bayer(gx + x, gy + y)) px(ctx, gx + x, gy + y, ch); } };
@@ -2163,6 +2323,7 @@ function renderScene(t) {
     }
     glow(155, 94, 4, 7, 'k');
   }
+  drawDust(ctx, t);
 }
 function compose() {
   renderSides();
@@ -2688,6 +2849,7 @@ function fillDrawer() {
       '<p>' + (G.stolen.length ? 'Ночью украли: ' + G.stolen.map(esc).join(', ') + '.' : 'Ночью ничего не пропало.') + '</p>' +
       (rd.length ? '<p>Вчера: ' + rd.map(f => FACTIONS[f].name + ' ' + (G.repDay[f] > 0 ? '+' : '') + G.repDay[f]).join(', ') + '.</p>' : '') +
       '<div class="news"><b>МОСТОВОЙ ЛИСТОК</b>' + news.map(n => '<p>' + esc(n) + '</p>').join('') + '</div>' +
+      '<p class="wx"><b>Погода:</b> ' + esc(WEATHER[weatherOf(G.day)].line) + '</p>' +
       '<div class="rows">' + (G.bought ? '<div><span>Лавка</span><span>выкуплена</span></div>' : nd ? '<div><span>Аренда на ' + nd + '-й день</span><span class="num">' + RENT[nd] + '</span></div><div><span>Выкуп в день аренды</span><span class="num">' + BUYOUT[nd] + '</span></div>' : '') + '</div>' +
       '<div class="btnRow"><button class="px on" id="bOpen">Начать день</button></div>';
     $('bOpen').onclick = () => act('start');
@@ -2907,11 +3069,21 @@ sceneCv.addEventListener('pointerup', e => {
   const p = scenePtr; scenePtr = null;
   const dy = e.clientY - p.cy;
   if (inZone(ZONE.bell, p.x, p.y)) return act('bell');
+  if (scn.catVis && !L.id && Math.abs(dy) < 12 && inZone([113, 84, 15, 14], p.x, p.y)) { scn.catT = performance.now(); lastAct = scn.catT; tone([55, 82, 110], 0.7, 0.05, 'sawtooth'); return; }
   if (inZone(ZONE.shutter, p.x, p.y)) {
     if (dy < -24) return act('shutter', 'open');
     if (dy > 24) return act('shutter', 'close');
     return act('shutter');
   }
+});
+sceneCv.addEventListener('pointermove', e => {
+  if (e.pointerType !== 'mouse') return;
+  const r = sceneCv.getBoundingClientRect();
+  scn.mouseV = -Math.max(-1, Math.min(1, ((e.clientX - r.left) / r.width - 0.5) * 2)); scn.mouseT = performance.now();
+});
+window.addEventListener('deviceorientation', e => {
+  if (e.gamma == null) return;
+  scn.tilt = -Math.max(-1, Math.min(1, e.gamma / 25)); scn.tiltT = performance.now();
 });
 $('bDeal').onclick = () => act('deal');
 $('bRelease').onclick = () => act('release');
@@ -3333,13 +3505,30 @@ function frame(now) {
   requestAnimationFrame(frame);
   if (now - lastFrame < 45 || !G) return;
   const dt = Math.min(100, now - lastFrame); lastFrame = now;
-  const sp = dt / 300;
-  if (scn.shut < scn.shutTarget) scn.shut = Math.min(scn.shutTarget, scn.shut + sp);
-  else if (scn.shut > scn.shutTarget) scn.shut = Math.max(scn.shutTarget, scn.shut - sp);
+  stepShutter(now);
+  // параллакс: мышь над сценой на ПК, наклон телефона, если он его отдаёт, иначе взгляд медленно бродит сам
+  const vt = now - scn.mouseT < 5000 ? scn.mouseV : now - scn.tiltT < 2000 ? scn.tilt : Math.sin(now / 9000) * 0.55;
+  scn.view += (vt - scn.view) * Math.min(1, dt / 260);
+  if (scn.snowDay !== G.day) { scn.snowDay = G.day; scn.snowAcc = 0; }
+  if (scn.wx === 'snow' && scn.shut > 0.5 && (G.phase === 'day' || G.phase === 'evening')) scn.snowAcc = Math.min(1, scn.snowAcc + dt / 90000);
   renderScene(now); compose(); blit(compCv, sceneCv);
   if (L.id || curHint) { placeLesson(); drawHand(); }
   idleHint(now);
   if (curHint && now - lastAct > 34000) hideHint();
+}
+// ставня тяжёлая: вверх её тянут рывком через блок, вниз она падает, стукает и подпрыгивает
+function stepShutter(now) {
+  if (scn.shutTarget !== scn.animTo) {
+    if (scn.animTo !== null && scn.shut !== scn.shutTarget) scn.anim = {from: scn.shut, to: scn.shutTarget, t0: now, hit: false};
+    scn.animTo = scn.shutTarget;
+  }
+  const a = scn.anim; if (!a) return;
+  const up = a.to > a.from, dur = up ? 520 : 300, k = Math.min(1, (now - a.t0) / dur);
+  const e = up ? (k < 0.5 ? 2 * k * k : 1 - 2 * (1 - k) * (1 - k)) : k * k;
+  scn.shut = a.from + (a.to - a.from) * e;
+  if (k >= 1 && !a.hit) { a.hit = true; dustBurst(up ? 'open' : 'close'); if (!up) buzz(15); }
+  if (!up && k >= 1) { const b = now - a.t0 - dur; if (b < 240) scn.shut = a.to + 0.04 * Math.sin(Math.PI * b / 240); }
+  if (k >= 1 && (up || now - a.t0 > dur + 240)) { scn.shut = a.to; scn.anim = null; }
 }
 let handDrawn = 0;
 function drawHand() {
@@ -3380,7 +3569,7 @@ scn.shut = scn.shutTarget = G.phase === 'day' ? G.shut : 0;
 renderUI();
 showTitle();
 requestAnimationFrame(frame);
-window.__game = {get G() { return G; }, act, L, LESSONS, layout, startLesson, dealInfo, LAY, scene: sceneLogical, scn, ITEMS};
+window.__game = {get G() { return G; }, act, L, LESSONS, layout, startLesson, dealInfo, LAY, scene: sceneLogical, scn, ITEMS, setWeather: w => { scn.wxForce = w || null; }};
 </script>
 </body>
 </html>
