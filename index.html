@@ -124,6 +124,11 @@ kbd{display:none;font-family:"PT Sans",sans-serif;font-size:.72rem;font-weight:7
 .shop .ic{flex:0 0 64px;display:flex;justify-content:center}
 .shop .tx{flex:1;font-size:.9rem}
 .shop button{min-width:4.5rem}
+.places .pl{display:flex;align-items:center;gap:.6rem;padding:.3rem;border-bottom:1px solid #262033;cursor:pointer}
+.places .pl.sel{background:#262033;outline:2px solid #9a6a3c;outline-offset:-2px}
+.places .tx{flex:1;font-size:.9rem;min-width:0}
+.places button{min-width:5.6rem}
+.late{color:#d9543f}
 .slot{width:52px;height:52px;background:#1a1622;border:2px solid #3a2546;display:flex;align-items:center;justify-content:center;position:relative;cursor:pointer}
 .slot.drop{border-color:var(--flame)}
 .slot .no{position:absolute;left:-2px;right:-2px;bottom:-2px;font-size:.62rem;line-height:1.2;text-align:center;background:#5c1d1f;color:var(--text)}
@@ -1837,6 +1842,434 @@ function drawCounterItems(ctx, t) {
   draw(ctx, SP.flame[Math.floor(t / 120) % 3], 153, 92);
 }
 
+/* ================= НОЧЬ: КАРТА КРИВОМОСТА И ДОМ ГЕРОЯ (этап 4а) ================= */
+// Карта и дом рисуются в холст шириной LAY.LW: на широких телефонах земля и стены тянутся за край сцены, ox - сдвиг середины 180x160.
+const nightCv = document.createElement('canvas'); nightCv.width = W; nightCv.height = H;
+const nctx = nightCv.getContext('2d', {willReadFrequently: true});
+function riverX(y) { return 103 + 8 * Math.sin(y / 24) - Math.max(0, y - 112) * 0.35; }
+function riverHW(y) { return 7 + y * 0.025; }
+function bridgeDeck(x) { return x < 102 ? 81 - (x - 89) * 0.25 : 77.75 + (x - 102) * 0.25; }
+const DAWN = 29 * 60, NIGHT0 = 21 * 60;
+// места ночной карты: open - с какого дня, soon - ещё не построено (этап 4б), far - дорога за стену, path - дорога от лавки
+const PLACES = {
+  home: {name: 'Дом', label: 'ДОМ', x: 82, y: 101, open: 1, inside: true, d: 'Каморка на сваях в Подмостье. Кровать, печь, погреб.', path: [[84, 81], [83, 90], [82, 101]]},
+  shop: {name: 'Лавка', label: 'ЛАВКА', x: 84, y: 81, open: 1, inside: true, d: 'Будка у моста. Ставни на засове.', path: [[84, 81]]},
+  gordey: {name: 'Мельница Гордея', label: 'МЕЛЬНИЦА ГОРДЕЯ', x: 126, y: 24, open: 2, inside: true, d: 'Мешки, сундуки, полки для склада.', path: [[84, 81], [91, 81], [102, 78], [113, 81], [122, 80], [124, 66], [125, 48], [126, 34], [126, 24]]},
+  fair: {name: 'Ночная ярмарка', label: 'НОЧНАЯ ЯРМАРКА', x: 95, y: 57, open: 2, soon: true, d: 'Пристани: разносчики, лодочники, сырьё и слухи.', path: [[84, 81], [87, 72], [92, 64], [95, 57]]},
+  teni: {name: 'Ряд Теней', label: 'РЯД ТЕНЕЙ', x: 76, y: 46, open: 3, soon: true, teni: 0, d: 'За ярмаркой, где фонари лиловые. Краденое и запретное.', path: [[84, 81], [87, 72], [92, 64], [95, 57], [86, 51], [76, 46]]},
+  field: {name: 'Сорочье поле', label: 'СОРОЧЬЕ ПОЛЕ', x: 18, y: 17, open: 2, soon: true, far: 60, d: 'Старое поле битвы. Ржавое железо и реликвии. Мародёры.', path: [[84, 81], [72, 73], [60, 64], [54, 48], [46, 34], [31, 24], [18, 17]]},
+  posad: {name: 'Глухой посад', label: 'ГЛУХОЙ ПОСАД', x: 28, y: 70, open: 3, soon: true, far: 20, d: 'Сгоревшая слобода за стеной. Механизмы и бумаги. Обвалы.', path: [[84, 81], [72, 73], [60, 68], [46, 68], [28, 70]]},
+  zavod: {name: 'Гнилая заводь', label: 'ГНИЛАЯ ЗАВОДЬ', x: 60, y: 128, open: 2, soon: true, far: 10, d: 'Старица ниже Подмостья. Утопленное добро, бывает тёплое.', path: [[84, 81], [80, 90], [74, 104], [67, 117], [60, 128]]},
+  boloto: {name: 'Ветляные болота', label: 'ВЕТЛЯНЫЕ БОЛОТА', x: 26, y: 142, open: 3, soon: true, far: 30, d: 'Топь ниже заводи. Травы, грибы, болотная руда. Лихоманка.', path: [[84, 81], [80, 90], [74, 104], [67, 117], [50, 131], [38, 139], [26, 142]]}
+};
+const PLACE_ORDER = ['home', 'shop', 'gordey', 'fair', 'teni', 'field', 'posad', 'zavod', 'boloto'];
+SP.heroMap = [S('heroMap0', ['.11..', '1qq1.', '1Sq1.', '1qq1y', '1qq1k', '1qq11', '.1q1.', '.1.1.']),
+              S('heroMap1', ['.11..', '1qq1.', '1Sq1.', '1qq1.', '1qq1y', '1qq1k', '.1q11', '.11..'])];
+
+// маршрут между двумя местами: по дорогам через лавку у моста, общий кусок дороги не повторяется
+function route(a, b) {
+  const A = PLACES[a].path, B = PLACES[b].path;
+  let k = 0; while (k < A.length && k < B.length && A[k][0] === B[k][0] && A[k][1] === B[k][1]) k++;
+  return A.slice(k - 1).reverse().concat(B.slice(k));
+}
+function polyLen(pts) { let s = 0; for (let i = 1; i < pts.length; i++) s += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]); return s; }
+function polyAt(pts, f) {
+  const tot = polyLen(pts); let need = tot * f;
+  for (let i = 1; i < pts.length; i++) {
+    const l = Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
+    if (need <= l || i === pts.length - 1) { const k = l ? Math.min(1, need / l) : 1; return [pts[i - 1][0] + (pts[i][0] - pts[i - 1][0]) * k, pts[i - 1][1] + (pts[i][1] - pts[i - 1][1]) * k]; }
+    need -= l;
+  }
+  return pts[pts.length - 1];
+}
+function travelMin(a, b) { return Math.max(10, Math.round((polyLen(route(a, b)) * 0.35 + (PLACES[a].far || 0) + (PLACES[b].far || 0)) / 10) * 10); }
+
+/* ---------- карта: земля, река, мост, город, места ---------- */
+let mapBase = null, cityKey = '', mapWater = null;
+function mapTerrain(x, y) {   // что лежит в точке карты (координаты 180x160, за краем тоже)
+  const rx = riverX(y), hw = riverHW(y);
+  if (Math.abs(x - rx) < hw) return 'river';
+  const zd = ((x - 60) / 13) ** 2 + ((y - 128) / 6.5) ** 2;
+  if (zd < 1) return 'pond';
+  const bd = Math.hypot((x - 24) / 1.3, y - 143);
+  if (bd < 22 && hash(x >> 2, y >> 2, 31) < 0.45 && hash(x, y, 32) < 0.9) return 'marsh';
+  if (bd < 26) return 'reed';
+  return x < rx ? 'left' : 'right';
+}
+function drawMapBase(c, LW, ox) {
+  const wx = weatherOf(G.day);
+  const water = new Uint8Array(LW * H);
+  for (let y = 0; y < H; y++) for (let X = 0; X < LW; X++) {
+    const x = X - ox, t = mapTerrain(x, y);
+    let ch;
+    if (t === 'river') {
+      water[y * LW + X] = 1;
+      const e = Math.abs(x - riverX(y)) / riverHW(y);
+      ch = e > 0.82 ? 'j' : ((y + (x >> 1)) % 7 === 0 && hash(x, y, 5) < 0.5) ? 'N' : 'n';
+    } else if (t === 'pond') { water[y * LW + X] = 1; ch = hash(x, y, 6) < 0.08 ? 'g' : 'j'; }
+    else if (t === 'marsh') { water[y * LW + X] = 1; ch = hash(x, y, 7) < 0.15 ? 'n' : 'j'; }
+    else if (t === 'reed') ch = hash(x, y, 8) < 0.35 ? 'G' : hash(x, y, 9) < 0.12 ? 'l' : 'g';
+    else if (t === 'left') {
+      // за стеной поля бороздами, у воды тина
+      const field = x < 46 && y < 120;
+      if (field) ch = ((y + Math.floor(x / 9)) % 4 === 0) ? 'G' : (hash(x, y, 10) < 0.06 ? 'u' : 'g');
+      else ch = hash(x >> 3, y >> 3, 11) < 0.3 ? 'G' : 'g';
+      if (Math.abs(x - riverX(y)) < riverHW(y) + 1.5) ch = 'w';
+    } else {
+      ch = hash(x >> 3, y >> 3, 12) < 0.3 ? 'g' : 'G';
+      if (Math.abs(x - riverX(y)) < riverHW(y) + 1.5) ch = 'q';
+      if (x > 132 && y > 44 && y < 124) ch = hash(x, y, 13) < 0.2 ? 'q' : '2';   // мостовая Холма
+    }
+    if (wx === 'snow' && !water[y * LW + X] && hash(x, y, 14) < 0.55) ch = ch === 'q' || ch === '2' ? 'Q' : 'Q';
+    px(c, X, y, ch);
+  }
+  mapWater = water;
+  const P = (x, y, ch) => px(c, Math.round(x) + ox, Math.round(y), ch);
+  const R = (x, y, w, h, ch) => rect(c, Math.round(x) + ox, Math.round(y), w, h, ch);
+  // дороги: протоптанная земля, по ним и ходит герой
+  const road = (pts, ch, ch2) => { for (let i = 1; i < pts.length; i++) { const [x0, y0] = pts[i - 1], [x1, y1] = pts[i], n = Math.ceil(Math.hypot(x1 - x0, y1 - y0)); for (let k = 0; k <= n; k++) { const x = x0 + (x1 - x0) * k / n, y = y0 + (y1 - y0) * k / n; if (mapTerrain(x, y) === 'river') continue; P(x, y, ch); P(x + 1, y, ch2); } } };
+  for (const id of PLACE_ORDER) if (id !== 'shop') road(PLACES[id].path, 'u', 'W');
+  road([[124, 66], [140, 70], [160, 80], [190, 84]], 'q', '2');   // улица на Холм
+  road([[84, 81], [60, 92], [30, 100], [-20, 104]], 'u', 'W');     // тракт вдоль берега
+  // городская стена левого берега с воротами на тракт к посаду и к полю
+  for (let y = 26; y < 120; y++) {
+    const x = 47 + Math.sin(y / 18) * 3;
+    if ((y > 64 && y < 72) || (y > 41 && y < 47) || (y > 97 && y < 104)) continue;
+    P(x, y, 'q'); P(x + 1, y, y % 3 ? '2' : 'q'); P(x - 1, y, 'Q');
+  }
+  [[48, 30], [47, 52], [49, 62], [49, 74], [46, 94], [47, 112]].forEach(([x, y]) => { R(x - 2, y - 2, 5, 5, 'q'); R(x - 2, y - 3, 5, 1, 'Q'); R(x + 2, y - 2, 1, 5, '2'); R(x - 2, y + 3, 5, 1, '1'); });
+  // домики: крыша, стена, окно; у Подмостья доски и сваи, на Холме белёные стены и медь
+  const r = rng(77);
+  const hut = (x, y, w, holm, lit) => {
+    const roof = holm ? ['c', 'C'] : ['w', 'W'];
+    for (let i = 0; i < w; i++) { P(x + i, y, roof[i < w / 2 ? 1 : 0]); P(x + i, y + 1, roof[0]); }
+    for (let i = 0; i < w; i++) { P(x + i, y + 2, holm ? (i === 0 ? 't' : 'Q') : (i === 0 ? 'o' : 'W')); P(x + i, y + 3, holm ? 'q' : 'w'); }
+    if (lit) P(x + 1 + Math.floor(r() * (w - 2)), y + 2, r() < 0.5 ? 'y' : 'k');
+    P(x + w, y + 1, '1'); P(x + w, y + 2, '1'); P(x + w, y + 3, '1');
+  };
+  const free = (x, y, w) => { for (let i = -1; i <= w + 1; i++) for (let j = -1; j <= 4; j++) { const t = mapTerrain(x + i, y + j); if (t === 'river' || t === 'pond') return false; } return true; };
+  const nearRoad = (x, y) => PLACE_ORDER.some(id => PLACES[id].path.some(([px0, py0], i, a) => { if (!i) return false; const [ax, ay] = a[i - 1]; const L = Math.hypot(px0 - ax, py0 - ay) || 1; const tt = Math.max(0, Math.min(1, ((x - ax) * (px0 - ax) + (y - ay) * (py0 - ay)) / (L * L))); return Math.hypot(x - ax - (px0 - ax) * tt, y - ay - (py0 - ay) * tt) < 3; }));
+  const near = (x, y, d) => PLACE_ORDER.some(id => Math.hypot(PLACES[id].x - x, PLACES[id].y - y) < d);
+  // Подмостье и пристани между стеной и рекой
+  for (let i = 0; i < 70; i++) {
+    const x = 52 + Math.floor(r() * 44), y = 34 + Math.floor(r() * 82), w = 4 + Math.floor(r() * 3);
+    if (x + w > riverX(y) - riverHW(y) - 1 || !free(x, y, w) || nearRoad(x + w / 2, y + 2) || near(x, y, 9)) continue;
+    hut(x, y, w, false, r() < 0.35);
+  }
+  // Холм за белой стеной: дома теснее, окна чаще горят
+  for (let y = 46; y < 122; y += 2) { const x = 133 + Math.round(Math.sin(y / 11) * 2); P(x, y, 'Q'); P(x + 1, y, 't'); P(x, y + 1, 'q'); P(x + 1, y + 1, 'Q'); }
+  for (let i = 0; i < 90; i++) {
+    const x = 137 + Math.floor(r() * 50), y = 48 + Math.floor(r() * 72), w = 4 + Math.floor(r() * 3);
+    if (!free(x, y, w) || Math.abs(x - 158) < 6 && Math.abs(y - 66) < 9) continue;
+    hut(x, y, w, true, r() < 0.5);
+  }
+  for (let i = 0; i < 40; i++) {   // ряды и склады правого берега у моста
+    const x = 116 + Math.floor(r() * 16), y = 84 + Math.floor(r() * 40), w = 5;
+    if (x < riverX(y) + riverHW(y) + 2 || !free(x, y, w)) continue;
+    hut(x, y, w, false, r() < 0.15);
+  }
+  // Ратуша с шпилем
+  R(155, 60, 7, 9, 'Q'); R(155, 60, 1, 9, 't'); R(161, 60, 1, 9, 'q'); R(157, 54, 3, 6, 'Q'); P(158, 52, 'c'); P(158, 53, 'C'); P(158, 51, 'k'); P(157, 63, 'y'); P(159, 63, 'y'); R(157, 66, 3, 3, '1');
+  // мост: настил, парапет, лицевая сторона с арками вниз по течению
+  for (let x = 89; x <= 115; x++) {
+    const y = Math.round(bridgeDeck(x));
+    P(x, y - 2, '1'); P(x, y - 1, 'Q'); P(x, y, 'q'); P(x, y + 1, 'q'); P(x, y + 2, 'Q'); P(x, y + 3, x % 4 === 1 ? 'q' : '2'); P(x, y + 4, x % 4 === 1 ? '2' : '1');
+    if (x === 102) { P(x, y, 'Q'); }
+  }
+  P(101, 79, 'x');   // рыбья голова на изломе
+  // пристани у ярмарки: мостки в воду, лодки, ряды с навесами
+  for (let k = 0; k < 4; k++) { const y = 50 + k * 4, x0 = Math.round(riverX(y) - riverHW(y)) - 2; for (let x = x0; x < x0 + 7; x++) P(x, y, x % 2 ? 'o' : 'W'); P(x0 + 6, y + 1, 'w'); }
+  [[104, 52, 'W'], [105, 60, 'w']].forEach(([x, y, ch]) => { for (let i = 0; i < 6; i++) P(x + i, y, ch); for (let i = 1; i < 5; i++) P(x + i, y + 1, '1'); });
+  [['R', 88], ['l', 92], ['h', 96], ['V', 85]].forEach(([ch, x], i) => { const y = 54 + (i % 2) * 5; for (let k = 0; k < 4; k++) { P(x + k, y, k % 2 ? ch : DARKER[ch]); P(x + k, y + 1, DARKER[ch]); } P(x, y + 2, 'w'); P(x + 3, y + 2, 'w'); });
+  // ряд Теней: тесный проулок, навесы лиловые
+  for (let k = 0; k < 3; k++) { const x = 70 + k * 5, y = 43 + k; for (let i = 0; i < 4; i++) { P(x + i, y, 'v'); P(x + i, y + 1, '1'); } P(x, y + 2, '0'); P(x + 3, y + 2, '0'); }
+  // лавка у моста: будка с фонарём; дом героя на сваях
+  R(81, 76, 7, 2, 'q'); R(81, 78, 7, 4, 'Q'); R(87, 78, 1, 4, 'q'); R(80, 75, 9, 1, '2'); P(83, 79, 'k'); P(84, 79, 'k'); P(86, 76, 'q');
+  R(79, 96, 7, 2, 'W'); R(79, 98, 7, 3, 'o'); R(85, 98, 1, 3, 'W'); R(78, 95, 9, 1, 'w'); P(82, 99, 'y'); [79, 82, 85].forEach(x => { P(x, 101, 'w'); P(x, 102, 'w'); }); R(86, 100, 4, 1, 'W');
+  // мельница Гордея: сруб, крыша, колесо в воде (крутится отдельно), свет в окне
+  R(122, 18, 9, 3, 'c'); R(121, 17, 11, 1, 'w'); R(122, 21, 9, 6, 'W'); R(122, 21, 1, 6, 'o'); R(130, 21, 1, 6, 'w'); P(125, 23, 'y'); P(126, 23, 'k'); R(124, 25, 2, 2, '1');
+  // Глухой посад: обгорелые стены и печные трубы
+  [[18, 64, 6], [26, 66, 5], [32, 62, 6], [22, 72, 7], [34, 72, 5]].forEach(([x, y, w], i) => { for (let k = 0; k < w; k++) { P(x + k, y + 2, hash(k, i, 40) < 0.5 ? '2' : 'z'); P(x + k, y + 3, '0'); if (k === 0 || k === w - 1 || hash(k, i, 41) < 0.3) P(x + k, y + 1, 'q'); } P(x + 1, y - 1, 'q'); P(x + 1, y, '2'); });
+  // Сорочье поле: кресты, сломанная телега, вороньё
+  [[10, 10], [16, 8], [24, 12], [12, 22], [26, 22], [6, 16], [30, 14]].forEach(([x, y]) => { P(x, y - 1, 'Q'); P(x - 1, y, 'q'); P(x, y, 'Q'); P(x + 1, y, 'q'); P(x, y + 1, 'q'); P(x, y + 2, '2'); });
+  R(20, 18, 5, 2, 'w'); P(19, 20, 'W'); P(25, 17, 'W'); P(21, 21, '1'); P(23, 21, '1');
+  [[14, 4], [28, 6], [8, 28]].forEach(([x, y]) => { P(x, y, '1'); P(x - 1, y - 1, '1'); P(x + 1, y - 1, '1'); });
+  // заводь: затопленная лодка и коряги; болота: кочки и камыш
+  for (let i = 0; i < 6; i++) P(56 + i, 129, i % 2 ? 'w' : '2'); P(55, 128, '2'); P(62, 128, '2');
+  for (let i = 0; i < 40; i++) { const x = 6 + Math.floor(r() * 44), y = 124 + Math.floor(r() * 34); if (mapTerrain(x, y) !== 'reed' && mapTerrain(x, y) !== 'marsh') continue; P(x, y, 'l'); P(x, y - 1, 'G'); if (r() < 0.3) P(x, y - 2, 'L'); }
+  return water;
+}
+function buildMap() {
+  const key = LAY.LW + '|' + G.day + '|' + weatherOf(G.day);
+  if (cityKey === key && mapBase) return;
+  cityKey = key;
+  const LW = LAY.LW, ox = LAY.ext;
+  const c = document.createElement('canvas'); c.width = LW; c.height = H;
+  const x = c.getContext('2d', {willReadFrequently: true});
+  const water = drawMapBase(x, LW, ox);
+  const L = (lx, ly, r, i) => ({x: lx + ox, y: ly, r, i});
+  const lights = [L(95, 56, 26, 0.75), L(84, 79, 16, 0.6), L(82, 99, 14, 0.55), L(126, 23, 15, 0.5), L(158, 64, 30, 0.45), L(150, 90, 34, 0.3), L(76, 45, 10, 0.35)];
+  for (const xx of [92, 100, 106, 112]) lights.push(L(xx, bridgeDeck(xx) - 1, 9, 0.5));
+  lightPass(x, LW, H, lights, (X, Y) => water[Y * LW + X] ? 0.56 : 0.34, null, null);
+  mapBase = c;
+}
+function renderMap(t) {
+  buildMap();
+  const LW = LAY.LW, ox = LAY.ext, c = nctx;
+  if (nightCv.width !== LW) nightCv.width = LW;
+  c.drawImage(mapBase, 0, 0);
+  const P = (x, y, ch) => px(c, Math.round(x) + ox, Math.round(y), ch);
+  // рябь и лунная дорожка на воде
+  for (let i = 0; i < 46; i++) {
+    const y = (i * 37) % H, ph = (t / 900 + i * 0.7) % 1, x = riverX(y) - riverHW(y) * 0.6 + (riverHW(y) * 1.2) * ph;
+    if (mapTerrain(x, y) === 'river') { P(x, y, 'N'); if (i % 3 === 0) P(x + 1, y, 'b'); }
+  }
+  for (let y = 30; y < 46; y += 2) { const x = riverX(y) + Math.round(Math.sin(t / 400 + y) * 2); P(x, y, (y + Math.floor(t / 300)) % 4 ? 'b' : 'B'); }
+  // фонари моста и ярмарки мерцают
+  for (const xx of [92, 100, 106, 112]) { const y = Math.round(bridgeDeck(xx)) - 2; P(xx, y, Math.sin(t / 170 + xx) > -0.6 ? 'y' : 'k'); P(xx, y + 6 + (Math.floor(t / 250 + xx) % 2), 'k'); }
+  for (let k = 0; k < 7; k++) { const x = 86 + k * 2, y = 52 + (k % 2); P(x, y, Math.sin(t / 210 + k * 2) > -0.3 ? (k % 3 ? 'y' : 'k') : 'C'); }
+  P(73, 42, Math.sin(t / 330) > 0 ? 'V' : 'v'); P(83, 44, Math.sin(t / 290 + 1) > 0 ? 'V' : 'v');
+  // колесо мельницы крутится в воде
+  const wa = t / 900;
+  for (let a = 0; a < 8; a++) { const ang = wa + a * Math.PI / 4; P(118 + Math.cos(ang) * 4, 25 + Math.sin(ang) * 4, a % 2 ? 'W' : 'o'); P(118 + Math.cos(ang) * 2, 25 + Math.sin(ang) * 2, 'w'); }
+  P(118, 25, 'q');
+  // болотный огонёк
+  const bx = 22 + Math.sin(t / 1300) * 8, by = 138 + Math.sin(t / 900) * 3;
+  if (Math.sin(t / 700) > -0.4) { P(bx, by, 'L'); P(bx + 1, by, 'l'); }
+  // дым из трубы дома и лавки
+  for (let k = 0; k < 4; k++) { const ph = (t / 1600 + k / 4) % 1; P(81 + Math.sin(ph * 6 + k) * 1.5, 94 - ph * 10, ph < 0.5 ? 'q' : '2'); }
+  // погода поверх карты
+  const wx = scn.wx;
+  if (wx === 'rain') for (const [rx, ry, sp] of RAIN) { const y = (ry * 1.6 + t * sp * 1.6) % H, x = (rx * 2.7 + y / 3) % LW; px(c, Math.floor(x), Math.floor(y), 'N'); px(c, Math.floor(x) + 1, Math.floor(y) + 2, 'b'); }
+  if (wx === 'snow') for (const [fx, fy, sp, near, ph] of FLAKES) { const y = (fy * 1.6 + t * sp * 2) % H, x = (fx * 2.7 + Math.sin(t / 900 + ph) * 3 + LW) % LW; px(c, Math.floor(x), Math.floor(y), near ? 'x' : 'Q'); }
+  if (wx === 'fog') for (let y = 0; y < H; y++) for (let X = 0; X < LW; X++) { const f = 0.18 + 0.12 * Math.sin(y / 9 + t / 4000) ; if (f > bayer(X, y) * 1.6 && (X + y) % 2) px(c, X, y, 'q'); }
+  // места: отметки, закрытые тусклые, выбранное мигает
+  const N = G.night || {};
+  const walking = scn.walk && t - scn.walk.t0 < scn.walk.dur;
+  for (const id of PLACE_ORDER) {
+    const p = PLACES[id], lock = placeLock(id, true), sel = N.pick === id;
+    const blink = sel && Math.floor(t / 300) % 2;
+    const ch = lock ? 'q' : sel ? (blink ? 'Y' : 'y') : 'k';
+    P(p.x, p.y - 9, ch); P(p.x - 1, p.y - 10, ch); P(p.x + 1, p.y - 10, ch); P(p.x, p.y - 10, ch); P(p.x, p.y - 11, '1');
+    P(p.x - 1, p.y - 9, '1'); P(p.x + 1, p.y - 9, '1'); P(p.x, p.y - 8, '1');
+    if (sel) for (let a = 0; a < 16; a++) { const ang = a * Math.PI / 8 + t / 600; if (a % 2) P(p.x + Math.cos(ang) * 8, p.y + Math.sin(ang) * 5, blink ? 'k' : 'y'); }
+  }
+  // герой с фонарём: стоит на месте или идёт по дороге
+  let hx = PLACES[N.at || 'shop'].x, hy = PLACES[N.at || 'shop'].y;
+  if (walking) { const f = (t - scn.walk.t0) / scn.walk.dur; [hx, hy] = polyAt(scn.walk.pts, f < 0.5 ? 2 * f * f : 1 - 2 * (1 - f) * (1 - f)); }
+  const hs = SP.heroMap[walking ? Math.floor(t / 160) % 2 : 0];
+  draw(c, hs, Math.round(hx) + ox - 2, Math.round(hy) - 8);
+  for (let a = 0; a < 12; a++) { const ang = a * Math.PI / 6; const gx = Math.round(hx + 3 + Math.cos(ang) * 4), gy = Math.round(hy - 4 + Math.sin(ang) * 3); if ((gx + gy + Math.floor(t / 200)) % 3 === 0) P(gx, gy, 'k'); }
+  // табличка внизу: выбранное место и дорога до него
+  const sel = PLACES[N.pick] && N.pick;
+  if (sel && !walking) {
+    const lock = placeLock(sel, true);
+    const txt = PLACES[sel].label + (sel === N.at ? ' - ТЫ ЗДЕСЬ' : lock ? ' - ЗАКРЫТО' : ' - ' + travelMin(N.at, sel) + ' МИН');
+    const tw = textWidth(txt), x0 = Math.round((LW - tw) / 2) - 4;
+    rect(c, x0, 147, tw + 8, 11, '1'); rect(c, x0, 147, tw + 8, 1, 'o'); rect(c, x0, 157, tw + 8, 1, 'w');
+    drawText(c, txt, x0 + 4, 149, lock ? 'Q' : 'y', '0');
+  }
+}
+
+/* ---------- дом героя: каморка на сваях ---------- */
+SP.lampOil = S('lampOil', [
+'...11...',
+'..1kk1..',
+'.1k..k1.',
+'.1k..k1.',
+'.1k..k1.',
+'..1kk1..',
+'.1CCCC1.',
+'1CkCCCc1',
+'1cCCCcc1',
+'.1cccc1.',
+'..1111..']);
+SP.helmet = S('helmet', [
+'...1111...',
+'..1cCCc1..',
+'.1cCkCCc1.',
+'.1CkCCCc1.',
+'1cCCCCCcc1',
+'1cccwcccc1',
+'1c1w..wc11',
+'11......11']);
+SP.buckle = S('buckle', ['111111', '1kCCC1', '1C11c1', '1C11c1', '1Cccc1', '111111']);
+SP.jar = S('jar', ['.1111.', '1oOOo1', '.1BB1.', '1BbbN1', '1BlbN1', '1bbNN1', '.1111.']);
+SP.mug = S('mug', ['.1111...', '1qQQq11.', '1Qqqq1q1', '1Qqqq111', '1qqq21..', '.1111...']);
+let homeBase = null, homeKey = '';
+function drawHomeBase(c, LW, ox) {
+  const P = (x, y, ch) => px(c, x + ox, y, ch);
+  const xa = -ox, xb = LW - ox;
+  // стена из вертикальных досок с планкой, щели тёмные, сучки
+  for (let x = xa; x < xb; x++) {
+    const pl = Math.floor((x + 600) / 7), edge = (x + 600) % 7;
+    const base = hash(pl, 1, 50) < 0.35 ? 'o' : 'W';
+    for (let y = 8; y < 118; y++) {
+      let ch = edge === 0 ? 'w' : edge === 1 ? (base === 'o' ? 'O' : 'o') : base;
+      if (edge === 6) ch = base === 'o' ? 'W' : 'w';
+      if (hash(x, y >> 1, 51) < 0.012) ch = 'w';
+      if (y === 30 || y === 31 || y === 96 || y === 97) ch = y === 30 || y === 96 ? 'o' : 'w';
+      if ((y === 30 || y === 96) && (x + 600) % 21 === 3) ch = 'q';
+      if (y > 110) ch = DARKER[ch];
+      P(x, y, ch);
+    }
+    P(x, 116, 'w'); P(x, 117, 'z');
+    // потолок: тёмные доски и балки
+    for (let y = 0; y < 8; y++) P(x, y, y === 0 ? '0' : y === 7 ? 'z' : ((x * 5 + y * 3) % 11 === 0 ? 'z' : 'w'));
+  }
+  for (let bx = -36 * 4 + 20; bx < xb; bx += 36) if (bx + 6 > xa) for (let y = 1; y < 8; y++) for (let x = bx; x < bx + 6; x++) if (x >= xa && x < xb) P(x, y, x === bx ? 'o' : x === bx + 5 ? 'z' : ((x + y) % 3 ? 'W' : 'w'));
+  // пол: доски поперёк, ближе к нам шире
+  const rows = [118, 121, 125, 130, 136, 143, 151, 160];
+  for (let i = 0; i < rows.length - 1; i++) for (let y = rows[i]; y < rows[i + 1]; y++) for (let x = xa; x < xb; x++) {
+    const seam = Math.floor((x + 600 + i * 17) / (26 + i * 6));
+    let ch = y === rows[i] ? 'w' : (y === rows[i] + 1 ? 'O' : (hash(seam, i, 52) < 0.4 ? 'o' : 'W'));
+    if ((x + 600 + i * 17) % (26 + i * 6) === 0) ch = 'w';
+    if (y > rows[i] + 1 && hash(x, y, 53) < 0.03) ch = 'w';
+    P(x, y, ch);
+  }
+  // половица с кубышкой: чуть приподнята, под ней щель
+  for (let x = 96; x < 120; x++) { P(x, 143, 'z'); P(x, 144, 'O'); P(x, 145, 'O'); P(x, 150, 'z'); }
+  for (let y = 143; y < 151; y++) { P(95, y, 'z'); P(120, y, 'z'); }
+  P(97, 147, 'q'); P(118, 147, 'q');
+  // круглый половик
+  for (let y = 124; y < 141; y++) for (let x = 64; x < 124; x++) { const d = ((x - 94) / 30) ** 2 + ((y - 132) / 8) ** 2; if (d > 1) continue; P(x, y, d > 0.8 ? 'r' : d > 0.55 ? 'R' : d > 0.35 ? 'u' : ((x + y) % 4 ? 'R' : 'h')); }
+  // крышка погреба с кольцом
+  for (let y = 128; y < 151; y++) { const w0 = 14 - Math.floor((y - 128) / 7), w1 = 44 + Math.floor((y - 128) / 7); for (let x = w0; x < w1; x++) P(x, y, (y === 128 || y === 150 || x === w0 || x === w1 - 1) ? 'w' : ((x - w0) % 7 === 0 ? 'W' : 'o')); }
+  for (let x = 16; x < 44; x++) { P(x, 133, 'q'); P(x, 145, 'q'); }
+  [[28, 137], [29, 137], [30, 137], [27, 138], [31, 138], [27, 139], [31, 139], [28, 140], [29, 140], [30, 140]].forEach(([x, y]) => P(x, y, 'Q')); P(29, 136, 'q');
+  // печь: белёная глина, труба в потолок, устье с огнём (огонь рисуется каждый кадр), подпечье с дровами
+  for (let y = 36; y < 118; y++) for (let x = 4; x < 44; x++) {
+    let ch = x > 39 ? 'q' : x < 6 ? 't' : 'Q';
+    if (y < 40) ch = y === 36 ? 't' : 'Q';
+    if (y === 40) ch = 'Q';
+    if (hash(x >> 1, y >> 1, 54) < 0.05) ch = 'q';
+    if (x === 43 || y === 117) ch = 'q';
+    if (y > 72 && y < 82 && x > 10 && x < 38) ch = hash(x, y, 55) < 0.4 ? 'q' : 'Q';   // копоть над устьем
+    P(x, y, ch);
+  }
+  for (let y = 8; y < 36; y++) for (let x = 14; x < 30; x++) P(x, y, x === 14 ? 't' : x > 26 ? 'q' : (hash(x, y, 56) < 0.05 ? 'q' : 'Q'));
+  for (let x = 13; x < 31; x++) { P(x, 18, 'Q'); P(x, 19, 'q'); }
+  // устье: арка
+  for (let y = 82; y < 106; y++) for (let x = 12; x < 36; x++) { const u = (x - 23.5) / 12, top = 82 + 6 * u * u; if (y < top) continue; P(x, y, (y < top + 1.2 || x === 12 || x === 35) ? 'q' : '0'); }
+  for (let x = 10; x < 38; x++) { P(x, 106, 'Q'); P(x, 107, 'q'); }
+  // подпечье с поленьями
+  for (let y = 108; y < 116; y++) for (let x = 10; x < 38; x++) P(x, y, '0');
+  [[13, 110], [19, 109], [25, 110], [31, 109], [16, 113], [22, 113], [28, 113], [34, 113]].forEach(([x, y]) => { P(x, y, 'O'); P(x + 1, y, 'o'); P(x, y + 1, 'o'); P(x + 1, y + 1, 'W'); P(x + 2, y, 'w'); });
+  // горшок на печи и ухват
+  for (let y = 28; y < 36; y++) for (let x = 31; x < 41; x++) { const d = ((x - 35.5) / 5) ** 2 + ((y - 32) / 4) ** 2; if (d <= 1) P(x, y, y === 28 ? '1' : x < 34 ? 'q' : x > 38 ? '1' : '2'); }
+  for (let x = 32; x < 40; x++) P(x, 28, 'q');
+  for (let y = 46; y < 116; y++) P(44 + Math.floor((y - 46) / 30), y, y < 50 ? 'q' : 'o');
+  // дверь в Подмостье: доски, косая перекладина, щеколда, свет луны из щелей
+  for (let y = 40; y < 117; y++) for (let x = 46; x < 64; x++) {
+    let ch = (x - 46) % 6 === 0 ? 'w' : (x - 46) % 6 === 1 ? 'O' : 'o';
+    if (y === 40 || x === 63) ch = 'z';
+    if (y === 56 || y === 57 || y === 100 || y === 101) ch = y % 2 ? 'w' : 'O';
+    if (Math.abs((x - 46) - (100 - y) * 18 / 44) < 1.2 && y > 57 && y < 100) ch = 'O';
+    P(x, y, ch);
+  }
+  for (let y = 41; y < 117; y += 3) P(45, y, 'N');
+  P(60, 78, 'q'); P(61, 78, 'q'); P(59, 77, 'Q'); P(59, 79, '1');
+  // лопата старьёвщика у двери
+  for (let y = 50; y < 98; y++) P(67, y, y % 9 ? 'o' : 'W');
+  for (let y = 98; y < 112; y++) for (let x = 64; x < 71; x++) { if (y > 106 && Math.abs(x - 67) > 110 - y) continue; P(x, y, x === 64 ? 'Q' : x > 68 ? '2' : 'q'); }
+  P(66, 48, 'w'); P(67, 48, 'o'); P(68, 48, 'w');
+  // окно на мост: рама и подоконник (вид рисуется каждый кадр)
+  for (let y = 32; y < 66; y++) for (let x = 74; x < 108; x++) if (x < 77 || x > 104 || y < 35 || y > 62 || x === 90 || x === 91 || y === 48) P(x, y, (x === 74 || y === 32) ? 'O' : (x === 107 || y === 65) ? 'w' : 'o');
+  for (let x = 72; x < 110; x++) { P(x, 66, 'O'); P(x, 67, 'o'); P(x, 68, 'w'); }
+  // стол, на нём записки, кружка; лампа отдельно
+  for (let x = 68; x < 116; x++) { P(x, 86, 'O'); P(x, 87, 'O'); P(x, 88, 'o'); P(x, 89, 'W'); P(x, 90, 'w'); }
+  for (const lx of [70, 112]) for (let y = 91; y < 118; y++) { P(lx, y, 'o'); P(lx + 1, y, 'W'); P(lx + 2, y, 'w'); }
+  for (let x = 72; x < 112; x++) P(x, 100, 'W');
+  // бумаги: письма и счета, одно с сургучом
+  [[98, 83, 12, 'H'], [100, 84, 10, 'h'], [74, 84, 8, 'h']].forEach(([x, y, w, ch]) => { for (let i = 0; i < w; i++) { P(x + i, y, ch); P(x + i, y + 1, i % 3 ? ch : 'u'); } });
+  P(104, 84, 'r'); P(105, 84, 'R');
+  draw(c, SP.mug, 76 + ox, 79);
+  // календарь на гвозде (дни отмечаются каждый кадр)
+  for (let y = 40; y < 58; y++) for (let x = 116; x < 129; x++) P(x, y, y === 40 || y === 41 ? 'r' : (x === 128 || y === 57 ? 'h' : 'H'));
+  P(122, 38, 'q'); P(122, 39, '1');
+  // кровать: рама, тюфяк, лоскутное одеяло, подушка, изголовье
+  for (let y = 76; y < 118; y++) for (let x = 170; x < 178; x++) P(x, y, (y === 76 || x === 170) ? 'O' : x === 177 ? 'w' : ((y - 76) % 8 === 0 ? 'W' : 'o'));
+  for (let x = 122; x < 170; x++) { for (let y = 104; y < 112; y++) P(x, y, y === 104 ? 'O' : y > 109 ? 'w' : 'W'); }
+  for (const lx of [122, 166]) for (let y = 112; y < 118; y++) { P(lx, y, 'W'); P(lx + 1, y, 'w'); }
+  for (let x = 123; x < 170; x++) for (let y = 94; y < 104; y++) P(x, y, y < 96 ? 'h' : 'u');
+  const quilt = ['R', 'G', 'u', 'c', 'b', 'h', 'G', 'R'];
+  for (let y = 92; y < 108; y++) for (let x = 124; x < 162; x++) {
+    const qi = Math.floor((x - 124) / 6) + Math.floor((y - 92) / 5) * 3;
+    let ch = quilt[qi % quilt.length];
+    if ((x - 124) % 6 === 0 || (y - 92) % 5 === 0) ch = DARKER[ch];
+    if (y > 103) ch = DARKER[ch];
+    if (y === 92) ch = LIGHTER[ch];
+    P(x, y, ch);
+  }
+  for (let y = 86; y < 96; y++) for (let x = 154; x < 170; x++) { const d = ((x - 161.5) / 8) ** 2 + ((y - 91) / 5) ** 2; if (d <= 1) P(x, y, d > 0.7 ? 'h' : (x < 159 && y < 90 ? 'x' : 'H')); }
+  // полка находок над кроватью: ржавый шлем с Сорочьего поля, пряжка, банка с ряской
+  for (let x = 128; x < 176; x++) { P(x, 64, 'O'); P(x, 65, 'o'); P(x, 66, 'w'); }
+  [[132, 67], [170, 67]].forEach(([x, y]) => { for (let k = 0; k < 4; k++) { P(x, y + k, 'w'); P(x + k, y + k, 'w'); } });
+  draw(c, SP.helmet, 132 + ox, 56); draw(c, SP.buckle, 146 + ox, 58); draw(c, SP.jar, 156 + ox, 57);
+  // пучок сушёной рыбы и трав под потолком
+  for (let k = 0; k < 4; k++) { const x = 140 + k * 3; for (let y = 8; y < 12 + k % 2 * 2; y++) P(x, y, 'u'); for (let y = 12 + k % 2 * 2; y < 20 + k % 2 * 2; y++) P(x, y, y % 3 ? 'h' : 'O'); }
+  for (let k = 0; k < 3; k++) { const x = 98 + k * 3; for (let y = 8; y < 16 + k; y++) P(x, y, y < 11 ? 'u' : (y + k) % 2 ? 'G' : 'l'); }
+}
+function homeShadow(LW, ox) {
+  const m = new Uint8Array(LW * H);
+  const fill = (x0, y0, w, h) => { for (let y = y0; y < y0 + h; y++) for (let x = x0; x < x0 + w; x++) { const X = x + ox; if (X >= 0 && X < LW && y >= 0 && y < H) m[y * LW + X] = 1; } };
+  fill(72, 118, 46, 3); fill(120, 118, 52, 4); fill(116, 104, 6, 14); fill(44, 104, 4, 14); fill(128, 67, 48, 3); fill(108, 32, 3, 36);
+  return m;
+}
+let homeMask = null;
+function renderHome(t) {
+  const LW = LAY.LW, ox = LAY.ext;
+  const key = LW + '|' + weatherOf(G.day);
+  if (homeKey !== key || !homeBase) {
+    homeKey = key;
+    homeBase = document.createElement('canvas'); homeBase.width = LW; homeBase.height = H;
+    drawHomeBase(homeBase.getContext('2d'), LW, ox); homeMask = homeShadow(LW, ox);
+  }
+  if (nightCv.width !== LW) nightCv.width = LW;
+  const c = nctx; c.drawImage(homeBase, 0, 0);
+  const P = (x, y, ch) => px(c, x + ox, y, ch);
+  // вид из окна: ночное небо, Кривой мост с фонарями, вода с отражениями
+  const wx = scn.wx;
+  for (let y = 35; y < 63; y++) for (let x = 77; x < 105; x++) {
+    if (x === 90 || x === 91 || y === 48) continue;
+    let ch = y < 44 ? (((x + y) & 1) && y < 40 ? '0' : 'n') : y < 52 ? 'n' : 'N';
+    if (wx === 'fog' && y > 40) ch = (x + y) % 3 ? 'q' : 'n';
+    const by = 52 - Math.round((x - 77) * 0.12);   // мост уходит к Холму
+    if (y >= by && y < by + 6 && wx !== 'fog') ch = y === by ? 'Q' : ((x + 2) % 7 < 3 && y > by + 2 ? 'n' : 'q');
+    if (y >= 58) ch = (y + Math.floor(t / 400) + x) % 5 ? 'j' : 'N';
+    P(x, y, ch);
+  }
+  if (wx !== 'fog') { P(80, 37, 'x'); P(95, 39, Math.sin(t / 700) > 0 ? 'x' : 'B'); P(101, 36, 'B'); P(86, 41, 'b'); }
+  for (const lx of [80, 87, 96, 102]) { const by = 52 - Math.round((lx - 77) * 0.12); P(lx, by - 1, Math.sin(t / 190 + lx) > -0.5 ? 'y' : 'k'); if (wx !== 'fog') P(lx, 59 + (Math.floor(t / 300 + lx) % 2), 'k'); }
+  if (wx === 'rain') for (let i = 0; i < 14; i++) { const x = 77 + (i * 5 + Math.floor(t / 60)) % 28, y = 35 + (i * 7 + Math.floor(t / 40)) % 28; if (x !== 90 && x !== 91 && y !== 48) P(x, y, 'b'); }
+  if (wx === 'snow') for (let i = 0; i < 12; i++) { const x = 77 + Math.round((i * 11 + Math.sin(t / 800 + i) * 3 + 28) % 28), y = 35 + Math.floor((i * 9 + t / 120) % 28); if (x !== 90 && x !== 91 && y !== 48) P(x, y, 'x'); }
+  if (wx === 'snow') for (let x = 76; x < 106; x++) if (hash(x, 1, 60) < 0.7) P(x, 63, 'x');
+  // огонь в устье печи: угли и языки пламени, три кадра
+  const fk = Math.floor(t / 125) % 3;
+  for (let x = 15; x < 33; x++) { P(x, 104, hash(x, fk, 61) < 0.5 ? 'k' : 'c'); P(x, 105, hash(x, fk, 62) < 0.4 ? 'y' : 'C'); }
+  for (let k = 0; k < 5; k++) {
+    const fx = 17 + k * 3 + (fk + k) % 2, h = 4 + ((k * 7 + fk * 3) % 5);
+    for (let j = 0; j < h; j++) { const y = 103 - j; P(fx, y, j < h / 3 ? 'Y' : j < h * 2 / 3 ? 'y' : 'k'); if (j < h / 2) P(fx + 1, y, 'k'); }
+  }
+  // лампа на столе
+  draw(c, SP.lampOil, 88 + ox, 75);
+  draw(c, SP.flame[Math.floor(t / 130 + 2) % 3], 90 + ox, 72);
+  // календарь: прошедшие дни зачёркнуты, дни аренды красные
+  for (let d = 1; d <= 10; d++) {
+    const cx = 117 + ((d - 1) % 4) * 3, cy = 43 + Math.floor((d - 1) / 4) * 4;
+    const rent = d === 3 || d === 6 || d === 9;
+    P(cx, cy, d < G.day ? '1' : d === G.day ? 'y' : rent ? 'R' : 'u'); P(cx + 1, cy, d < G.day ? 'q' : rent ? 'r' : 'h');
+    if (d < G.day) P(cx + 1, cy + 1, '1');
+  }
+  const fl = Math.sin(t / 97) * 0.04 + Math.sin(t / 233) * 0.05 + Math.sin(t / 51) * 0.02;
+  const lights = [{x: 24 + ox, y: 96, r: 104, i: 0.95 + fl * 2}, {x: 92 + ox, y: 74, r: 96, i: 0.85 + fl}];
+  lightPass(c, LW, H, lights, (X, Y) => { const x = X - ox; return (x >= 77 && x < 105 && Y >= 35 && Y < 63) ? 10.66 : 0.07; }, homeMask, null);
+  // свечение вокруг огня и лампы, искры над устьем
+  const glow = (gx, gy, r0, r1, ch) => { for (let y = -r1; y <= r1; y++) for (let x = -r1; x <= r1; x++) { const d = Math.hypot(x, y); if (d >= r0 && d <= r1 && (1 - (d - r0) / (r1 - r0)) * 0.16 > bayer(gx + x, gy + y)) px(c, gx + x + ox, gy + y, ch); } };
+  glow(92, 74, 5, 9, 'k');
+  for (let k = 0; k < 3; k++) { const ph = (t / 900 + k / 3) % 1; if (ph < 0.7) P(20 + k * 5 + Math.round(Math.sin(ph * 9 + k) * 2), Math.round(98 - ph * 16), ph < 0.35 ? 'y' : 'k'); }
+}
+
 /* ================= КАРКАС ИГРЫ ================= */
 // Порядок: данные, состояние и сохранение, сцена, слой ввода (действия), интерфейс, уроки, цикл.
 const $ = id => document.getElementById(id);
@@ -2165,7 +2598,7 @@ function townsfolkRec(seed) {
 }
 function makeQueue(day) {
   const r = rng(G.seed + day * 7919), q = [];
-  const n = 7 + (day % 3);
+  const n = 7 + (day % 3) + (G.wake === 'rested' ? 1 : 0) - (G.wake === 'street' ? 1 : 0);   // выспался - лишний покупатель, уснул на улице - на одного меньше
   for (let i = 0; i < n; i++) {
     const c = townsfolkRec(Math.floor(r() * 1e6) + 1000);
     const lines = LINES[c.faction];
@@ -2345,6 +2778,10 @@ function screenToScene(cx, cy) {
   return [(cx - r.left) / r.width * LAY.LW - LAY.ext, (cy - r.top) / r.height * H];
 }
 const ZONE = {bell: [142, 28, 32, 28], shutter: [WIN.x0, 22, WIN.x1 - WIN.x0, WIN.bottom - 22], sill: [44, 84, 100, 32], coins: null};
+for (const id of PLACE_ORDER) { const p = PLACES[id]; ZONE['p_' + id] = [p.x - 11, p.y - 11, 22, 22]; }
+const HOME_ORDER = ['calendar', 'shelf', 'bed', 'door', 'stove', 'table', 'window', 'cellar', 'board'];
+const HOME_ZONES = {bed: [120, 76, 58, 42], door: [45, 40, 20, 77], stove: [4, 28, 40, 90], table: [68, 70, 48, 22], window: [74, 32, 34, 36], cellar: [12, 127, 34, 25], board: [94, 140, 28, 13], shelf: [128, 50, 48, 18], calendar: [115, 37, 15, 21]};
+HOME_ORDER.forEach(k => ZONE['h_' + k] = HOME_ZONES[k]);
 function inZone(z, x, y) { return x >= z[0] && x < z[0] + z[2] && y >= z[1] && y < z[1] + z[3]; }
 
 /* ---------- раскладка: телефон в портрете, ПК в альбоме ---------- */
@@ -2406,12 +2843,16 @@ function perform(type, d) {
     case 'store': return storeItem(d);
     case 'open': return openItem(d);
     case 'shop': return shopBuy(d);
-    case 'gordey': return goGordey();
+    case 'gordey': return goPlace('gordey');
+    case 'out': return goOut();
+    case 'go': return goPlace(d);
+    case 'pick': return pickPlace(d);
+    case 'look': return homeLook(d);
     case 'deal': return deal();
     case 'release': return release();
     case 'tab': return openTab(d);
     case 'close': return closeDrawer();
-    case 'sleep': return sleep();
+    case 'sleep': return sleep(d);
     case 'buyout': return buyout();
     case 'next': return true;
   }
@@ -2424,7 +2865,7 @@ function toast(msg, ms) {
 function startDay() {
   if (G.phase !== 'morning') return false;
   G.vitrDay = vitrineEffect();
-  G.phase = 'day'; G.clock = 9 * 60; G.queue = makeQueue(G.day);
+  G.phase = 'day'; G.clock = G.wake === 'rested' ? 8 * 60 + 30 : 9 * 60; G.queue = makeQueue(G.day);
   G.log = {earned: 0, spent: 0, sold: 0, bought: 0, served: 0}; G.repDay = {};
   closeDrawer();
   if (G.day === 1 && !G.lessons.day1) setTimeout(() => startLesson('day1'), 50);
@@ -2636,26 +3077,96 @@ function vitrineEffect() {
   const cat = Object.keys(by).sort((a, b) => by[b] - by[a])[0];
   return WANTS.podmoste.concat(WANTS.holm, WANTS.strazha, WANTS.teni, WANTS.volnye).includes(cat) ? {cat, value} : null;
 }
-function goGordey() {
-  if (G.phase !== 'night' || G.day < 2) return false;
-  G.nightGordey = G.day; openDrawer('gordey');
-  if (!G.lessons.gordey && !sandbox) setTimeout(() => startLesson('gordey'), 200);
+/* ---------- ночь (этап 4а): карта, часы до рассвета, дом ---------- */
+// Ночь не кончается сама: дорога и дела двигают часы, утро только после сна в кровати дома (требования 3.11, 3.25)
+function nightStart() { G.night = {clock: NIGHT0, at: 'shop', inside: true, pick: 'home'}; }
+function sceneMode() {
+  if (G.phase !== 'night' || !G.night) return 'shop';
+  if (scn.walk) return 'map';
+  const N = G.night; if (!N.inside) return 'map';
+  return N.at === 'home' ? 'home' : N.at === 'gordey' ? 'map' : 'shop';
+}
+function locDrawer() { const N = G.night; if (!N) return 'summary'; if (!N.inside) return 'map'; return N.at === 'home' ? 'home' : N.at === 'gordey' ? 'gordey' : 'summary'; }
+function placeLock(id) {
+  const p = PLACES[id];
+  if (p.open > G.day) return p.name + ' откроется на ' + p.open + '-й день.';
+  if (id === 'gordey' && !G.lessons.day2) return 'Гордей ждёт тех, кто знает свой склад. Сначала урок склада.';
+  if (id === 'teni' && G.rep.teni < p.teni) return 'В ряд Теней пускают своих: нужна репутация Теней не ниже нуля.';
+  if (p.soon) return p.name + ': пока закрыто, откроется позже.';
+  return '';
+}
+function nightLeft() { const m = Math.max(0, DAWN - G.night.clock); return Math.floor(m / 60) + ' ч' + (m % 60 ? ' ' + m % 60 + ' мин' : ''); }
+function nightClockLine() { return 'Сейчас ' + clockStr(G.night.clock % 1440) + ', до рассвета ' + nightLeft() + '. Утро наступит, только когда ляжешь дома в кровать.'; }
+function goOut() {
+  const N = G.night;
+  if (G.phase !== 'night' || !N || scn.walk || !N.inside) return false;
+  N.inside = false;
+  if (!N.pick || N.pick === N.at) N.pick = N.at === 'home' ? 'shop' : 'home';
+  openDrawer('map');
+  if (!G.lessons.night && !sandbox) setTimeout(() => { if (!L.id && !G.lessons.night && G.phase === 'night') startLesson('night'); }, 300);
   return true;
 }
+function pickPlace(id) {
+  const N = G.night;
+  if (G.phase !== 'night' || !N || N.inside || scn.walk || !PLACES[id]) return false;
+  N.pick = id; return 'pick';
+}
+function goPlace(id) {
+  const N = G.night, p = PLACES[id];
+  if (G.phase !== 'night' || !N || !p || scn.walk) return false;
+  N.pick = id;
+  if (id === N.at) {
+    if (N.inside || !p.inside) return false;
+    N.inside = true; openDrawer(locDrawer()); afterEnter(id, 0); return id;
+  }
+  const lock = placeLock(id); if (lock) { toast(lock, 3000); return false; }
+  const pts = route(N.at, id), min = travelMin(N.at, id);
+  N.clock += min; N.at = id; N.inside = false;
+  const dawn = N.clock >= DAWN;
+  scn.walk = {pts, t0: performance.now(), dur: Math.min(1900, 500 + polyLen(pts) * 10), dawn};
+  if (dawn) { toast('Небо сереет. До места не дойти.', 2400); return id; }
+  if (p.inside) N.inside = true;
+  openDrawer(locDrawer()); afterEnter(id, scn.walk.dur);
+  return id;
+}
+function afterEnter(id, wait) { if (id === 'gordey' && !G.lessons.gordey && !sandbox) setTimeout(() => startLesson('gordey'), wait + 150); }
+// рассвет застал героя не дома: он засыпает где стоит
+function fallAsleep() { if (G.phase !== 'night' || !G.night) return; sleep('street'); save(); renderUI(); }
+const HOME_LOOK = {
+  stove: 'Печь протоплена с вечера, угли ещё тлеют. Горшок на ней пустой.',
+  window: 'Из окна виден Кривой мост: четыре фонаря на парапете и излом посередине. Вода под сваями шуршит.',
+  cellar: 'Погреб под крышкой с кольцом. Сыро и пусто, пахнет землёй. Разберёшь его потом.',
+  board: 'Половица скрипит и ходит под ногой. Под ней пусто, а место для кубышки хорошее.',
+  shelf: 'Полка находок. Ржавый шлем с Сорочьего поля, медная пряжка, банка с ряской. Место ещё есть.',
+  calendar: () => { const nd = [3, 6, 9].find(d => d >= G.day); return 'Календарь на гвозде. Сегодня день ' + G.day + '. ' + (G.bought ? 'Лавка выкуплена.' : nd ? 'Аренда ' + RENT[nd] + (nd === G.day ? ' сегодня, утром придёт Филат.' : ' на ' + nd + '-й день.') : 'Аренды больше нет.'); }
+};
+function homeLook(z) {
+  const v = HOME_LOOK[z]; if (!v) return false;
+  toast(typeof v === 'function' ? v() : v, 3200); return 'look';
+}
+function homeTap(z) {
+  if (z === 'bed') return act('sleep', 'bed');
+  if (z === 'door') return act('out');
+  if (z === 'table') { toast('На столе записки Наставника, письма и счета.'); return act('tab', 'notes'); }
+  return act('look', z);
+}
 function endDay() {
-  G.phase = 'night'; clearCounter();
+  G.phase = 'night'; clearCounter(); nightStart();
   openDrawer('summary');
 }
-function sleep() {
+function sleep(kind) {
   if (G.phase !== 'night') return false;
+  const N = G.night;
+  if (kind !== 'street' && N && !(N.at === 'home' && N.inside)) { toast('Спать идут домой, в свою кровать.'); return false; }
   const rent = !G.bought && RENT[G.day];
   if (rent) {
     if (G.coins < rent) { G.coins -= rent; return endGame('lost'); }
     G.coins -= rent;
   }
   if (G.day >= 10) return endGame(G.bought ? 'owned' : 'lost');
-  G.stolen = [];
-  for (const it of G.tray.slice()) if (Math.random() < 0.35) { G.tray.splice(G.tray.indexOf(it), 1); G.stolen.push(ITEMS[it.id].name + ' из лотка'); }
+  G.wake = kind === 'street' ? 'street' : (N && N.clock <= 25 * 60 ? 'rested' : 'bed');
+  G.stolen = []; G.night = null; scn.walk = null;
+  for (const it of G.tray.slice()) if (Math.random() < (G.wake === 'street' ? 0.6 : 0.35)) { G.tray.splice(G.tray.indexOf(it), 1); G.stolen.push(ITEMS[it.id].name + ' из лотка'); }
   G.day++; G.phase = 'morning'; G.clock = 8 * 60;
   closeDrawer(); openDrawer('morning');
   return true;
@@ -2700,7 +3211,7 @@ function esc(s) { return String(s).replace(/[&<>]/g, c => ({'&': '&amp;', '<': '
 function clockStr(m) { return Math.floor(m / 60) + ':' + String(m % 60).padStart(2, '0'); }
 function renderStatus() {
   $('stDay').textContent = 'День ' + G.day;
-  $('stPhase').textContent = G.phase === 'day' ? clockStr(G.clock) : PHASE_NAME[G.phase];
+  $('stPhase').textContent = G.phase === 'day' ? clockStr(G.clock) : G.phase === 'night' && G.night ? clockStr(G.night.clock % 1440) : PHASE_NAME[G.phase];
   $('stCoins').textContent = G.coins;
   $('stHeatV').textContent = G.heat + '%';
   const nd = [3, 6, 9].find(d => d >= G.day);
@@ -2712,7 +3223,7 @@ function renderCustomer() {
   if (!c) {
     let msg = '';
     if (G.phase === 'morning') msg = 'Утро. Мост просыпается.<div><button class="px" id="bStart">Начать день</button></div>';
-    else if (G.phase === 'night') msg = 'Ночь. Ставни на засове.';
+    else if (G.phase === 'night') msg = nightPanel();
     else if (G.phase === 'evening') msg = (lastBye ? esc(lastBye) + '<br>' : '') + 'Больше никого. Закрой ставни, и посчитаем день.';
     else if (G.shut < 0.5) msg = 'Ставни закрыты. Открой их, чтобы торговать: нажми на окно или проведи вверх.';
     else msg = (lastBye ? esc(lastBye) + '<br>' : '') + 'Окно пусто. Звони в колокольчик, подойдёт следующий. В очереди: ' + G.queue.length + '.';
@@ -2737,6 +3248,19 @@ function renderCustomer() {
   // мешок клиента: у покупателя видно, сколько ещё влезет, у продавца там то, что не легло на прилавок
   const bag = $('cBag'); bag.innerHTML = '<div class="glab">' + (c.kind === 'sell' ? 'Мешок продавца' : 'Его мешок') + '</div>';
   bag.appendChild(gridEl('cust', c.bagGrid, 'cust', cellK('small')));
+}
+function nightPanel() {
+  const N = G.night; if (!N) return 'Ночь. Ставни на засове.';
+  if (scn.walk) return 'Идёшь по ночному городу, фонарь качается в руке.';
+  if (!N.inside) {
+    const id = N.pick, p = PLACES[id]; if (!p) return 'Ночь. Выбери, куда идти.';
+    const lock = placeLock(id), min = id === N.at ? 0 : travelMin(N.at, id);
+    return '<b class="px" style="color:var(--text)">' + p.name + '</b> <span>' + esc(p.d) + '</span><br>' +
+      (id === N.at ? 'Ты здесь.' : lock ? esc(lock) : 'Дорога ' + min + ' мин, будешь на месте в ' + clockStr((N.clock + min) % 1440) + '.' + (N.clock + min >= DAWN ? ' <span class="late">Это уже рассвет.</span>' : ''));
+  }
+  if (N.at === 'home') return 'Дома. Печь потрескивает, ' + (scn.wx === 'rain' ? 'по крыше стучит дождь.' : scn.wx === 'snow' ? 'за окном валит снег.' : 'под сваями плещет вода.');
+  if (N.at === 'gordey') return 'Мельница скрипит колесом. Гордей сидит в темноте, ему свет не нужен.';
+  return 'Ночь. Ставни на засове.';
 }
 function renderCounter() {
   const c = G.cust, el = $('slots'); el.innerHTML = '';
@@ -2778,7 +3302,7 @@ function openTab(name) {
 }
 function openDrawer(kind) { const fresh = drawerKind !== kind; drawerKind = kind; $('drawer').classList.remove('closed'); fillDrawer(); if (fresh) $('drawerBody').scrollTop = 0; renderTabs(); placeDrawer(); return true; }
 function closeDrawer() {
-  if (G.phase === 'night' && !G.ended) { if (drawerKind === 'summary') return false; return openDrawer('summary'); }
+  if (G.phase === 'night' && !G.ended) { const loc = locDrawer(); if (drawerKind === loc) return false; return openDrawer(loc); }
   drawerKind = null; dockTrade(false); $('drawer').classList.add('closed'); renderTabs(); placeDrawer(); return true;
 }
 function fillDrawer() {
@@ -2818,10 +3342,10 @@ function fillDrawer() {
     b.innerHTML = '<h3>Старая мельница, лавка Гордея</h3><p class="dim">Пахнет маслом и стружкой. Гордей не видит, но слышит, как ты считаешь монеты.</p><div class="shop" id="shopList">' +
       ['sack', 'crate', 'chest'].map(id => '<div class="sh"><span class="ic" data-ic="' + id + '"></span><span class="tx"><b>' + ITEMS[id].name + '</b><br><span class="dim">снаружи ' + ITEMS[id].w + 'x' + ITEMS[id].h + ', внутри ' + ITEMS[id].box.w + 'x' + ITEMS[id].box.h + (ITEMS[id].box.hidden ? ', стража не найдёт' : '') + '</span></span><button class="px" data-buy="' + id + '"' + (G.coins < ITEMS[id].price ? ' disabled' : '') + '>' + ITEMS[id].price + '</button></div>').join('') +
       (sh ? '<div class="sh"><span class="ic"></span><span class="tx"><b>' + sh.name + '</b><br><span class="dim">' + sh.d + '</span></span><button class="px" data-buy="shelf"' + (G.coins < sh.price ? ' disabled' : '') + '>' + sh.price + '</button></div>' : '') +
-      '</div><div class="btnRow"><button class="px on" id="bHome">Домой, спать</button></div>';
+      '</div><div class="btnRow"><button class="px on" id="bHome">Уйти с мельницы<kbd>Backspace</kbd></button></div>';
     b.querySelectorAll('[data-ic]').forEach(e => e.appendChild(scaled(itemArt(e.dataset.ic, 0), 2)));
     b.querySelectorAll('[data-buy]').forEach(x => x.onclick = () => act('shop', x.dataset.buy));
-    $('bHome').onclick = () => act('sleep');
+    $('bHome').onclick = () => act('out');
   } else if (k === 'book') {
     b.innerHTML = '<h3>Справочник</h3><p class="dim">Пока пусто. Образцы табака, жетонов и зелий Наставник принесёт на третий день, вместе с лупой.</p>' +
       '<div class="rows">' + Object.keys(ITEMS).map(id => '<div><span>' + ITEMS[id].name + ' <span class="dim">' + CATS[ITEMS[id].cat] + '</span></span><span class="num">' + ITEMS[id].price + '</span></div>').join('') + '</div>' +
@@ -2847,6 +3371,7 @@ function fillDrawer() {
     const nd = [3, 6, 9].find(d => d >= G.day);
     b.innerHTML = '<h3>Утро, день ' + G.day + '</h3>' +
       '<p>' + (G.stolen.length ? 'Ночью украли: ' + G.stolen.map(esc).join(', ') + '.' : 'Ночью ничего не пропало.') + '</p>' +
+      (G.wake === 'rested' ? '<p>Выспался дома: откроешься на полчаса раньше, и подойдёт лишний покупатель.</p>' : G.wake === 'street' ? '<p style="color:#d9543f">Рассвет застал тебя в дороге, уснул под чужим забором. Встал разбитым: сегодня на покупателя меньше, а лавка ночью стояла без пригляда.</p>' : '') +
       (rd.length ? '<p>Вчера: ' + rd.map(f => FACTIONS[f].name + ' ' + (G.repDay[f] > 0 ? '+' : '') + G.repDay[f]).join(', ') + '.</p>' : '') +
       '<div class="news"><b>МОСТОВОЙ ЛИСТОК</b>' + news.map(n => '<p>' + esc(n) + '</p>').join('') + '</div>' +
       '<p class="wx"><b>Погода:</b> ' + esc(WEATHER[weatherOf(G.day)].line) + '</p>' +
@@ -2863,12 +3388,31 @@ function fillDrawer() {
       (rent ? '<div><span>Филат Гривна придёт за арендой</span><span class="num" style="color:#d9543f">' + rent + '</span></div>' : '') +
       '<div><span>В кошеле</span><span class="num">' + G.coins + '</span></div></div>' +
       (rent && G.coins < rent ? '<p style="color:#d9543f">На аренду не хватает. Утром лавку заберут.</p>' : '') +
-      '<p class="dim">Ночь. ' + (G.day === 1 ? 'Сегодня только спать, остальное потом.' : 'Вылазки, мастерская и ночной рынок откроются позже.') + '</p>' +
-      '<div class="btnRow">' + (G.day >= 2 && G.lessons.day2 ? '<button class="px" id="bGordey">К Гордею на мельницу</button>' : '') + (bp ? '<button class="px" id="bBuy"' + (G.coins < bp ? ' disabled' : '') + '>Выкупить лавку, ' + bp + '</button>' : '') +
-      '<button class="px on" id="bSleep">Спать</button></div>';
-    $('bSleep').onclick = () => act('sleep');
+      '<p class="dim">' + (G.night ? nightClockLine() : '') + (G.day === 1 ? ' Сегодня только домой.' : '') + '</p>' +
+      '<div class="btnRow">' + (bp ? '<button class="px" id="bBuy"' + (G.coins < bp ? ' disabled' : '') + '>Выкупить лавку, ' + bp + '</button>' : '') +
+      '<button class="px on" id="bOut">Выйти в ночь<kbd>Enter</kbd></button></div>';
+    $('bOut').onclick = () => act('out');
     if ($('bBuy')) $('bBuy').onclick = () => act('buyout');
-    if ($('bGordey')) $('bGordey').onclick = () => act('gordey');
+  } else if (k === 'map') {
+    const N = G.night;
+    b.innerHTML = '<h3>Ночной Кривомост</h3><p class="dim">' + nightClockLine() + '</p><div class="places">' + PLACE_ORDER.map(id => {
+      const p = PLACES[id], here = id === N.at, lock = placeLock(id), min = here ? 0 : travelMin(N.at, id), late = N.clock + min >= DAWN;
+      const btn = here ? (p.inside ? '<button class="px on" data-go="' + id + '">Войти</button>' : '') :
+        lock ? '<button class="px" disabled>' + (p.open > G.day ? 'с ' + p.open + '-го дня' : 'закрыто') + '</button>' :
+        '<button class="px' + (N.pick === id ? ' on' : '') + '" data-go="' + id + '">' + min + ' мин</button>';
+      return '<div class="pl' + (N.pick === id ? ' sel' : '') + '" data-pick="' + id + '"><span class="tx"><b>' + p.name + '</b>' + (here ? ' <span class="dim">- ты здесь</span>' : '') +
+        '<br><span class="dim">' + esc(lock && !here ? lock : p.d) + '</span>' + (late && !here && !lock ? ' <span class="late">К рассвету не успеешь.</span>' : '') + '</span>' + btn + '</div>';
+    }).join('') + '</div>' + (LAY.pc ? '<p class="dim">Стрелки выбирают место, Enter - идти.</p>' : '');
+    b.querySelectorAll('[data-go]').forEach(x => x.onclick = e => { e.stopPropagation(); act('go', x.dataset.go); });
+    b.querySelectorAll('[data-pick]').forEach(x => x.onclick = () => act('pick', x.dataset.pick));
+  } else if (k === 'home') {
+    const early = G.night.clock <= 25 * 60;
+    b.innerHTML = '<h3>Дом на сваях</h3><p class="dim">' + nightClockLine() + '</p>' +
+      '<p>' + (early ? 'Если лечь до часу ночи, выспишься: утром откроешься на полчаса раньше и придёт лишний покупатель.' : 'Уже за полночь. Выспаться не выйдет, но утро будет обычное.') + '</p>' +
+      '<p class="dim">Печь, стол, окно, погреб, половица, календарь и полка находок: нажми, чтобы посмотреть.</p>' +
+      '<div class="btnRow"><button class="px" id="bOutH">На улицу<kbd>Backspace</kbd></button><button class="px on" id="bBed">Лечь спать<kbd>Enter</kbd></button></div>';
+    $('bOutH').onclick = () => act('out');
+    $('bBed').onclick = () => act('sleep', 'bed');
   }
 }
 
@@ -3068,6 +3612,14 @@ sceneCv.addEventListener('pointerup', e => {
   if (!scenePtr) return;
   const p = scenePtr; scenePtr = null;
   const dy = e.clientY - p.cy;
+  const mode = sceneMode();
+  if (mode === 'map') {   // ближайшее место под пальцем: первое касание выбирает, второе ведёт туда
+    let best = null, bd = 14;
+    for (const id of PLACE_ORDER) { const q = PLACES[id], d = Math.hypot(q.x - p.x, q.y - 4 - p.y); if (d < bd) { bd = d; best = id; } }
+    if (best) { if (G.night.pick === best || L.id) act('go', best); else act('pick', best); }
+    return;
+  }
+  if (mode === 'home') { const z = HOME_ORDER.find(k => inZone(ZONE['h_' + k], p.x, p.y)); if (z) homeTap(z); return; }
   if (inZone(ZONE.bell, p.x, p.y)) return act('bell');
   if (scn.catVis && !L.id && Math.abs(dy) < 12 && inZone([113, 84, 15, 14], p.x, p.y)) { scn.catT = performance.now(); lastAct = scn.catT; tone([55, 82, 110], 0.7, 0.05, 'sawtooth'); return; }
   if (inZone(ZONE.shutter, p.x, p.y)) {
@@ -3138,7 +3690,16 @@ document.addEventListener('keydown', e => {
     if (s && s.wait === 'next') { e.preventDefault(); return lessonNextClick(); }
   }
   if (e.code === 'Enter' && G.phase === 'morning') { e.preventDefault(); return act('start'); }
-  if (e.code === 'Enter' && G.phase === 'night' && drawerKind === 'summary') { e.preventDefault(); return act('sleep'); }
+  if (G.phase === 'night' && G.night && !L.confirm) {   // ночь: стрелки выбирают место, Enter идёт или кладёт спать, Backspace выводит на улицу
+    const N = G.night, mode = sceneMode();
+    if (e.code === 'Enter' || e.code === 'NumpadEnter') { e.preventDefault(); if (mode === 'home') return act('sleep', 'bed'); if (!N.inside) return act('go', N.pick); return act('out'); }
+    if (e.code === 'Backspace') { e.preventDefault(); return act('out'); }
+    if (!N.inside && /^Arrow|^Tab$/.test(e.code)) {
+      e.preventDefault();
+      const i = PLACE_ORDER.indexOf(N.pick), d = (e.code === 'ArrowUp' || e.code === 'ArrowLeft' || (e.code === 'Tab' && e.shiftKey)) ? -1 : 1;
+      return act('pick', PLACE_ORDER[(i + d + PLACE_ORDER.length) % PLACE_ORDER.length]);
+    }
+  }
   if (e.code === 'KeyR') { if (drag && drag.moved) { drag.r ^= 1; setGhost(); if (drag.last) showPreview(dragTarget(drag.last[0], drag.last[1])); } else if (hoverU) act('rotate', hoverU); return; }
   if (e.code === 'KeyV') { act('tab', 'stock'); return; }
   const k = KEYS[e.code];
@@ -3202,7 +3763,7 @@ function afterLoad() {
   scn.shut = scn.shutTarget = G.shut; drawerKind = null; $('drawer').classList.add('closed');
   if (G.ended) return showEnding();
   if (G.phase === 'morning') openDrawer('morning');
-  if (G.phase === 'night') openDrawer('summary');
+  if (G.phase === 'night') { if (!G.night) nightStart(); scn.walk = null; openDrawer(locDrawer()); if (G.night.clock >= DAWN) setTimeout(fallAsleep, 300); }
   if (G.phase === 'day' && G.day === 1 && !G.lessons.day1) { G.phase = 'morning'; G.cust = null; openDrawer('morning'); }
   if (G.phase === 'evening' && G.day === 1 && !G.lessons.day1eve) setTimeout(() => startLesson('day1eve'), 300);
   renderUI();
@@ -3264,9 +3825,19 @@ const LESSONS = {
       {who: 'gordey', say: 'Мешок, ящик, сундук. Снаружи меньше, чем внутри, руны старые, не спрашивай. Сами они место на складе занимают, это честно.', target: {el: 'shopList'}, wait: 'next'},
       {who: 'gordey', say: 'Ящик с двойным дном стража не трясёт. Я тебе его не продавал. А полки под потолком сделают шире сам склад.', target: {el: 'shopList'}, wait: 'next'}
     ]},
+  night: {title: 'Ночь и дом', note: 'Ночь идёт по часам, с девяти вечера до пяти утра, и сама не кончается. Дорога и всякое дело едят время. Утро наступит, только когда ляжешь дома в кровать: ляжешь до часу - выспишься, не дойдёшь до рассвета - уснёшь где стоишь, и день будет скверный.',
+    steps: [
+      {say: 'Это Кривомост ночью. Пристани, мельница, поле за стеной. Пока темно, город твой.', wait: 'next', enter: () => { G.night.pick = 'home'; openDrawer('map'); }},
+      {say: 'Часы ночи наверху. С девяти вечера до пяти утра. Дорога и всякое дело едят время.', target: {el: 'stPhase'}, wait: 'next'},
+      {say: 'Сама ночь не кончится. Утро будет, когда ляжешь в свою кровать. Не дойдёшь до рассвета - уснёшь где стоишь, и день будет скверный.', wait: 'next'},
+      {say: () => 'Твой дом - каморка на сваях, в двух шагах от моста. Иди домой.' + (LAY.pc ? ' Клик по дому или Enter.' : ' Нажми на дом.'), target: {scene: 'p_home'}, also: () => document.querySelector('[data-pick="home"]'),
+        wait: 'go', check: (r, d) => d === 'home', allow: ['pick'], enter: () => { G.night.pick = 'home'; }, wrong: 'Домой. Он ниже лавки, у самой воды.'},
+      {say: 'Печь, стол с записками, погреб, половица. Потом разберёшься, что тут к чему.', wait: 'next'},
+      {say: () => 'Ляжешь до часу ночи - выспишься и откроешься раньше. Ложись.' + (LAY.pc ? ' Клик по кровати или Enter.' : ' Нажми на кровать.'), target: {scene: 'h_bed'}, wait: 'sleep', wrong: 'Кровать. Справа, под полкой.'}
+    ]},
   day1eve: {title: 'Первая торговля, вечер', steps: [
     {say: () => 'Хватит на сегодня. Закрывай.' + (LAY.pc ? ' Клавиша S.' : ''), target: T.shutter, wait: 'shutter', wrong: 'Ставни.'},
-    {say: 'Вот что заработал. Ночью сегодня только спать, остальное потом.', target: {el: 'drawer'}, wait: 'sleep', wrong: 'Спать. Кнопка внизу.', allow: ['next']}
+    {say: 'Вот что заработал. Лавку на засов, а ночь твоя. Выходи, провожу до дома.', target: {el: 'drawer'}, wait: 'out', wrong: 'Выходи. Кнопка внизу.', allow: ['next']}
   ]}
 };
 // касание мимо подсветки: Наставник поправляет, а если игрок тянулся к другому товару, говорит, к какому
@@ -3335,12 +3906,12 @@ function lessonWrong(s, type, d) {
   L.wrongMsg = typeof s.wrong === 'function' ? s.wrong(type, d) : (s.wrong || (s.wait === 'next' ? 'Дослушай сначала.' : 'Не то. Смотри, куда показываю.'));
   showBubble();
 }
-const PRECHECK = ['place', 'move', 'rotate', 'tab', 'open'];
+const PRECHECK = ['place', 'move', 'rotate', 'tab', 'open', 'go'];
 function lessonAfter(type, d, res) {
   const s = lessonStep();
   if (!s || type !== s.wait) return;
   if (s.check && !PRECHECK.includes(type) && !s.check(res, d)) { lessonWrong(s, type, d); return; }
-  L.i++; setTimeout(enterStep, type === 'bell' ? 380 : 60);
+  L.i++; setTimeout(enterStep, type === 'bell' ? 380 : type === 'go' && scn.walk ? scn.walk.dur + 80 : 60);
 }
 function lessonNextClick() { act('next'); }
 function lessonSkip() { L.confirm = true; showBubble(); }
@@ -3368,7 +3939,7 @@ function endLesson(skipped) {
   if (sandbox) { G = JSON.parse(sandbox); sandbox = null; sandboxKind = ''; afterLoad(); toast('Урок повторён. Всё как было.'); return; }
   G.lessons[id] = true;
   if (id === 'day1') G.lessons.day1 = true;
-  if (les.note && !G.notes.some(n => n.id === id)) G.notes.push({id, title: 'День ' + G.day + '. ' + les.title, text: les.note, lesson: id});
+  if (les.note && !G.notes.some(n => n.id === id)) G.notes.push({id, title: 'День ' + (id === 'night' && G.phase === 'morning' ? G.day - 1 : G.day) + '. ' + les.title, text: les.note, lesson: id});
   if (skipped && id === 'day1') { G.lessons.day1eve = true; if (G.shut < 0.5 && G.phase === 'day') { G.shut = 1; scn.shutTarget = 1; } }
   save(); renderUI();
   if (skipped) toast('Урок пропущен. Его можно повторить из Заметок.');
@@ -3391,6 +3962,7 @@ function replayLesson(id) {
   G = newState(); G.notes = keep.notes; G.lessons = Object.assign({}, keep.lessons, {day1eve: true});
   G.phase = 'day'; G.clock = 9 * 60; G.queue = makeQueue(1).slice(0, 3);
   scn.shut = scn.shutTarget = 0; closeDrawer(); lastBye = '';
+  if (id === 'night') { G.phase = 'night'; G.queue = []; nightStart(); G.night.inside = false; openDrawer('map'); }
   startLesson(id);
 }
 function hideLesson() { $('lesson').classList.add('hidden'); $('lesson').classList.remove('nodim'); }
@@ -3511,7 +4083,10 @@ function frame(now) {
   scn.view += (vt - scn.view) * Math.min(1, dt / 260);
   if (scn.snowDay !== G.day) { scn.snowDay = G.day; scn.snowAcc = 0; }
   if (scn.wx === 'snow' && scn.shut > 0.5 && (G.phase === 'day' || G.phase === 'evening')) scn.snowAcc = Math.min(1, scn.snowAcc + dt / 90000);
-  renderScene(now); compose(); blit(compCv, sceneCv);
+  if (scn.walk && now - scn.walk.t0 >= scn.walk.dur) { const w = scn.walk; scn.walk = null; if (w.dawn) fallAsleep(); else renderUI(); }
+  const mode = sceneMode();
+  if (mode === 'shop') { renderScene(now); compose(); blit(compCv, sceneCv); }
+  else { scn.wx = weatherOf(G.day); if (mode === 'map') renderMap(now); else renderHome(now); blit(nightCv, sceneCv); }
   if (L.id || curHint) { placeLesson(); drawHand(); }
   idleHint(now);
   if (curHint && now - lastAct > 34000) hideHint();
@@ -3569,7 +4144,7 @@ scn.shut = scn.shutTarget = G.phase === 'day' ? G.shut : 0;
 renderUI();
 showTitle();
 requestAnimationFrame(frame);
-window.__game = {get G() { return G; }, act, L, LESSONS, layout, startLesson, dealInfo, LAY, scene: sceneLogical, scn, ITEMS, setWeather: w => { scn.wxForce = w || null; }};
+window.__game = {get G() { return G; }, act, sceneMode, PLACES, travelMin, fallAsleep, renderMap, renderHome, nightCv, L, LESSONS, layout, startLesson, dealInfo, LAY, scene: sceneLogical, scn, ITEMS, setWeather: w => { scn.wxForce = w || null; }};
 </script>
 </body>
 </html>
