@@ -2928,7 +2928,8 @@ function ringBell() {
   G.cust = G.queue.shift(); scn.arrive = performance.now();
   resolveBuyer(G.cust);
   setupCustomer(G.cust);
-  if (G.cust.kind === 'sell') {   // продавец выкладывает товар на прилавок, если там есть место
+  if (G.cust.kind === 'sell') {   // продавец выкладывает товар на прилавок, если там есть место; своё с прилавка уходит на склад
+    for (const it of G.counter.items.filter(i => !i.offer)) { detach(it.u); if (!autoStore(it)) G.tray.push(it); }
     let left = 0;
     for (const it of G.cust.bagGrid.items.slice()) { const p = firstFit(G.counter, it); if (p) { detach(it.u); Object.assign(it, p); G.counter.items.push(it); } else left++; }
     if (left) toast('Прилавок занят, часть товара он держит в мешке.');
@@ -2964,6 +2965,7 @@ function placeItem(d) {
   if (!f || f.where === 'counter') return false;
   if (G.phase !== 'day') { toast('Лавка закрыта.'); return false; }
   if (f.it.theirs) { toast('Это его вещи, не твои.'); return false; }
+  if (G.cust && G.cust.kind === 'sell' && !f.it.offer) { toast('Он продаёт, а не покупает. Своё на прилавок не клади.'); return false; }
   if (f.g === 'vitr' && G.shut > 0.5) { toast('Витрину переставляют, пока ставни закрыты.'); return false; }
   if (f.it.box && f.it.box.items.length) { toast('Сначала выложи всё из ' + sackName(f.it.id) + '.'); return false; }
   const r = typeof d === 'object' && 'r' in d ? d.r : f.it.r, [w, h] = dims({id: f.it.id, r});
@@ -3368,9 +3370,21 @@ function renderTabs() {
 }
 function renderUI() {
   dockTrade(false);
-  renderStatus(); renderCustomer(); renderCounter(); renderTabs();
-  if (drawerKind) fillDrawer();
-  placeDrawer();
+  fixCustomer();
+  // каждый кусок рисуется отдельно: ошибка в одном не оставляет на экране старые панели
+  for (const f of [renderStatus, renderCustomer, renderCounter, renderTabs, () => { if (drawerKind) fillDrawer(); }, placeDrawer]) try { f(); } catch (e) { console.error(e); }
+}
+// продавец у окна: его товар на прилавке или в мешке, своих вещей на прилавке нет; если что-то сломалось, чиним
+function fixCustomer() {
+  const c = G && G.cust; if (!c) return;
+  if (!c.bagGrid) setupCustomer(c);
+  if (c.kind !== 'sell') return;
+  for (const it of G.counter.items.filter(i => !i.offer)) { detach(it.u); if (!autoStore(it)) G.tray.push(it); }
+  const has = G.counter.items.some(i => i.offer) || c.bagGrid.items.some(i => i.offer);
+  if (!has && c.lot && c.lot.length && !c.bought) {   // товар продавца пропал: выложить заново
+    c.bagGrid.items = []; setupCustomer(c);
+    for (const it of c.bagGrid.items.slice()) { const p = firstFit(G.counter, it); if (p) { detach(it.u); Object.assign(it, p); G.counter.items.push(it); } }
+  }
 }
 // телефон: склад открывается панелью от низа сцены, а клиент и прилавок переезжают в её верх
 function dockTrade(on) {
