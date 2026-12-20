@@ -2632,7 +2632,20 @@ function makeSeller(c, r) {
   for (let k = 0; k < n; k++) { if (!same && k) id = ids[Math.floor(r() * ids.length)]; c.lot.push({id, price: Math.max(1, Math.round(ITEMS[id].price * (0.45 + r() * 0.35) * (n > 1 && same ? 0.85 : 1)))}); }
   c.price = c.lot.reduce((t, o) => t + o.price, 0);
   c.line = lines.sell[Math.floor(r() * lines.sell.length)];
+  if (G.day >= 2 && r() < 0.22) { c.barter = true; c.line = BARTER_LINES[Math.floor(r() * BARTER_LINES.length)]; c.rs = Math.floor(r() * 1e9); }
 }
+// Бартер (как в оригинале): у любого продавца можно отдать свои вещи в счёт цены, по 80% их обычной цены, остальное доплатить; сдачи нет.
+// Меняла (тип БАРТЕР) денег не берёт вовсе: хочет взамен вещь своей категории не дешевле своего товара.
+const BARTER_VALUE = 0.8;
+const BARTER_LINES = ['Денег не надо. Меняю на дело.', 'Серебро у меня не держится. Давай меняться.', 'Вещь на вещь, как деды меняли.', 'Мне бы своё на твоё. Монеты мне ни к чему.'];
+function resolveBarter(c) {
+  if (c.kind !== 'sell' || !c.barter || c.wants) return;
+  const r = rng(c.rs || 3), have = sellableNow().filter(id => ITEMS[id].price * BARTER_VALUE >= c.price * 0.5);
+  if (!have.length) { delete c.barter; c.line = LINES[c.faction].sell[0]; return; }
+  const pref = have.filter(id => (WANTS[c.faction] || []).includes(ITEMS[id].cat)), pool = pref.length ? pref : have;
+  c.wants = [ITEMS[pool[Math.floor(r() * pool.length)]].cat];
+}
+function barterVal(it) { return Math.floor(ITEMS[it.id].price * BARTER_VALUE); }
 // всё, что можно продать прямо сейчас: склад, хранилища, лоток и своё на прилавке (витрина при открытых ставнях не трогается)
 function sellableNow() {
   const out = [];
@@ -2926,8 +2939,9 @@ function ringBell() {
   if (G.cust) { toast('Сначала закончи с этим.'); return 'ring'; }
   if (!G.queue.length) { toEvening(); return 'ring'; }
   G.cust = G.queue.shift(); scn.arrive = performance.now();
-  resolveBuyer(G.cust);
+  resolveBuyer(G.cust); resolveBarter(G.cust);
   setupCustomer(G.cust);
+  if (G.cust.barter && !G.lessons.barter && !sandbox) setTimeout(() => { if (!L.id && G.cust && G.cust.barter) startLesson('barter'); }, 700);
   if (G.cust.kind === 'sell') {   // продавец выкладывает товар на прилавок, если там есть место; своё с прилавка уходит на склад
     for (const it of G.counter.items.filter(i => !i.offer)) { detach(it.u); if (!autoStore(it)) G.tray.push(it); }
     let left = 0;
@@ -2965,14 +2979,14 @@ function placeItem(d) {
   if (!f || f.where === 'counter') return false;
   if (G.phase !== 'day') { toast('Лавка закрыта.'); return false; }
   if (f.it.theirs) { toast('Это его вещи, не твои.'); return false; }
-  if (G.cust && G.cust.kind === 'sell' && !f.it.offer) { toast('Он продаёт, а не покупает. Своё на прилавок не клади.'); return false; }
+  if (G.cust && G.cust.kind === 'sell' && !f.it.offer && (f.it.box || !CATS[ITEMS[f.it.id].cat])) { toast('Это он в обмен не возьмёт.'); return false; }
   if (f.g === 'vitr' && G.shut > 0.5) { toast('Витрину переставляют, пока ставни закрыты.'); return false; }
   if (f.it.box && f.it.box.items.length) { toast('Сначала выложи всё из ' + sackName(f.it.id) + '.'); return false; }
   const r = typeof d === 'object' && 'r' in d ? d.r : f.it.r, [w, h] = dims({id: f.it.id, r});
   let p = null;
   if (typeof d === 'object' && 'x' in d && fits(G.counter, w, h, d.x, d.y)) p = {x: d.x, y: d.y, r};
   if (!p) p = firstFit(G.counter, {id: f.it.id, r});
-  if (!p) { toast('На прилавке места нет.'); return false; }
+  if (!p) { toast(G.cust && G.cust.kind === 'sell' ? 'На прилавке места нет: там его товар.' : 'На прилавке места нет.'); return false; }
   const it = detach(u); Object.assign(it, p); G.counter.items.push(it);
   return true;
 }
@@ -2992,6 +3006,7 @@ function moveItem(d) {
   const [w, h] = dims({id: f.it.id, r: d.r});
   if (!fits(gr, w, h, d.x, d.y, f.it.u)) { toast('Не влезает.'); return false; }
   const buying = f.it.offer && d.g !== 'cust' && d.g !== 'counter';
+  if (buying && G.cust && G.cust.barter) { toast('Он меняет, а не продаёт за деньги. Положи на прилавок свою вещь взамен.'); return false; }
   if (buying && G.coins < f.it.offer) { toast('Не хватает монет.'); return false; }
   const it = detach(d.u);
   if (buying) { G.coins -= it.offer; G.log.spent += it.offer; G.log.bought++; sndCoin(); toast('Куплено: ' + ITEMS[it.id].name + ', минус ' + it.offer + '.'); delete it.offer; }
@@ -3038,10 +3053,17 @@ function dealInfo() {
   const c = G.cust;
   if (!c) return {ok: false, label: 'Продать'};
   if (c.kind === 'sell') {
-    const sel = G.counter.items.some(i => i.offer), offers = offersForDeal(), sum = offers.reduce((s, i) => s + i.offer, 0);
-    const room = offers.length && simulateStore(offers);
-    return {ok: offers.length > 0 && G.coins >= sum && room, label: sel ? 'Купить' : 'Купить всё', sum,
-      why: !offers.length ? 'Покупать нечего.' : G.coins < sum ? 'Не хватает монет.' : 'Некуда положить: склад и лоток полны.'};
+    const sel = G.counter.items.some(i => i.offer), offers = offersForDeal(), price = offers.reduce((s, i) => s + i.offer, 0);
+    const own = G.counter.items.filter(i => !i.offer), val = own.reduce((s, i) => s + barterVal(i), 0);
+    const pay = Math.max(0, price - val), room = offers.length && simulateStore(offers);
+    // в мешок продавца должны влезть мои вещи (его товар оттуда уходит)
+    const bag = {w: c.bagGrid.w, h: c.bagGrid.h, items: c.bagGrid.items.filter(i => !offers.includes(i))};
+    const bagOk = own.every(o => { const p = firstFit(bag, o); if (!p) return false; bag.items.push(Object.assign({}, o, p)); return true; });
+    const wrong = c.barter && own.some(i => !c.wants.includes(ITEMS[i.id].cat));
+    const label = own.length || c.barter ? (pay && !c.barter ? 'Обмен +' + pay : 'Обменять') : (sel ? 'Купить' : 'Купить всё');
+    const why = !offers.length ? 'Покупать нечего.' : c.barter && !own.length ? 'Он меняет, а не продаёт. Положи взамен свою вещь.' : wrong ? 'Такое он в обмен не возьмёт.' :
+      c.barter && pay ? 'Мало. Добавь ещё вещь, денег он не берёт.' : G.coins < pay ? 'Не хватает монет.' : !bagOk ? 'Твоё не влезет к нему в мешок.' : 'Некуда положить: склад и лоток полны.';
+    return {ok: offers.length > 0 && G.coins >= pay && room && bagOk && !wrong && !(c.barter && (!own.length || pay)), label, sum: pay, val, own, why};
   }
   const own = G.counter.items.filter(i => !i.offer), sum = own.reduce((s, it) => s + ITEMS[it.id].price, 0);
   const bad = own.some(it => !c.wants.includes(ITEMS[it.id].cat));
@@ -3059,7 +3081,9 @@ function deal() {
     G.coins -= info.sum; G.log.spent += info.sum; G.log.bought += offers.length;
     let tray = 0;
     for (const o of offers) { const it = detach(o.u); delete it.offer; it.r = 0; if (autoStore(it) === 'tray') tray++; }
-    toast('Куплено на ' + info.sum + '.' + (tray ? ' Не влезло, лежит в лотке: ' + tray + '.' : ''));
+    for (const o of info.own) { const it = detach(o.u); const p = firstFit(c.bagGrid, it); Object.assign(it, p, {theirs: true}); c.bagGrid.items.push(it); }
+    if (info.own.length) addRep(c.faction, 1);
+    toast((info.own.length ? 'Обмен' + (info.sum ? ', доплата ' + info.sum : ' без доплаты') : 'Куплено на ' + info.sum) + '.' + (tray ? ' Не влезло, лежит в лотке: ' + tray + '.' : ''));
   } else {
     const own = G.counter.items.filter(i => !i.offer);
     for (const o of own) { const it = detach(o.u); const p = firstFit(c.bagGrid, it); Object.assign(it, p, {theirs: true}); c.bagGrid.items.push(it); }
@@ -3324,13 +3348,16 @@ function renderCustomer() {
   const f = FACTIONS[c.faction];
   $('cName').textContent = c.name;
   $('cFac').textContent = f.name; $('cFac').style.color = f.css;
-  $('cType').textContent = c.kind === 'sell' ? 'ПРОДАЁТ' : 'ПОКУПАЕТ';
+  $('cType').textContent = c.barter ? 'БАРТЕР' : c.kind === 'sell' ? 'ПРОДАЁТ' : 'ПОКУПАЕТ';
   $('cType').classList.toggle('sell', c.kind === 'sell');
   $('cLine').textContent = c.line;
   if (c.kind === 'sell') {
-    const all = G.counter.items.filter(i => i.offer).concat(c.bagGrid.items), usual = all.reduce((t, i) => t + ITEMS[i.id].price, 0);
-    $('cInfo').innerHTML = '<span class="dim">Продаёт ' + all.length + ' шт., обычно за ' + usual + '</span>' +
-      '<span class="budget"><span class="dim">Просит</span><span class="num">' + all.reduce((t, i) => t + (i.offer || 0), 0) + '</span></span>';
+    const all = G.counter.items.filter(i => i.offer).concat(c.bagGrid.items.filter(i => i.offer)), usual = all.reduce((t, i) => t + ITEMS[i.id].price, 0), ask = all.reduce((t, i) => t + (i.offer || 0), 0);
+    const di = dealInfo();
+    $('cInfo').innerHTML = (c.barter ? '<span class="dim">Взамен хочет:</span>' + c.wants.map(w => '<span class="chip">' + CATS[w] + '</span>').join('') + '<span class="dim">не дешевле ' + ask + ', денег не берёт</span>' :
+        '<span class="dim">Продаёт ' + all.length + ' шт., обычно за ' + usual + '. Можно отдать своё в обмен</span>') +
+      '<span class="budget"><span class="dim">' + (c.barter ? 'Его вещь' : 'Просит') + '</span><span class="num">' + ask + '</span></span>' +
+      (di.own && di.own.length ? '<span class="dim" style="width:100%">Твоё в обмен идёт за ' + di.val + ' (80% цены)' + (di.sum ? ', доплатить ' + di.sum : '') + '.</span>' : '');
   } else {
     $('cInfo').innerHTML = '<span class="dim">Хочет:</span>' + c.wants.map(w => '<span class="chip">' + CATS[w] + '</span>').join('') + (c.target ? '<span class="dim">присмотрел: ' + esc(ITEMS[c.target].name.toLowerCase()) + '</span>' : '') +
       '<span class="budget"><span class="dim">В кошеле</span><span class="num">' + c.budget + '</span></span>';
@@ -3365,7 +3392,7 @@ function renderCounter() {
 function renderTabs() {
   document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', drawerKind === b.dataset.tab));
   let dock = '';
-  if (G.phase === 'day' && !drawerKind) dock = G.cust ? (G.cust.kind === 'buy' ? 'Открой склад и перетащи товар на прилавок.' : 'Его товар на прилавке. Лишнее верни ему в мешок, нужное тащи сразу на склад или жми Купить.') : (G.tray.length ? 'В лотке ' + G.tray.length + ' вещ. Разложи по складу, ночью из лотка воруют.' : '');
+  if (G.phase === 'day' && !drawerKind) dock = G.cust ? (G.cust.kind === 'buy' ? 'Открой склад и перетащи товар на прилавок.' : (G.cust.barter ? 'Меняла. Положи на прилавок свою вещь, какую он просит, и жми Обменять.' : 'Его товар на прилавке. Лишнее верни ему в мешок, нужное тащи на склад или жми Купить. Своё рядом положишь - пойдёт в обмен.')) : (G.tray.length ? 'В лотке ' + G.tray.length + ' вещ. Разложи по складу, ночью из лотка воруют.' : '');
   $('dock').textContent = dock;
 }
 function renderUI() {
@@ -3379,9 +3406,9 @@ function fixCustomer() {
   const c = G && G.cust; if (!c) return;
   if (!c.bagGrid) setupCustomer(c);
   if (c.kind !== 'sell') return;
-  for (const it of G.counter.items.filter(i => !i.offer)) { detach(it.u); if (!autoStore(it)) G.tray.push(it); }
   const has = G.counter.items.some(i => i.offer) || c.bagGrid.items.some(i => i.offer);
-  if (!has && c.lot && c.lot.length && !c.bought) {   // товар продавца пропал: выложить заново
+  if (!has && c.lot && c.lot.length && !c.bought) {   // товар продавца пропал: своё с прилавка на склад, его товар выложить заново
+    for (const it of G.counter.items.filter(i => !i.offer)) { detach(it.u); if (!autoStore(it)) G.tray.push(it); }
     c.bagGrid.items = []; setupCustomer(c);
     for (const it of c.bagGrid.items.slice()) { const p = firstFit(G.counter, it); if (p) { detach(it.u); Object.assign(it, p); G.counter.items.push(it); } }
   }
@@ -3959,6 +3986,11 @@ const LESSONS = {
       {say: 'Половица у стола ходит. Под ней кубышка: что там лежит, не украдут из лавки и не найдёт Стража. Брать только ночью и только дома.', target: {scene: 'h_board'}, wait: 'kub', check: (r, d) => d === 'open', wrong: 'Половица. На полу у стола.'},
       {say: 'Кошка из-под моста ходит голодная. Оставляй ей еду вечером в лавке, глядишь, переберётся к тебе. С ней крысы товар не тронут.', wait: 'next'},
       {say: 'Погреб пока пустой. Вещи сюда носят в сумке, когда научишься собираться в дорогу. Всё, отдыхай.', wait: 'next', btn: 'Понял'}
+    ]},
+  barter: {title: 'Бартер', note: 'Вещь можно не только купить, но и выменять. Положи на прилавок своё рядом с его товаром: твоё идёт по восемь десятых цены, остальное доплатишь, сдачи не дают. Меняла денег не берёт вовсе, ему нужна вещь, которую он просит, не дешевле его товара.',
+    steps: [
+      {say: 'Этот не за деньги пришёл. Меняла. Ему нужна вещь взамен, видишь, что просит?', target: {el: 'cust'}, wait: 'next'},
+      {say: () => 'Положи на прилавок своё рядом с его товаром. Твоё идёт по восемь десятых цены. Не хватит - добавь ещё вещь.' + (LAY.pc ? ' Enter меняет.' : ''), target: {el: 'counter'}, wait: 'next', btn: 'Понял'}
     ]},
   day1eve: {title: 'Первая торговля, вечер', steps: [
     {say: () => 'Хватит на сегодня. Закрывай.' + (LAY.pc ? ' Клавиша S.' : ''), target: T.shutter, wait: 'shutter', wrong: 'Ставни.'},
