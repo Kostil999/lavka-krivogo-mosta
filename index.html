@@ -167,6 +167,7 @@ kbd{display:none;font-family:"PT Sans",sans-serif;font-size:.72rem;font-weight:7
 .btnRow{display:flex;gap:.4rem;flex-wrap:wrap;margin-top:.5rem}
 .btnRow button{flex:1 1 auto}
 #drawerBody .btnRow{position:sticky;bottom:0;background:var(--panel);padding:.4rem 0 .2rem;margin-bottom:0}
+#drawerBody .btnRow.inl{position:static;background:none}
 .repRow{margin:.35rem 0 .6rem}
 .repRow .top{display:flex;justify-content:space-between;font-size:.9rem}
 .bar{position:relative;height:12px;background:#1a1622;border:2px solid #3a2546;margin-top:.2rem}
@@ -1882,7 +1883,8 @@ function polyAt(pts, f) {
   }
   return pts[pts.length - 1];
 }
-function travelMin(a, b) { return Math.max(10, Math.round((polyLen(route(a, b)) * 0.35 + (PLACES[a].far || 0) + (PLACES[b].far || 0)) / 10) * 10); }
+function travelMin(a, b) { if (b === 'home') return 0;   // домой герой приходит сразу (просьба владельца 19.12)
+  return Math.max(10, Math.round((polyLen(route(a, b)) * 0.35 + (PLACES[a].far || 0) + (PLACES[b].far || 0)) / 10) * 10); }
 
 /* ---------- карта: земля, река, мост, город, места ---------- */
 let mapBase = null, cityKey = '', mapWater = null;
@@ -2064,7 +2066,7 @@ function renderMap(t) {
   const sel = PLACES[N.pick] && N.pick;
   if (sel && !walking) {
     const lock = placeLock(sel, true);
-    const txt = PLACES[sel].label + (sel === N.at ? ' - ТЫ ЗДЕСЬ' : lock ? ' - ЗАКРЫТО' : ' - ' + travelMin(N.at, sel) + ' МИН');
+    const txt = PLACES[sel].label + (sel === N.at ? ' - ТЫ ЗДЕСЬ' : lock ? ' - ЗАКРЫТО' : travelMin(N.at, sel) ? ' - ' + travelMin(N.at, sel) + ' МИН' : ' - СРАЗУ');
     const tw = textWidth(txt), x0 = Math.round((LW - tw) / 2) - 4;
     rect(c, x0, 147, tw + 8, 11, '1'); rect(c, x0, 147, tw + 8, 1, 'o'); rect(c, x0, 157, tw + 8, 1, 'w');
     drawText(c, txt, x0 + 4, 149, lock ? 'Q' : 'y', '0');
@@ -2245,9 +2247,10 @@ function renderHome(t) {
   if (wx === 'snow') for (let i = 0; i < 12; i++) { const x = 77 + Math.round((i * 11 + Math.sin(t / 800 + i) * 3 + 28) % 28), y = 35 + Math.floor((i * 9 + t / 120) % 28); if (x !== 90 && x !== 91 && y !== 48) P(x, y, 'x'); }
   if (wx === 'snow') for (let x = 76; x < 106; x++) if (hash(x, 1, 60) < 0.7) P(x, 63, 'x');
   // огонь в устье печи: угли и языки пламени, три кадра
-  const fk = Math.floor(t / 125) % 3;
-  for (let x = 15; x < 33; x++) { P(x, 104, hash(x, fk, 61) < 0.5 ? 'k' : 'c'); P(x, 105, hash(x, fk, 62) < 0.4 ? 'y' : 'C'); }
-  for (let k = 0; k < 5; k++) {
+  const fk = Math.floor(t / 125) % 3, lit = homeState().lit;
+  if (!lit) for (let x = 15; x < 33; x++) { P(x, 105, hash(x, Math.floor(t / 900), 63) < 0.25 ? 'C' : hash(x, 2, 64) < 0.5 ? 'c' : 'w'); P(x, 104, hash(x, 3, 65) < 0.3 ? 'q' : '0'); }
+  else for (let x = 15; x < 33; x++) { P(x, 104, hash(x, fk, 61) < 0.5 ? 'k' : 'c'); P(x, 105, hash(x, fk, 62) < 0.4 ? 'y' : 'C'); }
+  if (lit) for (let k = 0; k < 5; k++) {
     const fx = 17 + k * 3 + (fk + k) % 2, h = 4 + ((k * 7 + fk * 3) % 5);
     for (let j = 0; j < h; j++) { const y = 103 - j; P(fx, y, j < h / 3 ? 'Y' : j < h * 2 / 3 ? 'y' : 'k'); if (j < h / 2) P(fx + 1, y, 'k'); }
   }
@@ -2262,12 +2265,17 @@ function renderHome(t) {
     if (d < G.day) P(cx + 1, cy + 1, '1');
   }
   const fl = Math.sin(t / 97) * 0.04 + Math.sin(t / 233) * 0.05 + Math.sin(t / 51) * 0.02;
-  const lights = [{x: 24 + ox, y: 96, r: 104, i: 0.95 + fl * 2}, {x: 92 + ox, y: 74, r: 96, i: 0.85 + fl}];
+  // кошка спит на одеяле, если живёт у героя
+  if (homeState().cat) draw(c, SP.cat[2], 136 + ox, 82, scn.wx === 'snow' ? {map: {'q': 'Q'}} : undefined);
+  // при сильном Шёпоте у парапета стоят фигуры и слушают воду
+  const figs = Math.min(3, Math.floor((G.whisper || 0) / 25));
+  for (let k = 0; k < figs; k++) { const fx = 82 + k * 8, fy = 52 - Math.round((fx - 77) * 0.12) - 5; for (let j = 0; j < 5; j++) P(fx, fy + j, '1'); P(fx - 1, fy + 1, '1'); P(fx + 1, fy + 1, '1'); }
+  const lights = [{x: 24 + ox, y: 96, r: lit ? 104 : 58, i: lit ? 0.95 + fl * 2 : 0.4 + fl}, {x: 92 + ox, y: 74, r: 96, i: 0.85 + fl}];
   lightPass(c, LW, H, lights, (X, Y) => { const x = X - ox; return (x >= 77 && x < 105 && Y >= 35 && Y < 63) ? 10.66 : 0.07; }, homeMask, null);
   // свечение вокруг огня и лампы, искры над устьем
   const glow = (gx, gy, r0, r1, ch) => { for (let y = -r1; y <= r1; y++) for (let x = -r1; x <= r1; x++) { const d = Math.hypot(x, y); if (d >= r0 && d <= r1 && (1 - (d - r0) / (r1 - r0)) * 0.16 > bayer(gx + x, gy + y)) px(c, gx + x + ox, gy + y, ch); } };
   glow(92, 74, 5, 9, 'k');
-  for (let k = 0; k < 3; k++) { const ph = (t / 900 + k / 3) % 1; if (ph < 0.7) P(20 + k * 5 + Math.round(Math.sin(ph * 9 + k) * 2), Math.round(98 - ph * 16), ph < 0.35 ? 'y' : 'k'); }
+  if (lit) for (let k = 0; k < 3; k++) { const ph = (t / 900 + k / 3) % 1; if (ph < 0.7) P(20 + k * 5 + Math.round(Math.sin(ph * 9 + k) * 2), Math.round(98 - ph * 16), ph < 0.35 ? 'y' : 'k'); }
 }
 
 /* ================= КАРКАС ИГРЫ ================= */
@@ -2551,7 +2559,7 @@ const WANTS = {podmoste: ['food', 'food', 'arcane', 'tool'], holm: ['lux', 'food
   teni: ['lux', 'arms', 'tool'], volnye: ['arms', 'tool', 'food']};
 const BYE = {buy: ['Спасибо. Бывай.', 'Ну, пойду.', 'Пригодится.'], no: ['Ну и ладно.', 'Пойду в другую лавку.', 'Жадный ты.']};
 // дополнительный учебный клиент для урока 1
-CAST.push({id: 'drunk', name: 'Пьяный грузчик', faction: 'podmoste', seed: 23, role: 'Хочет кинжал за две монеты.',
+CAST.push({id: 'drunk', name: 'Пьяный грузчик', faction: 'podmoste', seed: 23, role: 'Продаёт фонарь втрое дороже цены.',
   head: {rx: 10.5, ry: 12.5, jaw: 0.2, sq: 2.5}, hair: {style: 'messy', color: 'brown'}, beard: 'stub', eyes: {iris: 'o', narrow: true},
   brow: 'sad', nose: 'big', mouth: 'open', mouthW: 4, ruddy: true, cloth: {style: 'shirt', ramp: 'darkgreen', ramp2: 'linen'}, acc: ['charm'], broad: 22});
 CAST_BY.drunk = CAST[CAST.length - 1];
@@ -2560,8 +2568,8 @@ const TUT = {
     line: 'Хлеба мне. Только не чёрствого, я по зубам знаю.', bye: 'Ишь, новенький. Ну, бывай.'},
   savva: {cast: 'savva', name: 'Лодочник Савва', faction: 'podmoste', kind: 'sell', lot: [{id: 'roach', price: 3}], price: 3, tut: true, bag: [2, 1],
     line: 'Плотва вяленая, сам ловил, сам вялил. Три монеты, и разошлись.', bye: 'Вот и ладно. Мне на сеть.'},
-  drunk: {cast: 'drunk', name: 'Пьяный грузчик', faction: 'podmoste', kind: 'buy', wants: ['arms'], budget: 2, tut: true, bag: [2, 2],
-    line: 'Ки... кинжал мне. Вон тот. За две. Больше нету.', bye: 'Ну и ладно. Пойду к реке.'}
+  drunk: {cast: 'drunk', name: 'Пьяный грузчик', faction: 'podmoste', kind: 'sell', lot: [{id: 'lantern', price: 115}], price: 115, tut: true, bag: [2, 2],
+    line: 'Фонарь... медный, с самого моста. Сто пятнадцать, и он твой. Не торгуюсь.', bye: 'Ну и ладно. Пойду к реке.'}
 };
 
 /* ---------- состояние и сохранение ---------- */
@@ -2598,32 +2606,57 @@ function townsfolkRec(seed) {
 }
 function makeQueue(day) {
   const r = rng(G.seed + day * 7919), q = [];
-  const n = 7 + (day % 3) + (G.wake === 'rested' ? 1 : 0) - (G.wake === 'street' ? 1 : 0);   // выспался - лишний покупатель, уснул на улице - на одного меньше
+  const n = 7 + (day % 3) + (G.wake === 'rested' ? 1 : 0) - (G.wake === 'street' || G.wake === 'cold' ? 1 : 0);   // выспался - лишний покупатель, уснул на улице - на одного меньше
   for (let i = 0; i < n; i++) {
     const c = townsfolkRec(Math.floor(r() * 1e6) + 1000);
     const lines = LINES[c.faction];
     const V = G.vitrDay;   // витрина: кого звать завтра и насколько богатого
     if (V && i < 3) { const f = V.value >= 120 ? 'holm' : V.value >= 40 ? (r() < 0.5 ? 'holm' : c.faction) : c.faction; if (f !== c.faction) { const t = townsfolkRec(Math.floor(r() * 1e6) + 5000); if (t.faction === f) Object.assign(c, t); } }
     if ((V && i < 3) || r() < 0.6) {
-      const cat = V && i < 3 ? V.cat : WANTS[c.faction][Math.floor(r() * WANTS[c.faction].length)];
-      const pool = Object.keys(ITEMS).filter(k => ITEMS[k].cat === cat);
-      const ref = ITEMS[pool[Math.floor(r() * pool.length)]].price;
-      c.kind = 'buy'; c.wants = [cat];
-      c.budget = Math.max(5, Math.round(ref * (1.1 + r() * 1.2) * (c.faction === 'holm' ? 1.5 : 1) * (V && i < 3 ? 1 + Math.min(0.6, V.value / 250) : 1)));
+      // покупатель: что он попросит и сколько у него денег, решается, когда он подойдёт к окну, по тому, что есть в лавке (как в оригинале)
+      c.kind = 'buy'; c.rs = Math.floor(r() * 1e9);
+      if (V && i < 3) { c.vcat = V.cat; c.vmul = 1 + Math.min(0.6, V.value / 250); }
       c.line = lines.buy[Math.floor(r() * lines.buy.length)];
-    } else {
-      const ids = Object.keys(ITEMS).filter(k => !ITEMS[k].shop);
-      c.kind = 'sell'; c.lot = [];
-      const n = 1 + (r() < 0.4 ? 1 : 0) + (r() < 0.15 ? 1 : 0), same = r() < 0.5;   // бывает оптовый лот одного товара
-      let id = ids[Math.floor(r() * ids.length)];
-      for (let k = 0; k < n; k++) { if (!same && k) id = ids[Math.floor(r() * ids.length)]; c.lot.push({id, price: Math.max(1, Math.round(ITEMS[id].price * (0.45 + r() * 0.35) * (n > 1 && same ? 0.85 : 1)))}); }
-      c.price = c.lot.reduce((t, o) => t + o.price, 0);
-      c.line = lines.sell[Math.floor(r() * lines.sell.length)];
-    }
+    } else makeSeller(c, r);
     q.push(c);
   }
   if (day === 1) q.unshift(Object.assign({}, TUT.ryapa), Object.assign({}, TUT.savva), Object.assign({}, TUT.drunk));
   return q;
+}
+function makeSeller(c, r) {
+  const lines = LINES[c.faction];
+  const ids = Object.keys(ITEMS).filter(k => !ITEMS[k].shop);
+  c.kind = 'sell'; c.lot = []; delete c.wants; delete c.budget;
+  const n = 1 + (r() < 0.4 ? 1 : 0) + (r() < 0.15 ? 1 : 0), same = r() < 0.5;   // бывает оптовый лот одного товара
+  let id = ids[Math.floor(r() * ids.length)];
+  for (let k = 0; k < n; k++) { if (!same && k) id = ids[Math.floor(r() * ids.length)]; c.lot.push({id, price: Math.max(1, Math.round(ITEMS[id].price * (0.45 + r() * 0.35) * (n > 1 && same ? 0.85 : 1)))}); }
+  c.price = c.lot.reduce((t, o) => t + o.price, 0);
+  c.line = lines.sell[Math.floor(r() * lines.sell.length)];
+}
+// всё, что можно продать прямо сейчас: склад, хранилища, лоток и своё на прилавке (витрина при открытых ставнях не трогается)
+function sellableNow() {
+  const out = [];
+  const add = it => { if (!it.theirs && !it.offer && !ITEMS[it.id].box && CATS[ITEMS[it.id].cat]) out.push(it.id); };
+  for (const it of G.grids.main.items) { add(it); if (it.box) it.box.items.forEach(add); }
+  G.tray.forEach(add); G.counter.items.forEach(add);
+  if (!G.grids.stash.locked) G.grids.stash.items.forEach(add);
+  return out;
+}
+// покупатель у окна: просит то, что у тебя есть, и денег у него хватает хотя бы на одну такую вещь
+function resolveBuyer(c) {
+  if (c.kind !== 'buy' || c.tut || c.wants) return;
+  const r = rng(c.rs || c.seed || 1), have = sellableNow();
+  if (!have.length) { makeSeller(c, r); return; }
+  const wants = WANTS[c.faction] || [];
+  let pool = c.vcat ? have.filter(id => ITEMS[id].cat === c.vcat) : [];
+  if (!pool.length) pool = have.filter(id => wants.includes(ITEMS[id].cat));
+  if (!pool.length || r() < 0.25) pool = have;
+  // бедные чаще просят дешёвое, Холм дорогое
+  pool.sort((a, b) => ITEMS[a].price - ITEMS[b].price);
+  const k = c.faction === 'holm' ? 1 - r() * r() : c.faction === 'podmoste' ? r() * r() : r();
+  const id = pool[Math.min(pool.length - 1, Math.floor(k * pool.length))], ref = ITEMS[id].price;
+  c.wants = [ITEMS[id].cat]; c.target = id;
+  c.budget = Math.max(ref, Math.round(ref * (1.1 + r() * 0.9) * (c.faction === 'holm' ? 1.35 : 1) * (c.vmul || 1)));
 }
 const TF_CACHE = new Map();
 function personOf(c) {
@@ -2848,6 +2881,9 @@ function perform(type, d) {
     case 'go': return goPlace(d);
     case 'pick': return pickPlace(d);
     case 'look': return homeLook(d);
+    case 'stove': return lightStove();
+    case 'kub': return kubyshka(d);
+    case 'cat': return feedCat();
     case 'deal': return deal();
     case 'release': return release();
     case 'tab': return openTab(d);
@@ -2865,7 +2901,7 @@ function toast(msg, ms) {
 function startDay() {
   if (G.phase !== 'morning') return false;
   G.vitrDay = vitrineEffect();
-  G.phase = 'day'; G.clock = G.wake === 'rested' ? 8 * 60 + 30 : 9 * 60; G.queue = makeQueue(G.day);
+  G.phase = 'day'; G.clock = G.wake === 'rested' ? 8 * 60 + 30 : G.wake === 'cold' ? 9 * 60 + 30 : 9 * 60; G.queue = makeQueue(G.day);
   G.log = {earned: 0, spent: 0, sold: 0, bought: 0, served: 0}; G.repDay = {};
   closeDrawer();
   if (G.day === 1 && !G.lessons.day1) setTimeout(() => startLesson('day1'), 50);
@@ -2890,6 +2926,7 @@ function ringBell() {
   if (G.cust) { toast('Сначала закончи с этим.'); return 'ring'; }
   if (!G.queue.length) { toEvening(); return 'ring'; }
   G.cust = G.queue.shift(); scn.arrive = performance.now();
+  resolveBuyer(G.cust);
   setupCustomer(G.cust);
   if (G.cust.kind === 'sell') {   // продавец выкладывает товар на прилавок, если там есть место
     let left = 0;
@@ -3050,6 +3087,10 @@ function clearCounter() { for (const it of G.counter.items.slice()) { detach(it.
 // лавка Гордея ночью: хранилища и полки
 function shopBuy(id) {
   if (drawerKind !== 'gordey') return false;
+  if (id === 'wood') {
+    if (G.coins < 4) { toast('Не хватает монет.'); return false; }
+    G.coins -= 4; G.log.spent += 4; homeState().wood++; sndCoin(); toast('Вязанку отнесут к дому. Дров: ' + homeState().wood + '.'); return true;
+  }
   if (id === 'shelf') {
     const s = SHELVES[G.shelves || 0]; if (!s) return false;
     if (G.coins < s.price) { toast('Не хватает монет.'); return false; }
@@ -3079,7 +3120,46 @@ function vitrineEffect() {
 }
 /* ---------- ночь (этап 4а): карта, часы до рассвета, дом ---------- */
 // Ночь не кончается сама: дорога и дела двигают часы, утро только после сна в кровати дома (требования 3.11, 3.25)
-function nightStart() { G.night = {clock: NIGHT0, at: 'shop', inside: true, pick: 'home'}; }
+function nightStart() { G.night = {clock: NIGHT0, at: 'shop', inside: true, pick: 'home'}; const h = homeState(); h.lit = false; h.fedTonight = false; }
+// дом (этап 4а, часть 2): дрова и печь, кубышка, погреб 3x3, кошка
+function homeState() {
+  if (!G.home) G.home = {wood: 3, lit: false, kub: 0, catFed: 0, cat: false, fedTonight: false, cellar: {w: 3, h: 3, items: []}};
+  return G.home;
+}
+function frostAhead() { return weatherOf(G.day) === 'snow' || weatherOf(G.day + 1) === 'snow'; }
+function lightStove() {
+  const h = homeState();
+  if (G.phase !== 'night' || !G.night || G.night.at !== 'home' || !G.night.inside) return false;
+  if (h.lit) { toast('Печь и так топится.'); return false; }
+  if (h.wood < 1) { toast('Дров нет. Вязанку продаёт Гордей на мельнице.', 2800); return false; }
+  h.wood--; h.lit = true; tone([90, 130, 70], 0.5, 0.05, 'sawtooth');
+  toast('Печь растоплена. Дров осталось: ' + h.wood + '.'); return 'stove';
+}
+function kubyshka(d) {
+  const h = homeState();
+  if (G.phase !== 'night' || !G.night || G.night.at !== 'home' || !G.night.inside) return false;
+  if (d === 'open') { const el = $('kubBox'); if (el) el.scrollIntoView({block: 'nearest'}); return 'open'; }
+  const [op, n0] = String(d).split(':'), n = n0 === 'all' ? (op === 'put' ? G.coins : h.kub) : +n0;
+  if (!n) return false;
+  if (op === 'put') { if (G.coins < n) return false; G.coins -= n; h.kub += n; }
+  else { if (h.kub < n) return false; h.kub -= n; G.coins += n; }
+  sndCoin(); return op;
+}
+// вечером в лавке можно оставить кошке еды: на третий раз она переберётся к герою
+function feedCat() {
+  const h = homeState();
+  if (G.phase !== 'night' || h.cat || h.fedTonight) return false;
+  const food = [];
+  const scan = (gr) => gr.items.forEach(it => { if (ITEMS[it.id].cat === 'food' && !ITEMS[it.id].box) food.push(it); if (it.box) scan(it.box); });
+  scan(G.grids.main); G.tray.forEach(it => { if (ITEMS[it.id].cat === 'food') food.push(it); });
+  if (!food.length) { toast('Еды в лавке нет. Кошке нечего оставить.'); return false; }
+  food.sort((a, b) => ITEMS[a.id].price - ITEMS[b.id].price);
+  const it = food[0]; detach(it.u); const ti = G.tray.indexOf(it); if (ti >= 0) G.tray.splice(ti, 1);
+  h.fedTonight = true; h.catFed++;
+  if (h.catFed >= 3) { h.cat = true; toast('Кошка доела и пошла за тобой. Теперь она живёт у тебя.', 3200); }
+  else toast(ITEMS[it.id].name + ' на крыльце. Кошка подходит, но в руки не даётся.', 2800);
+  return 'cat';
+}
 function sceneMode() {
   if (G.phase !== 'night' || !G.night) return 'shop';
   if (scn.walk) return 'map';
@@ -3129,14 +3209,14 @@ function goPlace(id) {
   openDrawer(locDrawer()); afterEnter(id, scn.walk.dur);
   return id;
 }
-function afterEnter(id, wait) { if (id === 'gordey' && !G.lessons.gordey && !sandbox) setTimeout(() => startLesson('gordey'), wait + 150); }
+function afterEnter(id, wait) {
+  if (id === 'home' && G.day >= 2 && !G.lessons.home && !sandbox) setTimeout(() => { if (!L.id && sceneMode() === 'home') startLesson('home'); }, wait + 150); if (id === 'gordey' && !G.lessons.gordey && !sandbox) setTimeout(() => startLesson('gordey'), wait + 150); }
 // рассвет застал героя не дома: он засыпает где стоит
 function fallAsleep() { if (G.phase !== 'night' || !G.night) return; sleep('street'); save(); renderUI(); }
 const HOME_LOOK = {
-  stove: 'Печь протоплена с вечера, угли ещё тлеют. Горшок на ней пустой.',
-  window: 'Из окна виден Кривой мост: четыре фонаря на парапете и излом посередине. Вода под сваями шуршит.',
-  cellar: 'Погреб под крышкой с кольцом. Сыро и пусто, пахнет землёй. Разберёшь его потом.',
-  board: 'Половица скрипит и ходит под ногой. Под ней пусто, а место для кубышки хорошее.',
+  window: () => (G.whisper || 0) >= 25 ? 'У парапета стоят люди и смотрят в воду. Не двигаются. Ночью так не стоят.' : 'Из окна виден Кривой мост: четыре фонаря на парапете и излом посередине. Вода под сваями шуршит.',
+  cellar: 'Погреб под крышкой с кольцом. Еда тут лежит вдвое дольше. Носить вещи из лавки можно будет в сумке, когда научишься собираться в дорогу.',
+  stove2: 'Печь топится. Горшок на ней пустой, ночные рецепты на печи будут позже.',
   shelf: 'Полка находок. Ржавый шлем с Сорочьего поля, медная пряжка, банка с ряской. Место ещё есть.',
   calendar: () => { const nd = [3, 6, 9].find(d => d >= G.day); return 'Календарь на гвозде. Сегодня день ' + G.day + '. ' + (G.bought ? 'Лавка выкуплена.' : nd ? 'Аренда ' + RENT[nd] + (nd === G.day ? ' сегодня, утром придёт Филат.' : ' на ' + nd + '-й день.') : 'Аренды больше нет.'); }
 };
@@ -3148,6 +3228,8 @@ function homeTap(z) {
   if (z === 'bed') return act('sleep', 'bed');
   if (z === 'door') return act('out');
   if (z === 'table') { toast('На столе записки Наставника, письма и счета.'); return act('tab', 'notes'); }
+  if (z === 'stove') return homeState().lit ? act('look', 'stove2') : act('stove');
+  if (z === 'board') return act('kub', 'open');
   return act('look', z);
 }
 function endDay() {
@@ -3159,13 +3241,19 @@ function sleep(kind) {
   const N = G.night;
   if (kind !== 'street' && N && !(N.at === 'home' && N.inside)) { toast('Спать идут домой, в свою кровать.'); return false; }
   const rent = !G.bought && RENT[G.day];
+  const H = homeState(); G.lost = [];
   if (rent) {
+    if (G.coins < rent && G.coins + H.kub >= rent) { const take = rent - G.coins; H.kub -= take; G.coins += take; G.lost.push('на аренду взято из кубышки ' + take); }
     if (G.coins < rent) { G.coins -= rent; return endGame('lost'); }
     G.coins -= rent;
   }
   if (G.day >= 10) return endGame(G.bought ? 'owned' : 'lost');
-  G.wake = kind === 'street' ? 'street' : (N && N.clock <= 25 * 60 ? 'rested' : 'bed');
+  G.wake = kind === 'street' ? 'street' : (frostAhead() && !H.lit) ? 'cold' : (N && N.clock <= 25 * 60 ? 'rested' : 'bed');
   G.stolen = []; G.night = null; scn.walk = null;
+  // без кошки крысы грызут еду на складе (в сундуке и ящике не достают)
+  if (!H.cat && Math.random() < 0.2) { const f = G.grids.main.items.filter(i => ITEMS[i.id].cat === 'food'); if (f.length) { const it = f[Math.floor(Math.random() * f.length)]; detach(it.u); G.lost.push('крысы сгрызли: ' + ITEMS[it.id].name.toLowerCase()); } }
+  // кража из дома редкая и только при плохом Подмостье
+  if (H.kub > 0 && G.rep.podmoste <= -30 && Math.random() < 0.1) { const n = Math.ceil(H.kub * 0.3); H.kub -= n; G.stolen.push(n + ' монет из кубышки'); }
   for (const it of G.tray.slice()) if (Math.random() < (G.wake === 'street' ? 0.6 : 0.35)) { G.tray.splice(G.tray.indexOf(it), 1); G.stolen.push(ITEMS[it.id].name + ' из лотка'); }
   G.day++; G.phase = 'morning'; G.clock = 8 * 60;
   closeDrawer(); openDrawer('morning');
@@ -3242,7 +3330,7 @@ function renderCustomer() {
     $('cInfo').innerHTML = '<span class="dim">Продаёт ' + all.length + ' шт., обычно за ' + usual + '</span>' +
       '<span class="budget"><span class="dim">Просит</span><span class="num">' + all.reduce((t, i) => t + (i.offer || 0), 0) + '</span></span>';
   } else {
-    $('cInfo').innerHTML = '<span class="dim">Хочет:</span>' + c.wants.map(w => '<span class="chip">' + CATS[w] + '</span>').join('') +
+    $('cInfo').innerHTML = '<span class="dim">Хочет:</span>' + c.wants.map(w => '<span class="chip">' + CATS[w] + '</span>').join('') + (c.target ? '<span class="dim">присмотрел: ' + esc(ITEMS[c.target].name.toLowerCase()) + '</span>' : '') +
       '<span class="budget"><span class="dim">В кошеле</span><span class="num">' + c.budget + '</span></span>';
   }
   // мешок клиента: у покупателя видно, сколько ещё влезет, у продавца там то, что не легло на прилавок
@@ -3256,7 +3344,7 @@ function nightPanel() {
     const id = N.pick, p = PLACES[id]; if (!p) return 'Ночь. Выбери, куда идти.';
     const lock = placeLock(id), min = id === N.at ? 0 : travelMin(N.at, id);
     return '<b class="px" style="color:var(--text)">' + p.name + '</b> <span>' + esc(p.d) + '</span><br>' +
-      (id === N.at ? 'Ты здесь.' : lock ? esc(lock) : 'Дорога ' + min + ' мин, будешь на месте в ' + clockStr((N.clock + min) % 1440) + '.' + (N.clock + min >= DAWN ? ' <span class="late">Это уже рассвет.</span>' : ''));
+      (id === N.at ? 'Ты здесь.' : lock ? esc(lock) : (min ? 'Дорога ' + min + ' мин, будешь на месте в ' : 'Домой ноги несут сами, будешь там в ') + clockStr((N.clock + min) % 1440) + '.' + (N.clock + min >= DAWN ? ' <span class="late">Это уже рассвет.</span>' : ''));
   }
   if (N.at === 'home') return 'Дома. Печь потрескивает, ' + (scn.wx === 'rain' ? 'по крыше стучит дождь.' : scn.wx === 'snow' ? 'за окном валит снег.' : 'под сваями плещет вода.');
   if (N.at === 'gordey') return 'Мельница скрипит колесом. Гордей сидит в темноте, ему свет не нужен.';
@@ -3341,6 +3429,7 @@ function fillDrawer() {
     const sh = SHELVES[G.shelves || 0];
     b.innerHTML = '<h3>Старая мельница, лавка Гордея</h3><p class="dim">Пахнет маслом и стружкой. Гордей не видит, но слышит, как ты считаешь монеты.</p><div class="shop" id="shopList">' +
       ['sack', 'crate', 'chest'].map(id => '<div class="sh"><span class="ic" data-ic="' + id + '"></span><span class="tx"><b>' + ITEMS[id].name + '</b><br><span class="dim">снаружи ' + ITEMS[id].w + 'x' + ITEMS[id].h + ', внутри ' + ITEMS[id].box.w + 'x' + ITEMS[id].box.h + (ITEMS[id].box.hidden ? ', стража не найдёт' : '') + '</span></span><button class="px" data-buy="' + id + '"' + (G.coins < ITEMS[id].price ? ' disabled' : '') + '>' + ITEMS[id].price + '</button></div>').join('') +
+      '<div class="sh"><span class="ic"></span><span class="tx"><b>Вязанка дров</b><br><span class="dim">для печи дома, сейчас ' + homeState().wood + ' шт.</span></span><button class="px" data-buy="wood"' + (G.coins < 4 ? ' disabled' : '') + '>4</button></div>' +
       (sh ? '<div class="sh"><span class="ic"></span><span class="tx"><b>' + sh.name + '</b><br><span class="dim">' + sh.d + '</span></span><button class="px" data-buy="shelf"' + (G.coins < sh.price ? ' disabled' : '') + '>' + sh.price + '</button></div>' : '') +
       '</div><div class="btnRow"><button class="px on" id="bHome">Уйти с мельницы<kbd>Backspace</kbd></button></div>';
     b.querySelectorAll('[data-ic]').forEach(e => e.appendChild(scaled(itemArt(e.dataset.ic, 0), 2)));
@@ -3371,6 +3460,8 @@ function fillDrawer() {
     const nd = [3, 6, 9].find(d => d >= G.day);
     b.innerHTML = '<h3>Утро, день ' + G.day + '</h3>' +
       '<p>' + (G.stolen.length ? 'Ночью украли: ' + G.stolen.map(esc).join(', ') + '.' : 'Ночью ничего не пропало.') + '</p>' +
+      (G.wake === 'cold' ? '<p style="color:#d9543f">Ночью ударил мороз, а печь не топлена. Продрог, встал поздно: откроешься в половине десятого, и покупателем меньше.</p>' : '') +
+      ((G.lost || []).length ? '<p>' + G.lost.map(esc).join('. ').replace(/^./, c => c.toUpperCase()) + '.</p>' : '') +
       (G.wake === 'rested' ? '<p>Выспался дома: откроешься на полчаса раньше, и подойдёт лишний покупатель.</p>' : G.wake === 'street' ? '<p style="color:#d9543f">Рассвет застал тебя в дороге, уснул под чужим забором. Встал разбитым: сегодня на покупателя меньше, а лавка ночью стояла без пригляда.</p>' : '') +
       (rd.length ? '<p>Вчера: ' + rd.map(f => FACTIONS[f].name + ' ' + (G.repDay[f] > 0 ? '+' : '') + G.repDay[f]).join(', ') + '.</p>' : '') +
       '<div class="news"><b>МОСТОВОЙ ЛИСТОК</b>' + news.map(n => '<p>' + esc(n) + '</p>').join('') + '</div>' +
@@ -3390,8 +3481,10 @@ function fillDrawer() {
       (rent && G.coins < rent ? '<p style="color:#d9543f">На аренду не хватает. Утром лавку заберут.</p>' : '') +
       '<p class="dim">' + (G.night ? nightClockLine() : '') + (G.day === 1 ? ' Сегодня только домой.' : '') + '</p>' +
       '<div class="btnRow">' + (bp ? '<button class="px" id="bBuy"' + (G.coins < bp ? ' disabled' : '') + '>Выкупить лавку, ' + bp + '</button>' : '') +
+      (!homeState().cat && !homeState().fedTonight && G.night ? '<button class="px" id="bCat">Оставить кошке еды</button>' : '') +
       '<button class="px on" id="bOut">Выйти в ночь<kbd>Enter</kbd></button></div>';
     $('bOut').onclick = () => act('out');
+    if ($('bCat')) $('bCat').onclick = () => act('cat');
     if ($('bBuy')) $('bBuy').onclick = () => act('buyout');
   } else if (k === 'map') {
     const N = G.night;
@@ -3399,7 +3492,7 @@ function fillDrawer() {
       const p = PLACES[id], here = id === N.at, lock = placeLock(id), min = here ? 0 : travelMin(N.at, id), late = N.clock + min >= DAWN;
       const btn = here ? (p.inside ? '<button class="px on" data-go="' + id + '">Войти</button>' : '') :
         lock ? '<button class="px" disabled>' + (p.open > G.day ? 'с ' + p.open + '-го дня' : 'закрыто') + '</button>' :
-        '<button class="px' + (N.pick === id ? ' on' : '') + '" data-go="' + id + '">' + min + ' мин</button>';
+        '<button class="px' + (N.pick === id ? ' on' : '') + '" data-go="' + id + '">' + (min ? min + ' мин' : 'сразу') + '</button>';
       return '<div class="pl' + (N.pick === id ? ' sel' : '') + '" data-pick="' + id + '"><span class="tx"><b>' + p.name + '</b>' + (here ? ' <span class="dim">- ты здесь</span>' : '') +
         '<br><span class="dim">' + esc(lock && !here ? lock : p.d) + '</span>' + (late && !here && !lock ? ' <span class="late">К рассвету не успеешь.</span>' : '') + '</span>' + btn + '</div>';
     }).join('') + '</div>' + (LAY.pc ? '<p class="dim">Стрелки выбирают место, Enter - идти.</p>' : '');
@@ -3409,10 +3502,20 @@ function fillDrawer() {
     const early = G.night.clock <= 25 * 60;
     b.innerHTML = '<h3>Дом на сваях</h3><p class="dim">' + nightClockLine() + '</p>' +
       '<p>' + (early ? 'Если лечь до часу ночи, выспишься: утром откроешься на полчаса раньше и придёт лишний покупатель.' : 'Уже за полночь. Выспаться не выйдет, но утро будет обычное.') + '</p>' +
-      '<p class="dim">Печь, стол, окно, погреб, половица, календарь и полка находок: нажми, чтобы посмотреть.</p>' +
+      (() => { const h = homeState(), frost = frostAhead();
+        return '<div class="rows"><div><span>Печь' + (frost ? ' <span class="late">к утру мороз</span>' : '') + '</span><span>' + (h.lit ? 'топится' : '<button class="px" id="bStove"' + (h.wood ? '' : ' disabled') + '>Растопить, дров ' + h.wood + '</button>') + '</span></div>' +
+          '<div id="kubBox"><span>Кубышка под половицей</span><span class="num">' + h.kub + '</span></div></div>' +
+          '<div class="btnRow inl"><button class="px" data-kub="put:10"' + (G.coins < 10 ? ' disabled' : '') + '>Спрятать 10</button><button class="px" data-kub="put:all"' + (G.coins ? '' : ' disabled') + '>Спрятать всё</button><button class="px" data-kub="take:all"' + (h.kub ? '' : ' disabled') + '>Забрать всё</button></div>' +
+          '<p class="dim">Деньги в кубышке не пропадут при краже в лавке и при обыске Стражи, взять их можно только ночью дома. Не хватит на аренду - доберут из кубышки.</p>' +
+          '<p>' + (h.cat ? 'Кошка живёт у тебя и спит на одеяле. Крысы склад не трогают.' : 'Без кошки крысы по ночам грызут еду на складе. Кошку из-под моста можно приручить: оставляй ей еду вечером в лавке' + (h.catFed ? ' (уже ' + h.catFed + ' из 3)' : '') + '.') + '</p>' +
+          '<div class="ghead"><h3>Погреб 3x3</h3><span>еда лежит вдвое дольше</span></div><div class="gbox" id="cellarBox"></div>' +
+          '<p class="dim">Окно, стол, календарь и полка находок: нажми в сцене, чтобы посмотреть.</p>'; })() +
       '<div class="btnRow"><button class="px" id="bOutH">На улицу<kbd>Backspace</kbd></button><button class="px on" id="bBed">Лечь спать<kbd>Enter</kbd></button></div>';
     $('bOutH').onclick = () => act('out');
     $('bBed').onclick = () => act('sleep', 'bed');
+    if ($('bStove')) $('bStove').onclick = () => act('stove');
+    b.querySelectorAll('[data-kub]').forEach(x => x.onclick = () => act('kub', x.dataset.kub));
+    $('cellarBox').appendChild(gridEl('cellar', homeState().cellar, 'stash', cellK('small')));
   }
 }
 
@@ -3804,7 +3907,7 @@ const LESSONS = {
       {say: 'Ещё раз.', target: T.bell, wait: 'bell', check: r => r === 'cust', wrong: 'Колокольчик.'},
       {say: 'Этот продаёт. Плотва идёт по шесть, а он просит три. Бери.', target: T.deal, also: 'cust', wait: 'deal'},
       {say: 'Звони.', target: T.bell, wait: 'bell', check: r => r === 'cust', wrong: 'Колокольчик.'},
-      {say: () => 'Не всякий, кто подошёл, покупатель. Отпусти его.' + (LAY.pc ? ' Или Backspace.' : ''), target: T.release, wait: 'release', wrong: 'Отпусти. Кнопка внизу.'},
+      {say: () => 'Фонарь идёт по тридцать восемь, а он просит втрое. Не всякая цена честная. Отпусти его.' + (LAY.pc ? ' Или Backspace.' : ''), target: T.release, wait: 'release', wrong: 'Отпусти. Кнопка внизу.'},
       {say: 'Дальше сам. Я постою до вечера.', wait: 'next', btn: 'Хорошо'}
     ]},
   day2: {title: 'Склад и витрина', note: 'Склад маленький, думай, что куда кладёшь. Вещь тащи пальцем, двойной тап поворачивает. Мешки и сундуки сами занимают место, зато внутри их больше. Что не влезло, лежит в лотке у прилавка, оттуда утащат первым. Что поставишь на витрину, за тем завтра и придут: дешёвое зовёт бедных, дорогое зовёт Холм.',
@@ -3828,12 +3931,20 @@ const LESSONS = {
   night: {title: 'Ночь и дом', note: 'Ночь идёт по часам, с девяти вечера до пяти утра, и сама не кончается. Дорога и всякое дело едят время. Утро наступит, только когда ляжешь дома в кровать: ляжешь до часу - выспишься, не дойдёшь до рассвета - уснёшь где стоишь, и день будет скверный.',
     steps: [
       {say: 'Это Кривомост ночью. Пристани, мельница, поле за стеной. Пока темно, город твой.', wait: 'next', enter: () => { G.night.pick = 'home'; openDrawer('map'); }},
-      {say: 'Часы ночи наверху. С девяти вечера до пяти утра. Дорога и всякое дело едят время.', target: {el: 'stPhase'}, wait: 'next'},
+      {say: 'Часы ночи наверху. С девяти вечера до пяти утра. Дорога и всякое дело едят время, только домой ноги несут сами.', target: {el: 'stPhase'}, wait: 'next'},
       {say: 'Сама ночь не кончится. Утро будет, когда ляжешь в свою кровать. Не дойдёшь до рассвета - уснёшь где стоишь, и день будет скверный.', wait: 'next'},
       {say: () => 'Твой дом - каморка на сваях, в двух шагах от моста. Иди домой.' + (LAY.pc ? ' Клик по дому или Enter.' : ' Нажми на дом.'), target: {scene: 'p_home'}, also: () => document.querySelector('[data-pick="home"]'),
         wait: 'go', check: (r, d) => d === 'home', allow: ['pick'], enter: () => { G.night.pick = 'home'; }, wrong: 'Домой. Он ниже лавки, у самой воды.'},
       {say: 'Печь, стол с записками, погреб, половица. Потом разберёшься, что тут к чему.', wait: 'next'},
       {say: () => 'Ляжешь до часу ночи - выспишься и откроешься раньше. Ложись.' + (LAY.pc ? ' Клик по кровати или Enter.' : ' Нажми на кровать.'), target: {scene: 'h_bed'}, wait: 'sleep', wrong: 'Кровать. Справа, под полкой.'}
+    ]},
+  home: {title: 'Дом: печь, кубышка, кошка', note: 'В мороз топи печь, в холодной каморке проспишь. Под половицей кубышка: деньги там не украдут из лавки и не найдёт Стража, брать их можно только ночью дома. Кошке оставляй еду вечером в лавке, переберётся к тебе - крысы перестанут грызть товар. Погреб держит еду дольше.',
+    steps: [
+      {say: 'Зашёл посмотреть, как устроился. Дом не только для сна.', wait: 'next'},
+      {say: () => 'Печь растопи. Если к утру мороз, в холодной каморке проспишь и откроешься поздно. Дрова продаёт Гордей.', target: {scene: 'h_stove'}, wait: 'stove', wrong: 'Печь. Слева, белая.', skip: () => homeState().lit || !homeState().wood},
+      {say: 'Половица у стола ходит. Под ней кубышка: что там лежит, не украдут из лавки и не найдёт Стража. Брать только ночью и только дома.', target: {scene: 'h_board'}, wait: 'kub', check: (r, d) => d === 'open', wrong: 'Половица. На полу у стола.'},
+      {say: 'Кошка из-под моста ходит голодная. Оставляй ей еду вечером в лавке, глядишь, переберётся к тебе. С ней крысы товар не тронут.', wait: 'next'},
+      {say: 'Погреб пока пустой. Вещи сюда носят в сумке, когда научишься собираться в дорогу. Всё, отдыхай.', wait: 'next', btn: 'Понял'}
     ]},
   day1eve: {title: 'Первая торговля, вечер', steps: [
     {say: () => 'Хватит на сегодня. Закрывай.' + (LAY.pc ? ' Клавиша S.' : ''), target: T.shutter, wait: 'shutter', wrong: 'Ставни.'},
@@ -4144,7 +4255,7 @@ scn.shut = scn.shutTarget = G.phase === 'day' ? G.shut : 0;
 renderUI();
 showTitle();
 requestAnimationFrame(frame);
-window.__game = {get G() { return G; }, act, sceneMode, PLACES, travelMin, fallAsleep, renderMap, renderHome, nightCv, L, LESSONS, layout, startLesson, dealInfo, LAY, scene: sceneLogical, scn, ITEMS, setWeather: w => { scn.wxForce = w || null; }};
+window.__game = {get G() { return G; }, act, scn, homeState, sellableNow, sceneMode, PLACES, travelMin, fallAsleep, renderMap, renderHome, nightCv, L, LESSONS, layout, startLesson, dealInfo, LAY, scene: sceneLogical, scn, ITEMS, setWeather: w => { scn.wxForce = w || null; }};
 </script>
 </body>
 </html>
