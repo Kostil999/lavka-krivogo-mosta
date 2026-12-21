@@ -168,6 +168,8 @@ kbd{display:none;font-family:"PT Sans",sans-serif;font-size:.72rem;font-weight:7
 .btnRow button{flex:1 1 auto}
 #drawerBody .btnRow{position:sticky;bottom:0;background:var(--panel);padding:.4rem 0 .2rem;margin-bottom:0}
 #drawerBody .btnRow.inl{position:static;background:none}
+.pockets{display:flex;gap:.8rem;align-items:flex-end;margin:.2rem 0 .4rem}.pockets .grid{border:2px dashed #6e4428}.pockets small{display:block;color:var(--dim);font-size:.8rem}
+.bagpick .pl .ic{display:inline-block;min-width:36px}
 .repRow{margin:.35rem 0 .6rem}
 .repRow .top{display:flex;justify-content:space-between;font-size:.9rem}
 .bar{position:relative;height:12px;background:#1a1622;border:2px solid #3a2546;margin-top:.2rem}
@@ -1858,10 +1860,10 @@ const PLACES = {
   gordey: {name: 'Мельница Гордея', label: 'МЕЛЬНИЦА ГОРДЕЯ', x: 126, y: 24, open: 2, inside: true, d: 'Мешки, сундуки, полки для склада.', path: [[84, 81], [91, 81], [102, 78], [113, 81], [122, 80], [124, 66], [125, 48], [126, 34], [126, 24]]},
   fair: {name: 'Ночная ярмарка', label: 'НОЧНАЯ ЯРМАРКА', x: 95, y: 57, open: 2, soon: true, d: 'Пристани: разносчики, лодочники, сырьё и слухи.', path: [[84, 81], [87, 72], [92, 64], [95, 57]]},
   teni: {name: 'Ряд Теней', label: 'РЯД ТЕНЕЙ', x: 76, y: 46, open: 3, soon: true, teni: 0, d: 'За ярмаркой, где фонари лиловые. Краденое и запретное.', path: [[84, 81], [87, 72], [92, 64], [95, 57], [86, 51], [76, 46]]},
-  field: {name: 'Сорочье поле', label: 'СОРОЧЬЕ ПОЛЕ', x: 18, y: 17, open: 2, soon: true, far: 60, d: 'Старое поле битвы. Ржавое железо и реликвии. Мародёры.', path: [[84, 81], [72, 73], [60, 64], [54, 48], [46, 34], [31, 24], [18, 17]]},
-  posad: {name: 'Глухой посад', label: 'ГЛУХОЙ ПОСАД', x: 28, y: 70, open: 3, soon: true, far: 20, d: 'Сгоревшая слобода за стеной. Механизмы и бумаги. Обвалы.', path: [[84, 81], [72, 73], [60, 68], [46, 68], [28, 70]]},
-  zavod: {name: 'Гнилая заводь', label: 'ГНИЛАЯ ЗАВОДЬ', x: 60, y: 128, open: 2, soon: true, far: 10, d: 'Старица ниже Подмостья. Утопленное добро, бывает тёплое.', path: [[84, 81], [80, 90], [74, 104], [67, 117], [60, 128]]},
-  boloto: {name: 'Ветляные болота', label: 'ВЕТЛЯНЫЕ БОЛОТА', x: 26, y: 142, open: 3, soon: true, far: 30, d: 'Топь ниже заводи. Травы, грибы, болотная руда. Лихоманка.', path: [[84, 81], [80, 90], [74, 104], [67, 117], [50, 131], [38, 139], [26, 142]]}
+  field: {name: 'Сорочье поле', label: 'СОРОЧЬЕ ПОЛЕ', x: 18, y: 17, open: 2, inside: true, far: 60, d: 'Старое поле битвы. Ржавое железо и реликвии. Мародёры.', path: [[84, 81], [72, 73], [60, 64], [54, 48], [46, 34], [31, 24], [18, 17]]},
+  posad: {name: 'Глухой посад', label: 'ГЛУХОЙ ПОСАД', x: 28, y: 70, open: 3, inside: true, far: 20, d: 'Сгоревшая слобода за стеной. Механизмы и бумаги. Обвалы.', path: [[84, 81], [72, 73], [60, 68], [46, 68], [28, 70]]},
+  zavod: {name: 'Гнилая заводь', label: 'ГНИЛАЯ ЗАВОДЬ', x: 60, y: 128, open: 2, inside: true, far: 10, d: 'Старица ниже Подмостья. Утопленное добро, бывает тёплое.', path: [[84, 81], [80, 90], [74, 104], [67, 117], [60, 128]]},
+  boloto: {name: 'Ветляные болота', label: 'ВЕТЛЯНЫЕ БОЛОТА', x: 26, y: 142, open: 3, inside: true, far: 30, d: 'Топь ниже заводи. Травы, грибы, болотная руда. Лихоманка.', path: [[84, 81], [80, 90], [74, 104], [67, 117], [50, 131], [38, 139], [26, 142]]}
 };
 const PLACE_ORDER = ['home', 'shop', 'gordey', 'fair', 'teni', 'field', 'posad', 'zavod', 'boloto'];
 SP.heroMap = [S('heroMap0', ['.11..', '1qq1.', '1Sq1.', '1qq1y', '1qq1k', '1qq11', '.1q1.', '.1.1.']),
@@ -2278,6 +2280,169 @@ function renderHome(t) {
   if (lit) for (let k = 0; k < 3; k++) { const ph = (t / 900 + k / 3) % 1; if (ph < 0.7) P(20 + k * 5 + Math.round(Math.sin(ph * 9 + k) * 2), Math.round(98 - ph * 16), ph < 0.35 ? 'y' : 'k'); }
 }
 
+/* ---------- сцена вылазки: участок под фонарём ---------- */
+let digBase = null, digKey = '';
+function drawDigBase(c, LW, ox, id) {
+  const R = RAIDS[id], wx = weatherOf(G.day), r = rng(id.length * 977 + 13);
+  const P = (x, y, ch) => px(c, x, y, ch);
+  // небо полосами без зерна, звёзды, луна за облаком
+  for (let y = 0; y < 60; y++) for (let x = 0; x < LW; x++) P(x, y, y < 16 ? '0' : y < 36 ? '1' : 'n');
+  for (const y of [16, 36]) for (let x = 0; x < LW; x++) if (x % 2) P(x, y, y < 20 ? '0' : '1');
+  if (wx !== 'fog' && wx !== 'rain') for (let k = 0; k < 26; k++) P(Math.floor(r() * LW), Math.floor(r() * 34), r() < 0.3 ? 'B' : 'b');
+  if (wx === 'clear' || wx === 'snow') { for (let y = -4; y <= 4; y++) for (let x = -4; x <= 4; x++) if (x * x + y * y <= 17) P(LW - 34 + x, 14 + y, x + y < -2 ? 'x' : 't'); P(LW - 35, 13, 'Q'); P(LW - 33, 16, 'Q'); }
+  // дальний план своего места
+  const hz = (x) => 50 + Math.round(Math.sin(x / 23) * 2 + Math.sin(x / 7) * 0.7);
+  for (let x = 0; x < LW; x++) for (let y = hz(x); y < 62; y++) P(x, y, '2');
+  const X = x => x + ox;
+  if (id === 'field') {   // холмы, кресты, сломанные копья, сухое дерево с воронами
+    for (const [x, h] of [[12, 9], [40, 6], [70, 8], [118, 7], [150, 10], [-10, 6], [190, 8]]) { for (let y = 0; y < h; y++) P(X(x), 50 - y, '1'); P(X(x) - 2, 50 - h + 2, '1'); P(X(x) - 1, 50 - h + 2, '1'); P(X(x) + 1, 50 - h + 2, '1'); P(X(x) + 2, 50 - h + 2, '1'); }
+    for (const x of [28, 55, 96, 136, 166]) seg((xx, yy, ch) => P(xx, yy, ch), X(x), 52, X(x) + 3, 40, '1');
+    for (let y = 30; y < 52; y++) { P(X(84), y, '1'); if (y < 38) P(X(85), y, '1'); }
+    seg((x, y, ch) => P(x, y, ch), X(84), 38, X(76), 30, '1'); seg((x, y, ch) => P(x, y, ch), X(85), 35, X(94), 28, '1'); seg((x, y, ch) => P(x, y, ch), X(80), 34, X(78), 27, '1');
+    for (const [x, y] of [[77, 29], [93, 27], [80, 33]]) { P(X(x), y - 1, '0'); P(X(x) + 1, y - 1, '0'); P(X(x) - 1, y - 2, '0'); }
+  } else if (id === 'posad') {   // обгорелые стены с проёмами и печные трубы
+    for (const [x, w, h] of [[-6, 26, 16], [30, 20, 22], [62, 30, 12], [104, 18, 26], [130, 34, 15], [170, 24, 19]]) {
+      for (let y = 52 - h; y < 52; y++) for (let xx = x; xx < x + w; xx++) { const top = 52 - h + Math.round(hash(xx, 1, 71) * 4); if (y < top) continue; const hole = (xx - x) % 9 > 3 && (xx - x) % 9 < 7 && y > 52 - h + 5 && y < 52 - h + 11; if (!hole) P(X(xx), y, (xx + y) % 7 === 0 ? '2' : '1'); }
+    }
+    for (const x of [40, 112, 150]) for (let y = 18; y < 52; y++) { P(X(x), y, '1'); P(X(x) + 1, y, '1'); P(X(x) + 2, y, y % 4 ? '1' : '2'); }
+  } else if (id === 'zavod') {   // вода старицы, камыш, полузатопленная лодка
+    for (let y = 44; y < 62; y++) for (let x = 0; x < LW; x++) P(x, y, y < 48 ? 'n' : (x + y) % 9 ? 'n' : 'j');
+    for (let x = X(58); x < X(96); x++) { const yy = 50 + Math.round(Math.abs(x - X(77)) / 8); P(x, yy, 'w'); P(x, yy - 1, x % 4 ? 'W' : 'w'); }
+    seg((x, y, ch) => P(x, y, ch), X(70), 47, X(66), 30, 'w');
+    for (let k = 0; k < 40; k++) { const x = Math.floor(r() * LW), h = 6 + Math.floor(r() * 9); for (let y = 0; y < h; y++) P(x, 58 - y, y > h - 3 ? 'u' : 'g'); }
+  } else {   // ивы над топью, полоса тумана
+    for (const [x, s] of [[14, 1], [58, 1.3], [104, 0.9], [150, 1.2], [-20, 1], [186, 1]]) {
+      for (let y = 30; y < 54; y++) { P(X(x), y, 'g'); P(X(x) + 1, y, 'g'); }
+      for (let k = -14 * s; k < 14 * s; k++) { const top = 24 + Math.round(Math.abs(k) / 3); for (let y = top; y < top + 10 + Math.abs(k) % 5 * 2; y++) if ((k + y) % 2 || y < top + 3) P(X(x) + Math.round(k), y, 'g'); }
+    }
+    for (let y = 47; y < 58; y++) for (let x = 0; x < LW; x++) if (hash(x >> 4, y, 5) < (y < 51 ? 0.3 : 0.6)) P(x, y, 'q');
+  }
+  // земля: основа места крупными пятнами, без мелкого зерна
+  const [g0, g1] = R.ground;
+  for (let y = 56; y < H; y++) for (let x = 0; x < LW; x++) {
+    const v = Math.sin(x / 13 + Math.sin(y / 9) * 1.7) + Math.sin(y / 7 + x / 31);
+    P(x, y, y < 58 ? '2' : v > 1.1 ? g1 : g0);
+  }
+  for (let k = 0; k < 60; k++) { const x = Math.floor(r() * LW), y = 60 + Math.floor(r() * 98); P(x, y, R.acc); if (id !== 'posad') P(x, y - 1, R.acc); }
+  if (wx === 'snow') for (let y = 58; y < H; y++) for (let x = 0; x < LW; x++) { const v = Math.sin(x / 11 + 2) + Math.sin(y / 6 + x / 23); if (v < -0.7) P(x, y, v < -1.2 ? 't' : 'Q'); }
+  // рамка участка: колышки и бечёвка
+  const x0 = DIG.x + ox, y0 = DIG.y, x1 = x0 + DIG.cols * DIG.cw, y1 = y0 + DIG.rows * DIG.ch;
+  for (let x = x0 - 2; x <= x1 + 1; x++) { P(x, y0 - 2, x % 3 ? 'h' : 'u'); P(x, y1 + 1, x % 3 ? 'h' : 'u'); }
+  for (let y = y0 - 2; y <= y1 + 1; y++) { P(x0 - 2, y, y % 3 ? 'h' : 'u'); P(x1 + 1, y, y % 3 ? 'h' : 'u'); }
+  for (const [x, y] of [[x0 - 2, y0 - 2], [x1 + 1, y0 - 2], [x0 - 2, y1 + 1], [x1 + 1, y1 + 1]]) for (let k = -4; k < 2; k++) { P(x, y + k, 'o'); P(x + 1, y + k, 'W'); }
+}
+// куча над клеткой, ямка, находка в ямке
+function digCell(c, ox, i, cell, R, t, hover) {
+  const cx = DIG.x + ox + (i % DIG.cols) * DIG.cw, cy = DIG.y + Math.floor(i / DIG.cols) * DIG.ch, P = (x, y, ch) => px(c, x, y, ch);
+  const [m0, m1, m2] = R.mound, s0 = m0, s2 = m1;
+  if (!cell.s) {
+    for (let y = 2; y < DIG.ch - 1; y++) for (let x = 1; x < DIG.cw - 1; x++) {
+      const dx = (x - DIG.cw / 2) / (DIG.cw / 2 - 1), dy = (y - DIG.ch * 0.62) / (DIG.ch * 0.5); if (dx * dx + dy * dy > 1) continue;
+      const hl = (dx + 0.3) ** 2 + (dy + 0.35) ** 2, sh = dx + dy;
+      P(cx + x, cy + y, dy > 0.72 || sh > 0.95 ? m0 : hl < 0.16 ? m2 : m1);
+    }
+    // мелочь по местам: стебли, кирпичи, ракушки, кочки
+    const v = hash(i, 3, 17);
+    if (R === RAIDS.field) { P(cx + 6, cy + 4, 'l'); P(cx + 6, cy + 3, 'L'); P(cx + 14, cy + 5, 'u'); P(cx + 15, cy + 4, 'h'); }
+    else if (R === RAIDS.posad) { for (let x = 5; x < 9; x++) { P(cx + x + (v < 0.5 ? 7 : 0), cy + 6, 'R'); P(cx + x + (v < 0.5 ? 7 : 0), cy + 7, 'r'); } }
+    else if (R === RAIDS.zavod) { P(cx + 8, cy + 9, 'j'); P(cx + 9, cy + 9, 'b'); if (v < 0.5) { P(cx + 14, cy + 6, 't'); P(cx + 15, cy + 6, 'Q'); } }
+    else { P(cx + 7, cy + 3, 'L'); P(cx + 12, cy + 4, 'L'); P(cx + 10, cy + 3, 'l'); }
+    if (cell.f && cell.clue && Math.floor(t / 180 + i * 3) % 9 === 0) { const gx = cx + 7 + Math.floor(hash(i, 1, 5) * 8), gy = cy + 6 + Math.floor(hash(i, 2, 5) * 5); P(gx, gy, 'Y'); P(gx - 1, gy, 'y'); P(gx + 1, gy, 'y'); P(gx, gy - 1, 'y'); P(gx, gy + 1, 'y'); }
+    if (hover) for (let x = 2; x < DIG.cw - 2; x++) { P(cx + x, cy + 1, 'h'); P(cx + x, cy + DIG.ch - 1, 'h'); }
+    return;
+  }
+  // ямка: тёмное нутро, светлая кромка, отвал земли сбоку
+  for (let y = 3; y < DIG.ch - 1; y++) for (let x = 2; x < DIG.cw - 2; x++) {
+    const dx = (x - DIG.cw / 2) / (DIG.cw / 2 - 2), dy = (y - DIG.ch / 2 - 1) / (DIG.ch / 2 - 2), d = dx * dx + dy * dy; if (d > 1) continue;
+    P(cx + x, cy + y, d > 0.72 ? (dy < 0 ? s0 : s2) : dy < -0.2 ? '0' : 'z');
+  }
+  for (let x = DIG.cw - 6; x < DIG.cw; x++) for (let y = 1; y < 5; y++) if (x - DIG.cw + 6 + y > 2) P(cx + x, cy + y, y < 3 ? m2 : m1);
+  if (cell.haz) {
+    if (R === RAIDS.zavod || R === RAIDS.boloto) for (let y = 7; y < DIG.ch - 3; y++) for (let x = 5; x < DIG.cw - 5; x++) P(cx + x, cy + y, (x + y + Math.floor(t / 300)) % 5 ? 'n' : 'j');
+    else if (R === RAIDS.posad) for (let k = 0; k < 7; k++) { const x = cx + 5 + (k * 5) % 12, y = cy + 6 + (k * 3) % 8; P(x, y, 'R'); P(x + 1, y, 'r'); P(x, y + 1, 'r'); }
+    else { for (let x = 6; x < 16; x++) P(cx + x, cy + 9, 'Q'); for (let x = 6; x < 16; x += 2) { P(cx + x, cy + 8, 't'); P(cx + x + 1, cy + 10, 'q'); } }
+  }
+  const st = raidHere(), it = st && cell.found && st.loot.items.find(o => o.u === cell.found);
+  if (it) { const sp = SP[ITEMS[it.id].sp], oxs = Math.floor((DIG.cw - sp.w) / 2), oys = Math.max(1, DIG.ch - 2 - Math.min(sp.h, DIG.ch - 3));
+    for (let y = 0; y < Math.min(sp.h, DIG.ch - 3); y++) for (let x = 0; x < sp.w; x++) { const ch = sp.rows[y][x]; if (ch !== '.') P(cx + oxs + x, cy + oys + y, ch); } }
+}
+// герой с лопатой у края участка: два кадра, копает после каждого удара
+SP.digger = [S('digger0', [
+'....1111.....',
+'...1WWWW1....',
+'..1WWWWWW1...',
+'...1SSaS1....',
+'...1sSSs1....',
+'....1ss1.....',
+'..11oOOo11...',
+'.1oOOOOOoo1..',
+'.1oOOOOOoo1.1',
+'.1So1OOo1S11O',
+'..11oOOo1.1O1',
+'...1oooo1.1O1',
+'...1WWWW1.1O1',
+'...1W11W1.1O1',
+'...1W1.1W11O1',
+'...1W1.1W11Q1',
+'...1w1.1w1QQ1',
+'..11w1.1w1Qq1',
+'..1111.1111.1']),
+S('digger1', [
+'.............',
+'....1111.....',
+'...1WWWW1....',
+'..1WWWWWW1...',
+'...1SSaS1....',
+'...1sSSs1..1.',
+'....1ss1..1O1',
+'..11oOOo11O1.',
+'.1oOOOOOoO1..',
+'.1oOOOOOS1...',
+'.1So1OOo1....',
+'..11oOOo1....',
+'...1oooo1....',
+'...1WWWW11...',
+'...1W11W1Q1..',
+'...1W1.1WQQ1.',
+'...1W1.1W1q1.',
+'..11w1.1w11..',
+'..1111.1111..'])];
+SP.lampGround = S('lampGround', ['..111..', '.1..1..', '.1111..', '1kyyk1.', '1yYYy1.', '1kyyk1.', '111111.']);
+function renderDig(t) {
+  const LW = LAY.LW, ox = LAY.ext, N = G.night, id = N.at, R = RAIDS[id], st = raidHere(), wx = weatherOf(G.day);
+  const key = LW + '|' + id + '|' + wx;
+  if (digKey !== key || !digBase) { digKey = key; digBase = document.createElement('canvas'); digBase.width = LW; digBase.height = H; drawDigBase(digBase.getContext('2d'), LW, ox, id); }
+  if (nightCv.width !== LW) nightCv.width = LW;
+  const c = nctx; c.drawImage(digBase, 0, 0);
+  if (!st) return;
+  const hov = scn.digHover;
+  st.cells.forEach((cell, i) => digCell(c, ox, i, cell, R, t, hov === i && !cell.s));
+  // фонарь стоит у последней ямки, герой копает у края участка
+  const li = st.last >= 0 ? st.last : 0, lx = DIG.x + ox + (li % DIG.cols) * DIG.cw - 3, ly = DIG.y + Math.floor(li / DIG.cols) * DIG.ch + 10;
+  const lit = st.oil > 0, fl = Math.sin(t / 97) * 0.04 + Math.sin(t / 233) * 0.05;
+  if (st.last >= 0) { draw(c, SP.lampGround, lx, ly); if (!lit) { px(c, lx + 2, ly + 4, 'w'); px(c, lx + 3, ly + 4, 'w'); px(c, lx + 2, ly + 3, 'c'); } }
+  const busy = t - (scn.digT || 0) < 450;
+  draw(c, SP.digger[busy && Math.floor(t / 150) % 2 ? 1 : 0], 6 + ox, 122);
+  if (!st.last || st.last < 0) { px(c, 18 + ox, 132, lit ? 'y' : 'w'); px(c, 18 + ox, 133, lit ? 'k' : 'c'); }
+  // огонёк над болотом и капли, снег, туман
+  if (id === 'boloto') { const wxp = ox + 90 + Math.round(Math.sin(t / 1300) * 50), wyp = 48 + Math.round(Math.sin(t / 700) * 3); px(c, wxp, wyp, 'L'); px(c, wxp + 1, wyp, 'l'); }
+  if (wx === 'rain') for (let i = 0; i < 40; i++) { const x = (i * 37 + Math.floor(t / 30)) % LW, y = (i * 23 + Math.floor(t / 14)) % H; px(c, x, y, 'b'); }
+  if (wx === 'snow') for (let i = 0; i < 34; i++) { const x = Math.round((i * 41 + Math.sin(t / 900 + i) * 4) % LW), y = Math.floor((i * 29 + t / 90) % H); px(c, x, y, 'x'); }
+  const lights = [];
+  if (st.last >= 0 && lit) lights.push({x: lx + 3, y: ly + 3, r: 54, i: 0.8 + fl});
+  else if (lit) lights.push({x: 18 + ox, y: 128, r: 58, i: 0.9 + fl});
+  if (id === 'boloto') lights.push({x: ox + 90 + Math.sin(t / 1300) * 50, y: 48, r: 22, i: 0.45});
+  const amb = wx === 'fog' ? 0.12 : wx === 'rain' ? 0.16 : 0.22;
+  lightPass(c, LW, H, lights, (x, y) => y < 60 ? 10.66 : amb, null, null);
+  if (wx === 'fog') for (let y = 40; y < H; y += 1) for (let x = (y + Math.floor(t / 400)) % 4; x < LW; x += 4) if ((x * 7 + y * 3) % 11 < 2) px(c, x, y, 'q');
+  if (lit && st.last >= 0) { px(c, lx + 2, ly + 4, Math.sin(t / 130) > 0 ? 'Y' : 'y'); px(c, lx + 3, ly + 4, 'y'); }
+}
+function digCellAt(x, y) {   // логические координаты сцены без сдвига
+  const cx = Math.floor((x - DIG.x) / DIG.cw), cy = Math.floor((y - DIG.y) / DIG.ch);
+  if (cx < 0 || cy < 0 || cx >= DIG.cols || cy >= DIG.rows) return -1;
+  return cy * DIG.cols + cx;
+}
+
 /* ================= КАРКАС ИГРЫ ================= */
 // Порядок: данные, состояние и сохранение, сцена, слой ввода (действия), интерфейс, уроки, цикл.
 const $ = id => document.getElementById(id);
@@ -2437,13 +2602,14 @@ function gridById(g) {
   if (g === 'counter') return G.counter;
   if (g === 'cust') return G.cust && G.cust.bagGrid;
   if (g === 'vitr') return G.flags.vitr ? G.grids.vitr : null;
-  const f = gridList().find(e => e[0] === g); return f ? f[1] : null;
+  const f = gridList().concat(nightGrids()).find(e => e[0] === g); return f ? f[1] : null;
 }
 function allGrids() {
   const out = gridList().map(([g, gr]) => [g, gr, 'grid']);
   if (G.flags.vitr) out.push(['vitr', G.grids.vitr, 'grid']);
   out.push(['counter', G.counter, 'counter']);
   if (G.cust && G.cust.bagGrid) out.push(['cust', G.cust.bagGrid, 'cust']);
+  for (const [g, gr] of nightGrids()) out.push([g, gr, 'grid']);
   return out;
 }
 function findAny(u) {
@@ -2452,6 +2618,7 @@ function findAny(u) {
   return null;
 }
 function fits(gr, w, h, x, y, ignoreU) {
+  if (gr.pocket) return !gr.items.some(o => o.u !== ignoreU);
   if (x < 0 || y < 0 || x + w > gr.w || y + h > gr.h) return false;
   for (const o of gr.items) {
     if (o.u === ignoreU) continue;
@@ -2461,6 +2628,7 @@ function fits(gr, w, h, x, y, ignoreU) {
   return true;
 }
 function firstFit(gr, it, ignoreU) {
+  if (gr.pocket) return fits(gr, 1, 1, 0, 0, ignoreU) ? {x: 0, y: 0, r: it.r || 0} : null;
   for (const r of [it.r || 0, it.r ? 0 : 1]) {
     const d = ITEMS[it.id], [w, h] = r ? [d.h, d.w] : [d.w, d.h];
     for (let y = 0; y <= gr.h - h; y++) for (let x = 0; x <= gr.w - w; x++) if (fits(gr, w, h, x, y, ignoreU)) return {x, y, r};
@@ -2518,6 +2686,137 @@ SP.honey = (function () {   // кадушка мёда 1x2: клёпки, обр
   addOutline(g);
   return fromGrid('honey', g);
 })();
+/* ---------- находки вылазок (этап 4б): реликвии, лом, механизмы, травы, речное добро ---------- */
+// Помощники рисования находок: круг со светом сверху слева, линия, контур 1 по краю
+function itemG(w, h, paint) { const g = grid(w, h); const set = (x, y, ch) => { if (x >= 0 && y >= 0 && x < w && y < h) g[y][x] = ch; }; paint(g, set); addOutline(g); return g; }
+function ball(set, cx, cy, r, ramp) {   // ramp: [тень, основа, свет, блик]
+  for (let y = Math.floor(cy - r); y <= Math.ceil(cy + r); y++) for (let x = Math.floor(cx - r); x <= Math.ceil(cx + r); x++) {
+    const dx = x - cx, dy = y - cy; if (dx * dx + dy * dy > r * r) continue;
+    const l = -(dx + dy) / (r * 1.42);
+    set(x, y, l > 0.55 ? ramp[3] : l > 0.15 ? ramp[2] : l > -0.45 ? ramp[1] : ramp[0]);
+  }
+}
+function seg(set, x0, y0, x1, y1, ch) { const n = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0)) || 1; for (let i = 0; i <= n; i++) set(Math.round(x0 + (x1 - x0) * i / n), Math.round(y0 + (y1 - y0) * i / n), ch); }
+SP.oldblade = fromGrid('oldblade', itemG(16, 32, (g, set) => {   // ржавый меч с поля: щербатое лезвие, крестовина, обмотка
+  for (let y = 2; y < 21; y++) { set(7, y, y % 5 === 1 ? 'Q' : 'q'); set(8, y, (y * 7) % 5 < 2 ? 'R' : 'r'); set(9, y, y % 4 === 0 ? 'c' : 'R'); }
+  set(8, 1, 'q'); set(7, 6, '.'); set(9, 13, '.'); set(9, 14, '.'); set(7, 17, 'R');
+  for (let x = 4; x < 13; x++) { set(x, 21, x < 7 ? 'C' : 'c'); set(x, 22, 'r'); }
+  for (let y = 23; y < 28; y++) { set(7, y, y % 2 ? 'W' : 'o'); set(8, y, y % 2 ? 'o' : 'W'); }
+  ball(set, 7.5, 28.5, 1.6, ['r', 'R', 'C', 'k']);
+}));
+SP.buckleI = fromGrid('buckleI', itemG(16, 16, (g, set) => {   // пряжка с вороной: медь в прозелени
+  for (let y = 3; y < 13; y++) for (let x = 2; x < 14; x++) { const edge = y < 5 || y > 10 || x < 4 || x > 11; if (!edge) continue; set(x, y, (x + y) % 5 === 0 ? 'l' : y < 5 || x < 4 ? 'C' : 'c'); }
+  for (let x = 2; x < 14; x++) set(x, 3, x % 4 === 1 ? 'L' : 'k');
+  set(6, 6, '1'); set(7, 6, '1'); set(8, 7, '1'); set(7, 7, '1'); set(6, 8, '1'); set(7, 8, '1'); set(8, 8, '1'); set(9, 9, '1'); set(5, 9, '1');   // ворона
+  set(7, 5, 'G'); set(10, 8, 'G'); seg(set, 4, 8, 11, 8, '.'); set(4, 8, 'q'); set(5, 8, 'Q'); set(6, 8, 'Q'); set(7, 8, '1'); set(8, 8, '1');
+}));
+SP.medal = fromGrid('medal', itemG(16, 16, (g, set) => {   // медаль за поле: лента и позолоченный круг
+  for (let y = 1; y < 7; y++) for (let x = 5; x < 11; x++) set(x, y, x < 7 ? 'r' : x < 9 ? 'R' : 'p');
+  set(5, 6, '.'); set(10, 6, '.'); set(7, 7, 'h');
+  ball(set, 7.5, 10.5, 4.2, ['O', 'h', 'H', 'x']);
+  set(7, 10, 'O'); set(8, 10, 'O'); set(7, 11, 'O'); set(8, 9, 'u'); set(6, 11, 'u');
+}));
+SP.oldcoins = fromGrid('oldcoins', itemG(16, 16, (g, set) => {   // горстка потемневших монет
+  const coin = (cx, cy) => { for (let x = -3; x <= 3; x++) for (let y = -1; y <= 1; y++) { if (Math.abs(x) === 3 && y) continue; set(cx + x, cy + y, y < 0 ? 't' : y > 0 ? 'q' : x < 0 ? 'Q' : 't'); } set(cx - 3, cy + 2, '.'); for (let x = -2; x <= 2; x++) set(cx + x, cy + 2, 'q'); };
+  coin(5, 11); coin(10, 12); coin(8, 8); coin(5, 5); set(8, 8, 'h'); set(5, 5, 'u'); set(9, 7, 'x'); set(4, 4, 'x');
+}));
+SP.bones = fromGrid('bones', itemG(16, 32, (g, set) => {   // мешок костей: мешковина, из горловины торчат кости
+  for (let y = 9; y < 31; y++) for (let x = 1; x < 15; x++) { const half = y < 13 ? 4 + (y - 9) : 6.6 - Math.max(0, (y - 27) * 1.1); if (Math.abs(x - 7.5) > half) continue; const nx = (x - 7.5) / 6.5; set(x, y, nx < -0.4 ? 'h' : nx > 0.4 ? 'O' : (x + y * 2) % 7 === 0 ? 'O' : 'u'); }
+  seg(set, 5, 9, 3, 2, 'x'); seg(set, 6, 9, 4, 2, 't'); set(2, 1, 'x'); set(4, 1, 'x');
+  seg(set, 9, 9, 11, 3, 'x'); seg(set, 10, 9, 12, 3, 't'); set(11, 2, 'x'); set(13, 3, 'x');
+  for (let x = 6; x < 10; x++) set(x, 8, x % 2 ? 'x' : 'Q'); for (let x = 4; x < 12; x++) set(x, 12, x % 2 ? 'o' : 'W');
+}));
+SP.scrap = fromGrid('scrap', itemG(16, 32, (g, set) => {   // медный лом: мятый котелок, полосы, гнутая пряжка
+  ball(set, 7.5, 8, 5.5, ['c', 'C', 'k', 'y']); for (let x = 1; x < 15; x++) for (let y = 8; y < 11; y++) set(x, y, '.');
+  for (let x = 2; x < 14; x++) set(x, 8, x % 3 ? 'c' : 'C'); set(3, 5, 'c'); set(10, 4, 'c');
+  for (let y = 12; y < 30; y++) { set(3 + (y > 20 ? 1 : 0), y, 'C'); set(4 + (y > 20 ? 1 : 0), y, 'c'); }
+  for (let y = 13; y < 26; y++) { set(9 + Math.round(Math.sin(y / 3) * 1.5), y, 'k'); set(10 + Math.round(Math.sin(y / 3) * 1.5), y, 'C'); }
+  for (let x = 7; x < 13; x++) { set(x, 27, 'c'); set(x, 29, 'C'); } set(7, 28, 'C'); set(12, 28, 'c'); set(13, 15, 'R'); set(11, 22, 'R');
+}));
+SP.brokenwatch = (function () {   // карманные часы с треснувшим стеклом
+  const g = SP.watch.rows.map(r => r.split(''));
+  [[5, 6], [6, 7], [7, 7], [8, 8], [9, 9], [10, 9], [11, 10], [9, 6], [10, 5]].forEach(([x, y]) => { if (g[y][x] === 'x') g[y][x] = 'Q'; });
+  g[8][8] = 'x'; g[8][9] = 'x'; g[8][10] = 'x'; g[8][11] = 'x'; g[9][7] = '1'; g[10][7] = '1';
+  return fromGrid('brokenwatch', g);
+})();
+SP.springs = fromGrid('springs', itemG(16, 16, (g, set) => {   // коробочка пружин
+  for (let y = 8; y < 14; y++) for (let x = 2; x < 14; x++) set(x, y, y === 8 ? 'O' : x < 4 ? 'o' : x > 12 ? 'W' : y === 13 ? 'w' : 'o');
+  for (let x = 2; x < 14; x++) set(x, 7, 'W');
+  const coil = (cx) => { for (let y = 2; y < 8; y++) { set(cx - 1, y, y % 2 ? 't' : 'q'); set(cx + 1, y, y % 2 ? 'q' : 'Q'); set(cx, y, y % 2 ? '.' : 'x'); } };
+  coil(5); coil(10); set(7, 4, 't'); set(8, 5, 'Q');
+}));
+SP.pewter = fromGrid('pewter', itemG(16, 16, (g, set) => {   // оловянная миска и две ложки
+  for (let y = 8; y < 13; y++) { const half = 6 - (y - 8) * 0.8; for (let x = 0; x < 16; x++) if (Math.abs(x - 7.5) <= half) set(x, y, y === 8 ? 't' : x < 6 ? 'Q' : 'q'); }
+  for (let x = 2; x < 14; x++) set(x, 8, x % 4 === 0 ? 'x' : 't');
+  seg(set, 11, 7, 14, 1, 'Q'); set(14, 1, 't'); set(13, 1, 't'); set(15, 2, 'q');
+  seg(set, 4, 7, 2, 2, 'q'); set(2, 1, 'Q'); set(1, 2, 'Q'); set(3, 1, 'q');
+}));
+SP.glass = fromGrid('glass', itemG(16, 16, (g, set) => {   // битое цветное стекло: осколки окон
+  const tri = (pts, ch, hi) => { const [a, b, c] = pts; for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) { const s = (p, q) => (q[0] - p[0]) * (y - p[1]) - (q[1] - p[1]) * (x - p[0]); const d1 = s(a, b), d2 = s(b, c), d3 = s(c, a); if ((d1 >= 0 && d2 >= 0 && d3 >= 0) || (d1 <= 0 && d2 <= 0 && d3 <= 0)) set(x, y, ch); } set(a[0], a[1], hi); };
+  tri([[2, 9], [7, 4], [8, 12]], 'b', 'B'); tri([[8, 3], [14, 6], [10, 10]], 'p', 'k'); tri([[6, 13], [12, 11], [13, 14]], 'l', 'L'); tri([[1, 3], [5, 1], [4, 6]], 'y', 'Y');
+}));
+SP.pearl = fromGrid('pearl', itemG(16, 16, (g, set) => {   // раковина с мелким кривым жемчугом
+  for (let y = 5; y < 14; y++) for (let x = 1; x < 15; x++) { const dx = (x - 7.5) / 6.5, dy = (y - 13) / 8; if (dx * dx + dy * dy > 1 || y > 12) continue; set(x, y, y === 12 ? 'q' : (x + y) % 3 === 0 ? 'Q' : dx < -0.2 ? 't' : 'Q'); }
+  for (let x = 2; x < 14; x++) set(x, 13, 'q');
+  ball(set, 5, 10, 1.3, ['Q', 't', 'x', 'x']); ball(set, 8.5, 10.5, 1.6, ['Q', 't', 'x', 'x']); set(11, 11, 't'); set(11, 10, 'x');
+}));
+SP.compass = fromGrid('compass', itemG(16, 16, (g, set) => {   // компас речника: латунь, белое поле, дрожащая стрелка
+  ball(set, 7.5, 8.5, 6, ['O', 'h', 'H', 'x']); ball(set, 7.5, 8.5, 4.4, ['Q', 'H', 'x', 'x']);
+  set(7, 1, 'h'); set(8, 1, 'h'); set(7, 2, 'O'); set(8, 2, 'O');
+  seg(set, 6, 11, 7, 8, 'b'); seg(set, 8, 8, 10, 5, 'p'); set(7, 8, '1'); set(8, 9, '1'); set(5, 6, 'u'); set(10, 11, 'u');
+}));
+SP.palemush = fromGrid('palemush', itemG(16, 16, (g, set) => {   // бледные грибы из-под свай
+  const m = (cx, cy, r, st) => { for (let y = cy; y < cy + st; y++) { set(cx, y, 'Q'); set(cx + 1, y, 't'); } for (let x = -r; x <= r + 1; x++) { set(cx + x, cy - 1, x < 0 ? 't' : 'x'); if (Math.abs(x) < r) set(cx + x, cy - 2, 'x'); } set(cx + r + 1, cy - 1, 'Q'); };
+  m(4, 9, 3, 5); m(10, 6, 3, 8); m(7, 12, 2, 2);
+  for (let x = 1; x < 15; x++) set(x, 14, x % 3 ? 'G' : 'g');
+}));
+SP.mint = fromGrid('mint', itemG(16, 16, (g, set) => {   // пучок мяты и горсть ивовой коры
+  for (let k = 0; k < 6; k++) { const x0 = 4 + k, x1 = 2 + k * 2; seg(set, x0, 12, x1, 2, 'G'); set(x1, 2, 'L'); set(x1 + 1, 3, 'l'); set(x1 - 1, 4, 'l'); set(x1 + 1, 5, 'L'); set(x1, 6, 'l'); }
+  for (let x = 4; x < 10; x++) set(x, 9, 'O'); set(5, 10, 'o');
+  for (let x = 9; x < 15; x++) { set(x, 12, x % 2 ? 'W' : 'o'); set(x, 13, 'w'); } set(10, 11, 'O');
+}));
+SP.sleepherb = fromGrid('sleepherb', itemG(16, 16, (g, set) => {   // сон-трава: сушёные лиловые колокольцы
+  [[3, 3], [7, 1], [11, 3], [5, 6], [10, 7]].forEach(([x, y], k) => { set(x, y, 'V'); set(x + 1, y, 'v'); set(x, y + 1, 'V'); set(x + 1, y + 1, 'V'); set(x, y + 2, 'v'); set(x - 1, y, 'Q'); seg(set, x, y + 3, 7, 13, k % 2 ? 'u' : 'G'); });
+  for (let x = 5; x < 10; x++) set(x, 11, 'h'); set(6, 14, 'u'); set(8, 14, 'G');
+}));
+SP.bogore = fromGrid('bogore', itemG(16, 32, (g, set) => {   // болотная руда: рыжие ноздреватые комья
+  ball(set, 7, 9, 5, ['r', 'R', 'C', 'k']); ball(set, 8.5, 19, 5.5, ['w', 'r', 'R', 'C']); ball(set, 6, 27, 4, ['r', 'R', 'C', 'C']);
+  [[6, 8], [9, 11], [5, 18], [10, 21], [8, 17], [6, 28], [7, 25]].forEach(([x, y]) => set(x, y, 'w'));
+  set(4, 13, 'G'); set(12, 23, 'G'); set(3, 30, 'g');
+}));
+SP.mandrake = fromGrid('mandrake', itemG(16, 16, (g, set) => {   // корень мандрагоры: человечек с ботвой
+  for (let y = 5; y < 13; y++) { const half = y < 8 ? 2 : 1.5; for (let x = 5; x < 11; x++) if (Math.abs(x - 7.5) <= half) set(x, y, x < 7 ? 'O' : x > 8 ? 'W' : 'o'); }
+  seg(set, 6, 12, 4, 15, 'o'); seg(set, 9, 12, 11, 15, 'W'); seg(set, 6, 8, 3, 10, 'o'); seg(set, 9, 8, 12, 9, 'W');
+  set(6, 7, 'w'); set(8, 7, 'w'); set(7, 9, 'w');
+  for (const [x, y] of [[5, 1], [7, 0], [9, 1], [6, 2], [8, 2], [4, 3], [10, 3], [7, 3], [6, 4], [8, 4]]) set(x, y, (x + y) % 2 ? 'l' : 'G');
+}));
+SP.warhorn = fromGrid('warhorn', itemG(16, 32, (g, set) => {   // боевой рог: изогнутый, медная оковка
+  for (let y = 2; y < 30; y++) { const t = (y - 2) / 27, cx = 5 + Math.sin(t * 2.4) * 4.5, half = 0.6 + t * 3; for (let x = 0; x < 16; x++) { const d = x - cx; if (Math.abs(d) <= half) set(x, y, d < -half * 0.3 ? 'H' : d > half * 0.4 ? 'O' : 'h'); } }
+  for (const yy of [9, 21]) for (let x = 0; x < 16; x++) if (g[yy][x] !== '.') set(x, yy, x % 2 ? 'C' : 'k');
+  for (let x = 2; x < 15; x++) if (g[29][x] !== '.') set(x, 29, 'w');
+  set(5, 2, 'O');
+}));
+Object.assign(ITEMS, {
+  oldblade: {sp: 'oldblade', name: 'Ржавый клинок с поля', cat: 'relic', w: 1, h: 2, price: 16, d: 'Меч Сорочьей войны, годится только на перековку.'},
+  buckle: {sp: 'buckleI', name: 'Пряжка с вороной', cat: 'relic', w: 1, h: 1, price: 12, d: 'Позеленевшая пряжка Сорочинска. Коллекционеры берут дюжинами.'},
+  medal: {sp: 'medal', name: 'Медаль за Сорочье поле', cat: 'relic', w: 1, h: 1, price: 30, d: 'Медь с позолотой. Её давали живым, а находят у мёртвых.'},
+  oldcoins: {sp: 'oldcoins', name: 'Сорочинские монеты', cat: 'relic', w: 1, h: 1, price: 40, d: 'Серебра в них меньше, чем истории.'},
+  warhorn: {sp: 'warhorn', name: 'Боевой рог', cat: 'relic', w: 1, h: 2, price: 65, d: 'Рог, которым звали в атаку. Дунешь, и на мосту оборачиваются все.'},
+  bones: {sp: 'bones', name: 'Мешок костей', cat: 'mat', w: 1, h: 2, price: 5, d: 'Мука для пашни. Не спрашивай, чьи.'},
+  scrap: {sp: 'scrap', name: 'Медный лом', cat: 'metal', w: 1, h: 2, price: 20, d: 'Гнутые котелки, пряжки, обрезки. Принимают на вес.'},
+  pewter: {sp: 'pewter', name: 'Оловянная посуда', cat: 'metal', w: 1, h: 1, price: 10, d: 'Миска и две ложки. Олово мягкое, на ложках следы зубов.'},
+  bogore: {sp: 'bogore', name: 'Болотная руда', cat: 'metal', w: 1, h: 2, price: 8, d: 'Рыжие комья со дна болота. В них больше железа, чем кажется.'},
+  brokenwatch: {sp: 'brokenwatch', name: 'Сломанные часы', cat: 'mech', w: 1, h: 1, price: 25, d: 'Стекло треснуло, стрелки стоят. В мастерской их можно оживить.'},
+  springs: {sp: 'springs', name: 'Часовые пружины', cat: 'mech', w: 1, h: 1, price: 12, d: 'Коробочка тонких пружин. Без них ни один механизм не идёт.'},
+  compass: {sp: 'compass', name: 'Компас речника', cat: 'mech', w: 1, h: 1, price: 50, d: 'Стрелка дрожит у моста. Речники говорят, это не к добру.'},
+  glass: {sp: 'glass', name: 'Битое стекло', cat: 'mat', w: 1, h: 1, price: 4, d: 'Осколки цветных окон. Гордей плавит из них линзы.'},
+  pearl: {sp: 'pearl', name: 'Речной жемчуг', cat: 'mat', w: 1, h: 1, price: 40, d: 'Мелкие кривые жемчужины из ракушек Ветлы.'},
+  palemush: {sp: 'palemush', name: 'Бледный гриб', cat: 'herb', w: 1, h: 1, price: 9, d: 'Растёт под сваями. Есть нельзя, продавать можно.'},
+  mint: {sp: 'mint', name: 'Мята и ивовая кора', cat: 'herb', w: 1, h: 1, price: 5, d: 'Пучок мяты и горсть коры. Основа для половины отваров.'},
+  sleepherb: {sp: 'sleepherb', name: 'Сон-трава', cat: 'herb', w: 1, h: 1, price: 10, d: 'Сушёная трава для крепкого сна. Нашёптанные скупают её охапками.'},
+  mandrake: {sp: 'mandrake', name: 'Корень мандрагоры', cat: 'herb', w: 1, h: 1, price: 65, d: 'Кричит, если выдернуть днём. Выдёргивали ночью.'}
+});
+Object.assign(CATS, {relic: 'реликвии', metal: 'металл', mech: 'механизмы', herb: 'травы'});
 ITEMS.honey = {sp: 'honey', name: 'Кадушка мёда', cat: 'food', w: 1, h: 2, price: 30, d: 'Тёмный гречишный мёд с пасек за Сорочьим полем.'};
 
 const RENT = {3: 150, 6: 220, 9: 300}, BUYOUT = {3: 1500, 6: 1650, 9: 1800};
@@ -2555,8 +2854,8 @@ const LINES = {
   volnye: {buy: ['Читал листок? Не наш, а настоящий? Ладно, потом прочтёшь.', 'Масло для фонарей бы. Много. Ну нет, так нет, давай что есть.'],
     sell: ['Отдам за серебро, нам на бумагу не хватает.']}
 };
-const WANTS = {podmoste: ['food', 'food', 'arcane', 'tool'], holm: ['lux', 'food', 'arcane'], strazha: ['food', 'med', 'arms'],
-  teni: ['lux', 'arms', 'tool'], volnye: ['arms', 'tool', 'food']};
+const WANTS = {podmoste: ['food', 'food', 'arcane', 'tool', 'herb', 'mat'], holm: ['lux', 'food', 'arcane', 'relic', 'mech'], strazha: ['food', 'med', 'arms', 'metal'],
+  teni: ['lux', 'arms', 'tool', 'mech'], volnye: ['arms', 'tool', 'food', 'metal', 'mat']};
 const BYE = {buy: ['Спасибо. Бывай.', 'Ну, пойду.', 'Пригодится.'], no: ['Ну и ладно.', 'Пойду в другую лавку.', 'Жадный ты.']};
 // дополнительный учебный клиент для урока 1
 CAST.push({id: 'drunk', name: 'Пьяный грузчик', faction: 'podmoste', seed: 23, role: 'Продаёт фонарь втрое дороже цены.',
@@ -2606,7 +2905,7 @@ function townsfolkRec(seed) {
 }
 function makeQueue(day) {
   const r = rng(G.seed + day * 7919), q = [];
-  const n = 7 + (day % 3) + (G.wake === 'rested' ? 1 : 0) - (G.wake === 'street' || G.wake === 'cold' ? 1 : 0);   // выспался - лишний покупатель, уснул на улице - на одного меньше
+  const n = Math.max(3, 7 + (day % 3) + (G.wake === 'rested' ? 1 : 0) - (G.wake === 'street' || G.wake === 'cold' ? 1 : 0) - (G.minus || 0));   // выспался - лишний покупатель, уснул на улице - на одного меньше
   for (let i = 0; i < n; i++) {
     const c = townsfolkRec(Math.floor(r() * 1e6) + 1000);
     const lines = LINES[c.faction];
@@ -2890,6 +3189,10 @@ function perform(type, d) {
     case 'open': return openItem(d);
     case 'shop': return shopBuy(d);
     case 'gordey': return goPlace('gordey');
+    case 'bag': return pickBag(d);
+    case 'dig': return dig(d);
+    case 'take': return takeAll();
+    case 'stay': if (!packing()) return false; G.night.packing = false; openBox = null; openDrawer('summary'); return 'stay';
     case 'out': return goOut();
     case 'go': return goPlace(d);
     case 'pick': return pickPlace(d);
@@ -3026,6 +3329,7 @@ function rotateItem(u) {
 // короткое касание: вещь из лотка или с прилавка разложить само, вещь продавца отложить на прилавок и обратно
 function storeItem(u) {
   const f = findAny(u); if (!f) return false;
+  if (G.phase === 'night' && G.night && !f.it.box) return nightStore(f);
   if (f.it.theirs) { toast('Это его вещи, не твои.'); return false; }
   if (f.where === 'cust') return placeItem(u);
   if (f.it.offer) {   // отложенную вещь продавца вернуть ему в мешок
@@ -3146,7 +3450,7 @@ function vitrineEffect() {
 }
 /* ---------- ночь (этап 4а): карта, часы до рассвета, дом ---------- */
 // Ночь не кончается сама: дорога и дела двигают часы, утро только после сна в кровати дома (требования 3.11, 3.25)
-function nightStart() { G.night = {clock: NIGHT0, at: 'shop', inside: true, pick: 'home'}; const h = homeState(); h.lit = false; h.fedTonight = false; }
+function nightStart() { G.night = {clock: NIGHT0, at: 'shop', inside: true, pick: 'home'}; carryInit(); const h = homeState(); h.lit = false; h.fedTonight = false; }
 // дом (этап 4а, часть 2): дрова и печь, кубышка, погреб 3x3, кошка
 function homeState() {
   if (!G.home) G.home = {wood: 3, lit: false, kub: 0, catFed: 0, cat: false, fedTonight: false, cellar: {w: 3, h: 3, items: []}};
@@ -3186,13 +3490,135 @@ function feedCat() {
   else toast(ITEMS[it.id].name + ' на крыльце. Кошка подходит, но в руки не даётся.', 2800);
   return 'cat';
 }
+/* ---------- сборы и вылазки (этап 4б, часть 1) ---------- */
+// Сборы: выходя из лавки ночью, герой берёт одно хранилище со склада (или идёт налегке) и всегда два кармана на одну вещь любого размера.
+// Всё найденное ночью помещается только туда. Утром сумка возвращается на склад с содержимым, вещи из карманов ложатся на склад или в лоток.
+function carryInit() { const N = G.night; if (!N.pk) N.pk = [{w: 1, h: 1, items: [], pocket: true}, {w: 1, h: 1, items: [], pocket: true}]; return N; }
+function nightGrids() {
+  const N = G && G.phase === 'night' && G.night; if (!N) return [];
+  const out = [];
+  if (N.bag) out.push(['nbag', N.bag.box]);
+  if (N.pk) out.push(['pk0', N.pk[0]], ['pk1', N.pk[1]]);
+  if (G.home) out.push(['cellar', G.home.cellar]);
+  const r = N.raids && N.raids[N.at]; if (r) out.push(['loot', r.loot]);
+  return out;
+}
+function carryPut(it) {   // в сумку, потом в свободный карман
+  const N = carryInit();
+  if (it.box) return false;
+  const bag = N.bag || (N.packing && G.grids.main.items.find(i => i.u === N.bagU && i.box));
+  if (bag) { const p = firstFit(bag.box, it); if (p) { Object.assign(it, p); bag.box.items.push(it); return 'bag'; } }
+  for (const pk of N.pk) if (!pk.items.length) { Object.assign(it, {x: 0, y: 0}); pk.items.push(it); return 'pocket'; }
+  return false;
+}
+function carryItems() { const N = G.night; if (!N) return []; return (N.bag ? N.bag.box.items : []).concat(N.pk ? N.pk[0].items.concat(N.pk[1].items) : []); }
+function storagesInShop() { return G.grids.main.items.filter(i => i.box); }
+function packing() { return !!(G.night && G.night.packing); }
+function pickBag(u) {
+  const N = G.night; if (!packing()) return false;
+  N.bagU = u === 'none' ? 0 : +u; G.lastBag = N.bagU; openBox = N.bagU || null; return 'bag';
+}
+function finishPack() {
+  const N = carryInit(); N.packing = false; openBox = null;
+  const it = N.bagU && G.grids.main.items.find(i => i.u === N.bagU && i.box);
+  if (it) { detach(it.u); N.bag = it; }
+}
+function unpack(lostNote) {   // сумка на склад, карманы на склад или в лоток
+  const N = G.night; if (!N) return;
+  if (N.bag) { const it = N.bag; N.bag = null; const p = firstFit(G.grids.main, it); if (p) { Object.assign(it, p); G.grids.main.items.push(it); } else G.tray.push(it); }
+  if (N.pk) for (const pk of N.pk) for (const it of pk.items.splice(0)) { it.r = 0; if (!autoStore(it)) G.tray.push(it); }
+}
+// короткое касание вещи ночью: перекладывает между землёй, сумкой, погребом и складом
+function nightStore(f) {
+  const N = G.night, it = f.it, home = N.at === 'home' && N.inside, raid = N.inside && RAIDS[N.at];
+  const carried = f.g === 'nbag' || f.g === 'pk0' || f.g === 'pk1';
+  if (f.g === 'loot' || f.g === 'cellar' || (packing() && (f.g === 'main' || f.g === 'tray' || f.where === 'tray'))) {
+    const x = detach(it.u); const r = carryPut(x);
+    if (!r) { (f.where === 'tray' ? G.tray : f.grid.items).push(x); toast(N.bag ? 'В сумке и карманах места нет.' : 'Карманы заняты, а сумки с собой нет.'); return false; }
+    return true;
+  }
+  if (carried && home) { const p = firstFit(G.home.cellar, it); if (!p) { toast('В погребе места нет.'); return false; } const x = detach(it.u); Object.assign(x, p); G.home.cellar.items.push(x); return true; }
+  if (carried && raid) { const r = N.raids[N.at]; let p = firstFit(r.loot, it); if (!p) { r.loot.h++; p = firstFit(r.loot, it); } const x = detach(it.u); Object.assign(x, p, {cell: -1}); r.loot.items.push(x); toast('Оставил на земле: ' + ITEMS[x.id].name.toLowerCase() + '.'); return true; }
+  if (carried && packing()) { const x = detach(it.u); if (!autoStore(x)) { G.tray.push(x); toast('Места нет. Лежит в лотке.'); } return true; }
+  toast(ITEMS[it.id].name + ', ' + ITEMS[it.id].price + '. ' + ITEMS[it.id].d); return false;
+}
+
+// Вылазки (аналог свалки оригинала): участок сеткой 6x4, каждая клетка - четверть часа и глоток масла из фонаря.
+// Находок 6-7 на участок, у части виден блеск; иногда опасная клетка своего места. Утром после вылазки на покупателя меньше.
+const DIG = {cols: 6, rows: 4, cw: 22, ch: 19, x: 24, y: 70, min: 15, oil: 8};
+ZONE.dig = [DIG.x, DIG.y, DIG.cols * DIG.cw, DIG.rows * DIG.ch];
+const RAIDS = {
+  field: {ground: ['u', 'G'], mound: ['w', 'W', 'o'], acc: 'l', loot: [['buckle', 5], ['oldblade', 4], ['bones', 4], ['medal', 3], ['oldcoins', 2], ['scrap', 2], ['warhorn', 1]], risk: 0.15,
+    d: 'Старое поле битвы. Под бурьяном железо Сорочьей войны. Ночью здесь ходят мародёры и ставят капканы на чужих.',
+    empty: ['Пусто. Корни и глина.', 'Камень. Только камень.', 'Кость, рассыпалась в руках.'],
+    haz: {text: 'Капкан мародёров. Нога цела, сапог разодран. Полчаса выпутывался в темноте.', min: 30, oil: 1}},
+  posad: {ground: ['q', '2'], mound: ['2', 'q', 'Q'], acc: 'R', loot: [['pewter', 5], ['glass', 4], ['springs', 4], ['brokenwatch', 3], ['scrap', 3], ['planks', 2], ['compass', 1]], risk: 0.2,
+    d: 'Сгоревшая слобода за стеной. Под углями и кирпичом то, что не успели вынести.',
+    empty: ['Зола и битый кирпич.', 'Обгорелая балка. Ничего под ней.', 'Пусто. Только сажа на руках.'],
+    haz: {text: 'Стена осела, кирпичи посыпались. Фонарь ударило о камни, масло пролилось.', min: 15, oil: 3}},
+  zavod: {ground: ['g', 'G'], mound: ['w', 'W', 'u'], acc: 'j', loot: [['pearl', 3], ['glass', 4], ['palemush', 4], ['compass', 2], ['roach', 2], ['dbell', 1], ['lantern', 1]], risk: 0.2,
+    d: 'Старица ниже Подмостья. Ил держит всё, что в него уронили. Говорят, иногда держит и того, кто ронял.',
+    empty: ['Ил и тина. Пахнет так, что глаза слезятся.', 'Пусто. Ракушки, все раскрытые.', 'Коряга. Под ней вода.'],
+    haz: {text: 'Из воды схватило за сапог. Вырвался, а находку, что лежала рядом, утянуло в ил.', min: 15, oil: 1, take: true}},
+  boloto: {ground: ['G', 'g'], mound: ['g', 'G', 'l'], acc: 'L', loot: [['mint', 5], ['sleepherb', 4], ['bogore', 4], ['palemush', 3], ['mandrake', 1]], risk: 0.1,
+    d: 'Топь за заводью. Травы, грибы и болотная руда. В тумане ходит лихоманка.',
+    empty: ['Торф. Мокрый, чёрный, пустой.', 'Пусто. Вода сразу заливает ямку.', 'Корни ивы, крепкие, не взять.'],
+    haz: {text: 'Нога ушла в топь по колено. Выбрался, но к утру заколотит лихоманка.', min: 20, oil: 1, ague: true}}
+};
+function makeRaid(id) {
+  const R = RAIDS[id], r = rng(Math.floor(Math.random() * 1e9) + 1), n = DIG.cols * DIG.rows;
+  const cells = Array.from({length: n}, () => ({s: 0}));
+  const free = () => { let i; do i = Math.floor(r() * n); while (cells[i].f || cells[i].haz); return i; };
+  const tot = R.loot.reduce((s, l) => s + l[1], 0);
+  for (let k = 6 + (r() < 0.5 ? 1 : 0); k > 0; k--) {
+    let v = r() * tot, id2 = R.loot[0][0]; for (const [lid, w] of R.loot) { if ((v -= w) < 0) { id2 = lid; break; } }
+    const c = cells[free()]; c.f = id2; c.clue = r() < 0.45;
+  }
+  if (r() < R.risk * 2.2) cells[free()].haz = true;
+  const lamp = carryItems().some(i => i.id === 'lantern');
+  return {cells, oil: DIG.oil + (lamp ? 3 : 0), loot: {w: 4, h: 3, items: []}, last: -1};
+}
+function raidHere() {
+  const N = G.night; if (!N || !N.inside || !RAIDS[N.at] || scn.walk) return null;
+  carryInit(); N.raids = N.raids || {}; if (!N.raids[N.at]) N.raids[N.at] = makeRaid(N.at);
+  return N.raids[N.at];
+}
+function dig(i) {
+  const N = G.night, R = N && RAIDS[N.at], st = raidHere();
+  if (G.phase !== 'night' || !st || scn.walk) return false;
+  const c = st.cells[i]; if (!c || c.s) return false;
+  if (st.oil <= 0) { toast('Фонарь погас. Копать в темноте - только ноги ломать.'); return false; }
+  st.oil--; N.clock += DIG.min; c.s = 1; st.last = i; N.raided = true;
+  scn.digT = performance.now(); scn.digCell = i;
+  tone([70, 95], 0.18, 0.05, 'triangle'); buzz(8);
+  if (c.f) {
+    const it = mkItem(c.f); it.cell = i; let p = firstFit(st.loot, it); while (!p) { st.loot.h++; p = firstFit(st.loot, it); }
+    Object.assign(it, p); st.loot.items.push(it); c.found = it.u;
+    toast('Нашёл: ' + ITEMS[it.id].name.toLowerCase() + '.'); setTimeout(sndCoin, 120);
+  } else if (c.haz) {
+    const h = R.haz; N.clock += h.min; st.oil = Math.max(0, st.oil - h.oil);
+    if (h.ague) N.ague = true;
+    if (h.take && st.loot.items.length) st.loot.items.splice(Math.floor(Math.random() * st.loot.items.length), 1);
+    toast(h.text, 3800); tone([60, 45], 0.5, 0.07, 'sawtooth'); buzz(40);
+  } else toast(R.empty[i % R.empty.length]);
+  if (st.oil <= 0) setTimeout(() => toast('Фонарь погас. Больше здесь сегодня не покопаешь.', 2600), 1600);
+  if (N.clock >= DAWN) { toast('Небо сереет. Уснул прямо на вылазке.', 2400); setTimeout(fallAsleep, 900); }
+  return 'dig';
+}
+function takeAll() {
+  const st = raidHere(); if (!st) return false;
+  const list = st.loot.items.slice().sort((a, b) => ITEMS[b.id].price - ITEMS[a.id].price);
+  let n = 0; for (const it of list) { detach(it.u); if (carryPut(it)) n++; else st.loot.items.push(it); }
+  toast(n ? 'Забрал: ' + n + '.' + (st.loot.items.length ? ' Не влезло: ' + st.loot.items.length + '.' : '') : 'Некуда класть: сумка и карманы полны.');
+  return n ? 'take' : false;
+}
 function sceneMode() {
   if (G.phase !== 'night' || !G.night) return 'shop';
   if (scn.walk) return 'map';
   const N = G.night; if (!N.inside) return 'map';
-  return N.at === 'home' ? 'home' : N.at === 'gordey' ? 'map' : 'shop';
+  return N.at === 'home' ? 'home' : RAIDS[N.at] ? 'dig' : N.at === 'gordey' ? 'map' : 'shop';
 }
-function locDrawer() { const N = G.night; if (!N) return 'summary'; if (!N.inside) return 'map'; return N.at === 'home' ? 'home' : N.at === 'gordey' ? 'gordey' : 'summary'; }
+function locDrawer() { const N = G.night; if (!N) return 'summary'; if (N.packing) return 'pack'; if (!N.inside) return 'map'; return N.at === 'home' ? 'home' : N.at === 'gordey' ? 'gordey' : RAIDS[N.at] ? 'raid' : 'summary'; }
 function placeLock(id) {
   const p = PLACES[id];
   if (p.open > G.day) return p.name + ' откроется на ' + p.open + '-й день.';
@@ -3206,6 +3632,14 @@ function nightClockLine() { return 'Сейчас ' + clockStr(G.night.clock % 14
 function goOut() {
   const N = G.night;
   if (G.phase !== 'night' || !N || scn.walk || !N.inside) return false;
+  if (N.at === 'shop' && !N.packing && G.day >= 2 && G.lessons.night) {   // сборы перед выходом
+    carryInit(); N.packing = true; if (N.bagU === undefined) N.bagU = storagesInShop().some(i => i.u === G.lastBag) ? G.lastBag : (storagesInShop()[0] || {}).u || 0;
+    openBox = N.bagU || null; openDrawer('pack');
+    if (!G.lessons.pack && !sandbox) setTimeout(() => { if (!L.id && packing()) startLesson('pack'); }, 300);
+    return 'pack';
+  }
+  if (N.packing) finishPack();
+  const st = raidHere(); if (st && st.loot.items.length) toast('На земле осталось: ' + st.loot.items.length + '. Не заберёшь до утра - пропадёт.', 2800);
   N.inside = false;
   if (!N.pick || N.pick === N.at) N.pick = N.at === 'home' ? 'shop' : 'home';
   openDrawer('map');
@@ -3236,12 +3670,15 @@ function goPlace(id) {
   return id;
 }
 function afterEnter(id, wait) {
+  if (id === 'shop') unpack();
+  if (RAIDS[id]) {
+    if (!G.lessons.raid && !sandbox) setTimeout(() => { if (!L.id && sceneMode() === 'dig') startLesson('raid'); }, wait + 150); }
   if (id === 'home' && G.day >= 2 && !G.lessons.home && !sandbox) setTimeout(() => { if (!L.id && sceneMode() === 'home') startLesson('home'); }, wait + 150); if (id === 'gordey' && !G.lessons.gordey && !sandbox) setTimeout(() => startLesson('gordey'), wait + 150); }
 // рассвет застал героя не дома: он засыпает где стоит
 function fallAsleep() { if (G.phase !== 'night' || !G.night) return; sleep('street'); save(); renderUI(); }
 const HOME_LOOK = {
   window: () => (G.whisper || 0) >= 25 ? 'У парапета стоят люди и смотрят в воду. Не двигаются. Ночью так не стоят.' : 'Из окна виден Кривой мост: четыре фонаря на парапете и излом посередине. Вода под сваями шуршит.',
-  cellar: 'Погреб под крышкой с кольцом. Еда тут лежит вдвое дольше. Носить вещи из лавки можно будет в сумке, когда научишься собираться в дорогу.',
+  cellar: 'Погреб под крышкой с кольцом. Еда тут лежит вдвое дольше. Что принёс в сумке или кармане, можно оставить здесь: нажми на вещь в панели.',
   stove2: 'Печь топится. Горшок на ней пустой, ночные рецепты на печи будут позже.',
   shelf: 'Полка находок. Ржавый шлем с Сорочьего поля, медная пряжка, банка с ряской. Место ещё есть.',
   calendar: () => { const nd = [3, 6, 9].find(d => d >= G.day); return 'Календарь на гвозде. Сегодня день ' + G.day + '. ' + (G.bought ? 'Лавка выкуплена.' : nd ? 'Аренда ' + RENT[nd] + (nd === G.day ? ' сегодня, утром придёт Филат.' : ' на ' + nd + '-й день.') : 'Аренды больше нет.'); }
@@ -3274,6 +3711,13 @@ function sleep(kind) {
     G.coins -= rent;
   }
   if (G.day >= 10) return endGame(G.bought ? 'owned' : 'lost');
+  G.minus = 0;
+  if (N) {
+    if (kind === 'street' && RAIDS[N.at] && N.inside !== undefined) { const c = carryItems(); if (c.length && Math.random() < 0.5) { const it = c[Math.floor(Math.random() * c.length)]; detach(it.u); G.lost.push('пока спал под открытым небом, пропало: ' + ITEMS[it.id].name.toLowerCase()); } }
+    if (N.raided) { G.minus++; G.lost.push('после вылазки ноги гудят, сегодня на покупателя меньше'); }
+    if (N.ague) { G.minus++; G.lost.push('знобит, лихоманка с болот: ещё на покупателя меньше'); }
+    unpack();
+  }
   G.wake = kind === 'street' ? 'street' : (frostAhead() && !H.lit) ? 'cold' : (N && N.clock <= 25 * 60 ? 'rested' : 'bed');
   G.stolen = []; G.night = null; scn.walk = null;
   // без кошки крысы грызут еду на складе (в сундуке и ящике не достают)
@@ -3539,6 +3983,36 @@ function fillDrawer() {
     }).join('') + '</div>' + (LAY.pc ? '<p class="dim">Стрелки выбирают место, Enter - идти.</p>' : '');
     b.querySelectorAll('[data-go]').forEach(x => x.onclick = e => { e.stopPropagation(); act('go', x.dataset.go); });
     b.querySelectorAll('[data-pick]').forEach(x => x.onclick = () => act('pick', x.dataset.pick));
+  } else if (k === 'pack') {
+    const N = carryInit(), kk = cellK(), st = storagesInShop(), bag = st.find(i => i.u === N.bagU);
+    b.innerHTML = '<h3>Сборы в ночь</h3><p class="dim">С чем идёшь? Всё, что найдёшь ночью, поместится только в сумку и два кармана. Утром сумка вернётся на склад.</p>' +
+      '<div class="places bagpick">' + st.map(i => '<div class="pl' + (i.u === N.bagU ? ' sel' : '') + '" data-bag="' + i.u + '"><span class="ic" data-ic="' + i.id + '"></span><span class="tx"><b>' + ITEMS[i.id].name + '</b><br><span class="dim">внутри ' + i.box.w + 'x' + i.box.h + (i.box.items.length ? ', уже лежит ' + i.box.items.length : ', пустой') + (i.box.hidden ? ', стража не найдёт' : '') + '</span></span></div>').join('') +
+      '<div class="pl' + (!bag ? ' sel' : '') + '" data-bag="none"><span class="ic"></span><span class="tx"><b>Налегке</b><br><span class="dim">' + (st.length ? 'только карманы' : 'хранилищ на складе нет, их продаёт Гордей') + '</span></span></div></div>' +
+      (bag ? '<div class="ghead"><h3>' + ITEMS[bag.id].name + ' ' + bag.box.w + 'x' + bag.box.h + '</h3><span>что положишь, пойдёт с тобой</span></div><div class="gbox" id="packBag"></div>' : '') +
+      '<div class="ghead"><h3>Карманы</h3><span>по одной вещи любого размера</span></div><div id="packPk"></div>' +
+      '<div class="ghead"><h3>Склад</h3><span>нажми на вещь, она ляжет в сумку или карман</span></div><div class="gbox" id="packMain"></div>' +
+      '<div class="btnRow"><button class="px" id="bStay">Остаться<kbd>Backspace</kbd></button><button class="px on" id="bGo">Идти<kbd>Enter</kbd></button></div>';
+    b.querySelectorAll('[data-ic]').forEach(e => e.appendChild(scaled(itemArt(e.dataset.ic, 0), 2)));
+    b.querySelectorAll('[data-bag]').forEach(x => x.onclick = () => act('bag', x.dataset.bag));
+    if (bag) $('packBag').appendChild(gridEl('b' + bag.u, bag.box, bag.box.hidden ? 'hidden' : 'box', kk));
+    $('packPk').appendChild(pocketsEl(kk));
+    $('packMain').appendChild(gridEl('main', G.grids.main, 'main', kk));
+    $('bStay').onclick = () => act('stay'); $('bGo').onclick = () => act('out');
+  } else if (k === 'raid') {
+    const N = G.night, st = raidHere(), R = RAIDS[N.at], kk = cellK('small');
+    if (!st) return;
+    const dug = st.cells.filter(c => c.s).length;
+    b.innerHTML = '<h3>' + PLACES[N.at].name + '</h3><p class="dim">' + nightClockLine() + '</p><p>' + esc(R.d) + '</p>' +
+      '<div class="rows"><div><span>Масло в фонаре' + (st.oil <= 2 ? ' <span class="late">' + (st.oil ? 'на донышке' : 'погас') + '</span>' : '') + '</span><span class="num">' + st.oil + '</span></div>' +
+      '<div><span>Вскопано клеток</span><span>' + dug + ' из ' + st.cells.length + '</span></div><div><span>Клетка стоит</span><span>' + DIG.min + ' мин и глоток масла</span></div></div>' +
+      '<div class="ghead"><h3>Найдено</h3><span>' + (st.loot.items.length ? 'нажми, чтобы взять' : 'пока пусто') + '</span></div><div class="gbox" id="lootBox"></div>' +
+      (st.loot.items.length ? '<div class="btnRow inl"><button class="px" id="bTake">Взять всё, что влезет</button></div>' : '') +
+      carryHtml() + '<p class="dim">' + (LAY.pc ? 'Клик по клетке участка - копать.' : 'Нажми на клетку участка, чтобы копать.') + ' Нажми на вещь с собой, чтобы оставить её на земле.</p>' +
+      '<div class="btnRow"><button class="px on" id="bOutR">Уйти<kbd>Backspace</kbd></button></div>';
+    $('lootBox').appendChild(gridEl('loot', st.loot, 'cust', kk));
+    fillCarry(kk);
+    if ($('bTake')) $('bTake').onclick = () => act('take');
+    $('bOutR').onclick = () => act('out');
   } else if (k === 'home') {
     const early = G.night.clock <= 25 * 60;
     b.innerHTML = '<h3>Дом на сваях</h3><p class="dim">' + nightClockLine() + '</p>' +
@@ -3549,17 +4023,45 @@ function fillDrawer() {
           '<div class="btnRow inl"><button class="px" data-kub="put:10"' + (G.coins < 10 ? ' disabled' : '') + '>Спрятать 10</button><button class="px" data-kub="put:all"' + (G.coins ? '' : ' disabled') + '>Спрятать всё</button><button class="px" data-kub="take:all"' + (h.kub ? '' : ' disabled') + '>Забрать всё</button></div>' +
           '<p class="dim">Деньги в кубышке не пропадут при краже в лавке и при обыске Стражи, взять их можно только ночью дома. Не хватит на аренду - доберут из кубышки.</p>' +
           '<p>' + (h.cat ? 'Кошка живёт у тебя и спит на одеяле. Крысы склад не трогают.' : 'Без кошки крысы по ночам грызут еду на складе. Кошку из-под моста можно приручить: оставляй ей еду вечером в лавке' + (h.catFed ? ' (уже ' + h.catFed + ' из 3)' : '') + '.') + '</p>' +
-          '<div class="ghead"><h3>Погреб 3x3</h3><span>еда лежит вдвое дольше</span></div><div class="gbox" id="cellarBox"></div>' +
+          '<div class="ghead"><h3>Погреб 3x3</h3><span>еда лежит вдвое дольше</span></div><div class="gbox" id="cellarBox"></div>' + carryHtml() +
           '<p class="dim">Окно, стол, календарь и полка находок: нажми в сцене, чтобы посмотреть.</p>'; })() +
       '<div class="btnRow"><button class="px" id="bOutH">На улицу<kbd>Backspace</kbd></button><button class="px on" id="bBed">Лечь спать<kbd>Enter</kbd></button></div>';
     $('bOutH').onclick = () => act('out');
     $('bBed').onclick = () => act('sleep', 'bed');
     if ($('bStove')) $('bStove').onclick = () => act('stove');
     b.querySelectorAll('[data-kub]').forEach(x => x.onclick = () => act('kub', x.dataset.kub));
-    $('cellarBox').appendChild(gridEl('cellar', homeState().cellar, 'stash', cellK('small')));
+    $('cellarBox').appendChild(gridEl('cellar', homeState().cellar, 'stash', cellK('small'))); fillCarry(cellK('small'));
   }
 }
 
+// карманы: по клетке на вещь, большая вещь в кармане рисуется уменьшенной
+function pocketsEl(k) {
+  const N = carryInit(), row = document.createElement('div'); row.className = 'pockets';
+  N.pk.forEach((pk, i) => {
+    const cell = 16 * k, w = document.createElement('div'), el = document.createElement('div');
+    el.className = 'grid'; el.dataset.g = 'pk' + i; el.dataset.cell = cell; el.style.width = cell + 'px'; el.style.height = cell + 'px';
+    el.appendChild(scaled(gridBg(1, 1, 'cust'), k));
+    const it = pk.items[0];
+    if (it) {
+      const d = document.createElement('div'), art = itemArt(it.id, 0), kk = Math.max(1, Math.min(k, Math.floor(16 * k / Math.max(art.width, art.height))));
+      d.className = 'tile gi'; d.dataset.u = it.u; d.dataset.id = it.id; Object.assign(d.style, {left: '0px', top: '0px', width: cell + 'px', height: cell + 'px', display: 'flex', alignItems: 'center', justifyContent: 'center'});
+      d.appendChild(scaled(art, kk)); d.insertAdjacentHTML('beforeend', '<span class="pr">' + ITEMS[it.id].price + '</span>'); d.title = ITEMS[it.id].name; bindDrag(d);
+      el.appendChild(d);
+    }
+    w.appendChild(el); w.insertAdjacentHTML('beforeend', '<small>' + (i ? 'правый' : 'левый') + '</small>'); row.appendChild(w);
+  });
+  return row;
+}
+function carryHtml() {
+  const N = carryInit();
+  return '<div class="ghead"><h3>С собой: ' + (N.bag ? ITEMS[N.bag.id].name.toLowerCase() + ' ' + N.bag.box.w + 'x' + N.bag.box.h : 'налегке') + '</h3><span>' + (N.bag ? 'занято ' + usedCells(N.bag.box) + ' из ' + N.bag.box.w * N.bag.box.h : 'сумку берут на складе лавки') + '</span></div>' +
+    (N.bag ? '<div class="gbox" id="carryBag"></div>' : '') + '<div id="carryPk"></div>';
+}
+function fillCarry(k) {
+  const N = G.night;
+  if (N.bag && $('carryBag')) $('carryBag').appendChild(gridEl('nbag', N.bag.box, N.bag.box.hidden ? 'hidden' : 'box', k));
+  if ($('carryPk')) $('carryPk').appendChild(pocketsEl(k));
+}
 /* ---------- сетки на экране и перетаскивание ---------- */
 const ART_CACHE = new Map();
 // рисунок вещи в её клетках (16 пикселей на клетку), с учётом поворота
@@ -3676,6 +4178,7 @@ function dragTarget(cx, cy) {
   const [r, w, h] = dragDims(t.g), gr = t.g === 'counter' ? G.counter : t.g === 'cust' ? (G.cust && G.cust.bagGrid) : gridById(t.g);
   if (!gr) return null;
   // клетка под левым верхним углом вещи; у края сетки вещь прижимается внутрь
+  if (gr.pocket) return {g: t.g, el: t.el, cell: t.cell, x: 0, y: 0, r, w: 1, h: 1, ok: fits(gr, 1, 1, 0, 0, drag.u)};
   const x = Math.max(0, Math.min(gr.w - w, Math.floor((gx + t.cell / 2 - t.r.left) / t.cell)));
   const y = Math.max(0, Math.min(gr.h - h, Math.floor((gy + t.cell / 2 - t.r.top) / t.cell)));
   const ok = w <= gr.w && h <= gr.h && fits(gr, w, h, x, y, drag.u);
@@ -3737,8 +4240,8 @@ function tap(u) {
   tapMemo = {u, t: now, timer: setTimeout(() => {
     tapMemo.u = 0;
     const f = findAny(u); if (!f) return;
-    if (f.where === 'grid' && f.it.box) return act('open', u);
-    if (f.where === 'grid' && (f.g === 'main' || f.g[0] === 'b' || f.g === 'stash')) {
+    if (f.where === 'grid' && f.it.box) return packing() ? act('bag', u) : act('open', u);
+    if (f.where === 'grid' && (f.g === 'main' || f.g[0] === 'b' || f.g === 'stash') && !packing()) {
       if (G.cust && G.cust.kind === 'buy') return act('place', u);
       return toast(ITEMS[f.it.id].name + ', ' + ITEMS[f.it.id].price + '. ' + ITEMS[f.it.id].d);
     }
@@ -3764,6 +4267,7 @@ sceneCv.addEventListener('pointerup', e => {
     return;
   }
   if (mode === 'home') { const z = HOME_ORDER.find(k => inZone(ZONE['h_' + k], p.x, p.y)); if (z) homeTap(z); return; }
+  if (mode === 'dig') { const i = digCellAt(p.x, p.y); if (i >= 0) act('dig', i); return; }
   if (inZone(ZONE.bell, p.x, p.y)) return act('bell');
   if (scn.catVis && !L.id && Math.abs(dy) < 12 && inZone([113, 84, 15, 14], p.x, p.y)) { scn.catT = performance.now(); lastAct = scn.catT; tone([55, 82, 110], 0.7, 0.05, 'sawtooth'); return; }
   if (inZone(ZONE.shutter, p.x, p.y)) {
@@ -3776,6 +4280,7 @@ sceneCv.addEventListener('pointermove', e => {
   if (e.pointerType !== 'mouse') return;
   const r = sceneCv.getBoundingClientRect();
   scn.mouseV = -Math.max(-1, Math.min(1, ((e.clientX - r.left) / r.width - 0.5) * 2)); scn.mouseT = performance.now();
+  if (G && sceneMode() === 'dig') { const [x, y] = screenToScene(e.clientX, e.clientY); scn.digHover = digCellAt(x, y); }
 });
 window.addEventListener('deviceorientation', e => {
   if (e.gamma == null) return;
@@ -3837,7 +4342,7 @@ document.addEventListener('keydown', e => {
   if (G.phase === 'night' && G.night && !L.confirm) {   // ночь: стрелки выбирают место, Enter идёт или кладёт спать, Backspace выводит на улицу
     const N = G.night, mode = sceneMode();
     if (e.code === 'Enter' || e.code === 'NumpadEnter') { e.preventDefault(); if (mode === 'home') return act('sleep', 'bed'); if (!N.inside) return act('go', N.pick); return act('out'); }
-    if (e.code === 'Backspace') { e.preventDefault(); return act('out'); }
+    if (e.code === 'Backspace') { e.preventDefault(); return act(packing() ? 'stay' : 'out'); }
     if (!N.inside && /^Arrow|^Tab$/.test(e.code)) {
       e.preventDefault();
       const i = PLACE_ORDER.indexOf(N.pick), d = (e.code === 'ArrowUp' || e.code === 'ArrowLeft' || (e.code === 'Tab' && e.shiftKey)) ? -1 : 1;
@@ -3986,6 +4491,17 @@ const LESSONS = {
       {say: 'Половица у стола ходит. Под ней кубышка: что там лежит, не украдут из лавки и не найдёт Стража. Брать только ночью и только дома.', target: {scene: 'h_board'}, wait: 'kub', check: (r, d) => d === 'open', wrong: 'Половица. На полу у стола.'},
       {say: 'Кошка из-под моста ходит голодная. Оставляй ей еду вечером в лавке, глядишь, переберётся к тебе. С ней крысы товар не тронут.', wait: 'next'},
       {say: 'Погреб пока пустой. Вещи сюда носят в сумке, когда научишься собираться в дорогу. Всё, отдыхай.', wait: 'next', btn: 'Понял'}
+    ]},
+  pack: {title: 'Сборы в ночь', note: 'Выходя из лавки ночью, выбери, с чем идёшь: мешок, ящик или сундук со склада, или иди налегке. Два кармана есть всегда, в каждый влезает одна вещь любого размера. Найденное ночью ложится только в сумку и карманы. Утром сумка сама вернётся на склад.',
+    steps: [
+      {say: 'Ночью у тебя будет только то, что унесёшь. Выбери, с чем идёшь: мешок, ящик или сундук со склада. Или иди налегке.', target: {el: 'drawer'}, wait: 'next'},
+      {say: 'Два кармана есть всегда, в каждый влезет одна вещь, хоть рогатина. Найденное ночью ляжет только в сумку и карманы. Утром сумка вернётся на склад.' + '', wait: 'next', btn: 'Понял'}
+    ]},
+  raid: {title: 'Вылазка', note: 'На вылазке участок разбит на клетки. Каждая клетка - четверть часа и глоток масла из фонаря, погаснет фонарь - копать нечем. Где блестит, там что-то есть. Найденное лежит на земле, нажми на вещь, и она уйдёт в сумку или карман. На каждом месте своя беда: капканы, обвалы, утопленники, лихоманка. После вылазки утром на покупателя меньше.',
+    steps: [
+      {say: () => 'Ты пятнадцать лет копал на Сорочьем поле, лопату держать умеешь. Копай: ' + (LAY.pc ? 'кликни по клетке.' : 'нажми на клетку.'), target: {scene: 'dig'}, wait: 'dig', wrong: 'Клетка участка. Любая.'},
+      {say: 'Клетка - четверть часа и глоток масла. Фонарь погаснет, копать нечем. Где блестит, там что-то лежит, туда и бей.', wait: 'next'},
+      {say: 'Найденное лежит на земле, в панели. Нажми на вещь, уйдёт в сумку или карман. Что не влезло, к утру пропадёт. И помни: после вылазки ноги гудят, утром на покупателя меньше.', target: {el: 'drawer'}, wait: 'next', btn: 'Понял'}
     ]},
   barter: {title: 'Бартер', note: 'Вещь можно не только купить, но и выменять. Положи на прилавок своё рядом с его товаром: твоё идёт по восемь десятых цены, остальное доплатишь, сдачи не дают. Меняла денег не берёт вовсе, ему нужна вещь, которую он просит, не дешевле его товара.',
     steps: [
@@ -4243,7 +4759,7 @@ function frame(now) {
   if (scn.walk && now - scn.walk.t0 >= scn.walk.dur) { const w = scn.walk; scn.walk = null; if (w.dawn) fallAsleep(); else renderUI(); }
   const mode = sceneMode();
   if (mode === 'shop') { renderScene(now); compose(); blit(compCv, sceneCv); }
-  else { scn.wx = weatherOf(G.day); if (mode === 'map') renderMap(now); else renderHome(now); blit(nightCv, sceneCv); }
+  else { scn.wx = weatherOf(G.day); if (mode === 'map') renderMap(now); else if (mode === 'dig') renderDig(now); else renderHome(now); blit(nightCv, sceneCv); }
   if (L.id || curHint) { placeLesson(); drawHand(); }
   idleHint(now);
   if (curHint && now - lastAct > 34000) hideHint();
@@ -4301,7 +4817,7 @@ scn.shut = scn.shutTarget = G.phase === 'day' ? G.shut : 0;
 renderUI();
 showTitle();
 requestAnimationFrame(frame);
-window.__game = {get G() { return G; }, act, scn, homeState, sellableNow, sceneMode, PLACES, travelMin, fallAsleep, renderMap, renderHome, nightCv, L, LESSONS, layout, startLesson, dealInfo, LAY, scene: sceneLogical, scn, ITEMS, setWeather: w => { scn.wxForce = w || null; }};
+window.__game = {get G() { return G; }, act, scn, nightStart, mkItem, openDrawer, RAIDS, raidHere, carryItems, nightGrids, homeState, sellableNow, sceneMode, PLACES, travelMin, fallAsleep, renderMap, renderHome, nightCv, L, LESSONS, layout, startLesson, dealInfo, LAY, scene: sceneLogical, scn, ITEMS, setWeather: w => { scn.wxForce = w || null; }};
 </script>
 </body>
 </html>
