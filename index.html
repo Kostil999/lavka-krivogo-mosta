@@ -206,8 +206,22 @@ kbd{display:none;font-family:"PT Sans",sans-serif;font-size:.72rem;font-weight:7
 .box h2{font-family:"Pixelify Sans",monospace;font-weight:600;color:var(--flame);margin:0 0 .5rem;font-size:1.4rem;text-shadow:2px 2px 0 #4a2e20}
 .box button{display:block;width:100%;margin:.45rem 0}
 .box p{margin:.4rem 0}
-#title{background:rgba(13,11,16,.55);align-items:flex-end;padding-bottom:calc(var(--sab) + 1rem)}
-#title .box{background:var(--panel)}
+#title{background:#0d0b10;padding:0;display:block;overflow:hidden}
+#title.hidden{display:none}
+#titleCv{position:absolute;inset:0;width:100%;height:100%;image-rendering:pixelated}
+#title::after{content:'';position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse at 40% 45%,rgba(13,11,16,0) 30%,rgba(13,11,16,.75) 100%)}
+.tWrap{position:absolute;inset:0;z-index:2;display:flex;flex-direction:column;justify-content:space-between;align-items:center;padding:calc(var(--sat,0px) + 1.4rem) 1rem calc(var(--sab,0px) + 1.4rem)}
+.tLogo{display:flex;flex-direction:column;align-items:center;transform:rotate(-6deg);padding:.6rem 1.4rem;border:4px double #e0a050;border-radius:50% / 40%;background:rgba(26,18,22,.55);box-shadow:0 0 0 3px rgba(26,18,22,.6)}
+.tLogo span{font-family:"Pixelify Sans",monospace;font-weight:700;color:#f4c25a;text-shadow:3px 3px 0 #4a2e20,-1px -1px 0 #1a1216;line-height:1}
+.tSmall{font-size:1.5rem}.tBig{font-size:2.5rem}.tEst{font-size:.85rem!important;font-weight:600!important;color:#e8d6a8!important;margin-top:.35rem;letter-spacing:.06em;text-transform:uppercase}
+#titleBtns{display:flex;flex-direction:column;gap:.55rem;width:min(20rem,86vw)}
+.tBtn{position:relative;padding:.75rem 1rem;font-family:"Pixelify Sans",monospace;font-weight:600;font-size:1.25rem;color:#f3d9a0;background:rgba(26,18,22,.88);border:3px solid #9a6a3c;cursor:pointer;
+  clip-path:polygon(12px 0,100% 0,100% calc(100% - 12px),calc(100% - 12px) 100%,0 100%,0 12px);box-shadow:inset 0 0 0 2px #2e1d17}
+.tBtn:hover,.tBtn:focus-visible{background:#4a2e20;color:#fff1b8;outline:none}.tBtn.on{border-color:#f4c25a}
+.tVer{position:absolute;left:1rem;bottom:calc(var(--sab,0px) + .6rem);z-index:2;font-family:"Pixelify Sans",monospace;font-size:.9rem;color:rgba(232,214,168,.55)}
+.pc .tWrap{flex-direction:row;justify-content:space-around;align-items:center;padding:3rem 6vw}
+.pc .tLogo{align-self:flex-start;margin-top:8vh}.pc .tBig{font-size:4rem}.pc .tSmall{font-size:2.4rem}.pc .tEst{font-size:1rem!important}
+.pc #titleBtns{width:min(24rem,30vw);margin-top:18vh}
 #title h1{font-family:"Pixelify Sans",monospace;font-weight:600;font-size:2rem;line-height:1.05;margin:0 0 .3rem;color:var(--flame);text-shadow:3px 3px 0 #4a2e20}
 .keys{font-size:.9rem;columns:2;column-gap:1rem}
 .keys div{break-inside:avoid;padding:.1rem 0}
@@ -219,6 +233,9 @@ kbd{display:none;font-family:"PT Sans",sans-serif;font-size:.72rem;font-weight:7
 .skN{flex:1;min-width:0;display:flex;flex-direction:column}.skN b{font-size:.85rem}.skN small{font-size:.72rem;opacity:.8;line-height:1.2}
 .skOk{font-size:.72rem;color:#f0c060}.skLk{font-size:.8rem;opacity:.7}.skNode button{min-width:3.2rem}
 @media (max-width:700px){.skTree{grid-template-columns:1fr}}
+.svRow{display:flex;align-items:center;gap:.4rem;padding:.35rem .5rem;margin:.25rem 0;border:2px solid var(--line);border-radius:4px;background:var(--panel2)}.svRow button{width:auto!important;margin:0!important;padding:.3rem .6rem}
+.svT{flex:1;min-width:0;display:flex;flex-direction:column}.svT b{font-size:.95rem}.svT span{font-size:.78rem;opacity:.75}
+.svNew{display:flex;gap:.4rem;margin:.3rem 0 .6rem}.svNew input{flex:1;min-width:0;padding:.45rem .5rem;background:#120e14;color:var(--text);border:2px solid var(--line);font:inherit}.svNew button{width:auto!important;margin:0!important}
 #mapTags{position:absolute;inset:0;pointer-events:none;overflow:hidden}
 #mapTags span{position:absolute;transform:translate(-50%,-100%);white-space:nowrap;padding:0 4px;border-radius:4px;background:rgba(26,18,22,.82);color:#f3d9a0;border:1px solid #7a5434;font:600 var(--mt,12px)/1.15 inherit;font-family:inherit}
 #mapTags span.lock{color:#8d8290;border-color:#4a3c46}
@@ -312,11 +329,10 @@ kbd{display:none;font-family:"PT Sans",sans-serif;font-size:.72rem;font-weight:7
   <canvas id="lHand"></canvas>
   <div id="lBubble"><canvas id="lPortrait"></canvas><div style="flex:1;min-width:0"><div class="who" id="lWho">Наставник</div><div class="say" id="lSay"></div><div class="bb" id="lBtns"></div></div></div>
 </div>
-<div id="title" class="over"><div class="box">
-  <h1>Лавка у<br>Кривого моста</h1>
-  <p class="dim">Мостовая будка, долг Наставнику и десять дней до выкупа.</p>
+<div id="title" class="over"><canvas id="titleCv"></canvas><div class="tWrap">
+  <div class="tLogo"><span class="tSmall">Лавка у</span><span class="tBig">Кривого моста</span><span class="tEst">мостовая будка, долг Наставнику и выкуп</span></div>
   <div id="titleBtns"></div>
-</div></div>
+</div><div class="tVer">Кривомост, ночь</div></div>
 <div id="menu" class="over hidden"><div class="box" id="menuBox"></div></div>
 <div id="ending" class="over hidden"><div class="box" id="endBox"></div></div>
 <div id="toast" class="hidden"></div>
@@ -1772,6 +1788,22 @@ function drawBellAndPoster(ctx, t) {
   for (let y = 26; y < 38; y++) { px(ctx, 174, y, 'q'); px(ctx, 175, y, '1'); }
   [[148, 33], [147, 34], [147, 35], [148, 36], [149, 36], [150, 35]].forEach(([x, y]) => px(ctx, x, y, 'q'));
   [[166, 33], [165, 34], [166, 35], [167, 35]].forEach(([x, y]) => px(ctx, x, y, 'q'));
+  // счётчик гостей над колокольчиком (просьба владельца 22.12): медный круг, как часы, внутри сколько ещё придёт сегодня
+  {
+    const cx = 161, cy = 16, R0 = 10;
+    for (let y = -R0 - 1; y <= R0 + 1; y++) for (let x = -R0 - 1; x <= R0 + 1; x++) {
+      const d = Math.hypot(x + 0.5, y + 0.5);
+      if (d > R0 + 1) continue;
+      px(ctx, cx + x, cy + y, d > R0 ? '1' : d > R0 - 1.2 ? (x + y < 0 ? 'k' : 'c') : d > R0 - 2.2 ? 'C' : (x + y < -6 ? 'x' : 'H'));
+    }
+    for (let k = 0; k < 12; k++) { const a = k / 12 * Math.PI * 2; px(ctx, Math.round(cx + Math.cos(a) * (R0 - 3.2)), Math.round(cy + Math.sin(a) * (R0 - 3.2)), k % 3 ? 'h' : 'O'); }
+    for (let y = cy + R0 + 1; y < 30; y++) px(ctx, cx, y, 'q');   // подвес к кронштейну
+    px(ctx, cx, cy - R0 - 2, 'C');
+    const day = G && (G.phase === 'day' || G.phase === 'evening');
+    const n = day ? G.queue.length + (G.cust ? 1 : 0) : null, txt = n === null ? '-' : String(Math.min(99, n));
+    drawText(ctx, txt, cx - Math.floor(textWidth(txt) / 2), cy - 3, n === 0 ? 'q' : 'r');
+    for (let y = cy - R0 + 2; y < cy + R0 - 1; y++) shadowMask[y * W + cx + R0 + 1] = 1;
+  }
   // плакат розыска
   const px0 = 136, py0 = 58, pw = 40, ph = 36;
   for (let y = py0; y < py0 + ph; y++) for (let x = px0; x < px0 + pw; x++) {
@@ -3196,6 +3228,43 @@ function save() {
   if (sandbox || !G) return;
   try { localStorage.setItem(SAVE_KEY, JSON.stringify(G)); } catch (_) {}
 }
+/* ---------- сохранения (просьба владельца 22.12): 5 последних автосохранений по дням и свои с подписью ---------- */
+const SLOTS_KEY = 'lavka_slots_v1', AUTO_MAX = 5, OWN_MAX = 10;
+function slotsAll() { try { return JSON.parse(localStorage.getItem(SLOTS_KEY) || '[]') || []; } catch (_) { return []; } }
+function slotsPut(list) { try { localStorage.setItem(SLOTS_KEY, JSON.stringify(list)); return true; } catch (_) { toast('Не удалось сохранить: место в браузере кончилось.'); return false; } }
+function slotSave(name, auto) {
+  if (sandbox || !G || G.ended) return false;
+  let list = slotsAll();
+  const rec = {id: Date.now() + '' + Math.floor(Math.random() * 1000), name: name || ('День ' + G.day), auto: !!auto, day: G.day, phase: G.phase, t: Date.now(), data: JSON.stringify(G)};
+  list.unshift(rec);
+  const autos = list.filter(x => x.auto), owns = list.filter(x => !x.auto);
+  list = list.filter(x => x.auto ? autos.indexOf(x) < AUTO_MAX : owns.indexOf(x) < OWN_MAX);
+  return slotsPut(list) ? rec : false;
+}
+function slotLoad(id) {
+  const rec = slotsAll().find(x => x.id === id); if (!rec) return false;
+  try { const s = JSON.parse(rec.data); if (!s || s.v !== 1) return false; L.id = null; hideLesson(); sandbox = null; G = migrateSave(s); save(); scn.walk = null; afterLoad(); toast('Загружено: ' + rec.name + ', день ' + rec.day + '.'); return true; } catch (e) { console.error(e); return false; }
+}
+function slotDel(id) { slotsPut(slotsAll().filter(x => x.id !== id)); }
+function slotWhen(t) { const d = new Date(t), z = n => (n < 10 ? '0' : '') + n; return z(d.getDate()) + '.' + z(d.getMonth() + 1) + ' ' + z(d.getHours()) + ':' + z(d.getMinutes()); }
+const PHASE_RU = {morning: 'утро', day: 'день', evening: 'вечер', night: 'ночь'};
+// окно сохранений: back - куда вернуться (меню или титул), canSave - можно ли сохранить сейчас
+function showSlots(back, canSave) {
+  const list = slotsAll(), box = $('menuBox');
+  const row = x => '<div class="svRow"><div class="svT"><b>' + esc(x.auto ? 'Автосохранение' : x.name) + '</b><span>День ' + x.day + ', ' + (PHASE_RU[x.phase] || '') + ' - ' + slotWhen(x.t) + '</span></div>' +
+    '<button class="px" data-load="' + x.id + '">Загрузить</button>' + (x.auto ? '' : '<button class="px" data-del="' + x.id + '" title="Удалить">X</button>') + '</div>';
+  const autos = list.filter(x => x.auto), owns = list.filter(x => !x.auto);
+  box.innerHTML = '<h2>Сохранения</h2>' +
+    (canSave ? '<div class="svNew"><input id="slotName" maxlength="40" placeholder="Подпиши сохранение" value="День ' + G.day + '"><button class="px on" id="slotDo">Сохранить</button></div>' : '') +
+    '<p class="dim">Свои сохранения</p>' + (owns.length ? owns.map(row).join('') : '<p class="dim" style="font-size:.85rem">Пока нет.</p>') +
+    '<p class="dim">Автосохранения, каждое утро, последние ' + AUTO_MAX + '</p>' + (autos.length ? autos.map(row).join('') : '<p class="dim" style="font-size:.85rem">Пока нет. Первое будет утром второго дня.</p>') +
+    '<button class="px" id="slotBack">Назад</button>';
+  $('menu').classList.remove('hidden');
+  $('slotBack').onclick = back;
+  if ($('slotDo')) $('slotDo').onclick = () => { const r = slotSave($('slotName').value.trim(), false); if (r) { toast('Сохранено: ' + r.name + '.'); showSlots(back, canSave); } };
+  box.querySelectorAll('[data-load]').forEach(b => b.onclick = () => { if (slotLoad(b.dataset.load)) { hideMenu(); $('title').classList.add('hidden'); } });
+  box.querySelectorAll('[data-del]').forEach(b => b.onclick = () => { slotDel(b.dataset.del); showSlots(back, canSave); });
+}
 function loadSave() {
   try { const s = JSON.parse(localStorage.getItem(SAVE_KEY)); if (s && s.v === 1) return migrateSave(s); } catch (_) {}
   return null;
@@ -3413,6 +3482,14 @@ function compose() {
   const c = compCv.getContext('2d');
   c.drawImage(sideCache, 0, 0);
   c.drawImage(sceneLogical, LAY.ext, 0);
+}
+// титул: сцена лавки на весь экран, целым шагом, с обрезкой по краям
+function titleBg(mode) {
+  const cv = $('titleCv'), dpr = window.devicePixelRatio || 1, w = Math.round(innerWidth * dpr), h = Math.round(innerHeight * dpr);
+  if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
+  const src = mode === 'shop' ? compCv : nightCv, k = Math.max(1, Math.ceil(Math.max(w / src.width, h / src.height)));
+  const c = cv.getContext('2d'); c.imageSmoothingEnabled = false;
+  c.drawImage(src, Math.round((w - src.width * k) / 2), Math.round((h - src.height * k) / 2), src.width * k, src.height * k);
 }
 function blit(src, dst) {
   const c = dst.getContext('2d'); c.imageSmoothingEnabled = false;
@@ -4275,6 +4352,7 @@ function sleep(kind) {
   for (const it of G.tray.slice()) if (Math.random() < (G.wake === 'street' ? 0.6 : 0.35)) { G.tray.splice(G.tray.indexOf(it), 1); G.stolen.push(ITEMS[it.id].name + ' из лотка'); }
   G.day++; G.phase = 'morning'; G.clock = 8 * 60;
   closeDrawer(); openDrawer('morning');
+  save(); slotSave('', true);
   return true;
 }
 function buyout() {
@@ -4939,7 +5017,7 @@ document.addEventListener('keydown', e => {
     return showMenu();
   }
   if (!$('title').classList.contains('hidden') || !$('menu').classList.contains('hidden') || G.ended) {
-    if (e.code === 'Enter' && !$('title').classList.contains('hidden')) { const b = $('titleBtns').querySelector('button'); if (b) b.click(); }
+    if (e.code === 'Enter' && !$('title').classList.contains('hidden') && $('menu').classList.contains('hidden')) { const b = $('titleBtns').querySelector('button'); if (b) b.click(); }
     return;
   }
   if (e.repeat) return;
@@ -4979,17 +5057,17 @@ function showMenu() {
     ['Esc', 'панель или меню'], ['F5', 'сохранить'], ['F11', 'весь экран']];
   $('menuBox').innerHTML = '<h2>Меню</h2>' +
     '<button class="px on" id="mBack">Продолжить</button>' +
-    '<button class="px" id="mSave">Сохранить<kbd>F5</kbd></button>' +
+    '<button class="px" id="mSave">Сохранить и загрузить</button>' +
     (LAY.pc ? '<button class="px" id="mFull">Весь экран<kbd>F11</kbd></button>' : '') +
     '<button class="px" id="mSound">Звук: ' + (SET.sound ? 'включён' : 'выключен') + '</button>' +
     '<button class="px" id="mHints">Подсказки Наставника: ' + (SET.hints ? 'да' : 'нет') + '</button>' +
     '<button class="px" id="mTalk">Речь в облачке: ' + TALK_SPEED[SET.talk][0] + '</button>' +
     '<button class="px" id="mNew">Новая игра</button>' +
     (LAY.pc ? '<p class="dim">Клавиши</p><div class="keys">' + keys.map(k => '<div><kbd style="display:inline-block;margin:0 .3rem 0 0">' + k[0] + '</kbd>' + k[1] + '</div>').join('') + '</div>' : '') +
-    '<p class="dim" style="font-size:.85rem">Игра сохраняется после каждого действия. Полные настройки звука, экрана и клавиш появятся позже.</p>';
+    '<p class="dim" style="font-size:.85rem">Игра сохраняется после каждого действия, а каждое утро делает автосохранение. Свои сохранения подписываешь сам.</p>';
   $('menu').classList.remove('hidden');
   $('mBack').onclick = hideMenu;
-  $('mSave').onclick = () => { save(); toast('Сохранено.'); };
+  $('mSave').onclick = () => showSlots(showMenu, true);
   if ($('mFull')) $('mFull').onclick = toggleFull;
   $('mSound').onclick = () => { SET.sound = !SET.sound; saveSet(); showMenu(); };
   $('mHints').onclick = () => { SET.hints = !SET.hints; saveSet(); showMenu(); };
@@ -5003,16 +5081,39 @@ function showMenu() {
 function hideMenu() { $('menu').classList.add('hidden'); }
 $('bMenu').onclick = showMenu;
 function showTitle() {
-  const s = loadSave();
-  $('titleBtns').innerHTML = (s && !s.ended ? '<button class="px on" id="tCont">Продолжить, день ' + s.day + '</button>' : '') +
-    '<button class="px' + (s && !s.ended ? '' : ' on') + '" id="tNew">Новая игра</button>';
+  const s = loadSave(), has = s && !s.ended, slots = slotsAll().length, desk = /Electron/i.test(navigator.userAgent);
+  $('titleBtns').innerHTML = (has ? '<button class="tBtn on" id="tCont">Продолжить, день ' + s.day + '</button>' : '') +
+    '<button class="tBtn' + (has ? '' : ' on') + '" id="tNew">Новая игра</button>' +
+    (slots ? '<button class="tBtn" id="tLoad">Загрузить игру</button>' : '') +
+    '<button class="tBtn" id="tSet">Настройки</button><button class="tBtn" id="tAuth">Авторы</button>' +
+    (desk ? '<button class="tBtn" id="tQuit">Выйти из игры</button>' : '');
   $('title').classList.remove('hidden');
   if ($('tCont')) $('tCont').onclick = () => { audio(); G = s; G.uid = G.uid || 999; $('title').classList.add('hidden'); afterLoad(); };
   $('tNew').onclick = () => {
     audio();
-    if (s && !s.ended && !$('tNew').dataset.sure) { $('tNew').dataset.sure = 1; $('tNew').textContent = 'Точно? Старая лавка пропадёт'; return; }
+    if (has && !$('tNew').dataset.sure) { $('tNew').dataset.sure = 1; $('tNew').textContent = 'Точно? Старая лавка пропадёт'; return; }
     $('title').classList.add('hidden'); newGame();
   };
+  if ($('tLoad')) $('tLoad').onclick = () => { audio(); showSlots(hideMenu, false); };
+  $('tSet').onclick = () => { audio(); showSettings(hideMenu); };
+  $('tAuth').onclick = () => {
+    $('menuBox').innerHTML = '<h2>Авторы</h2><p>Замысел, мир и руководство: Константин Ларичев.</p><p>Код, пиксель-арт и звук написаны кодом с помощью Claude.</p><p class="dim" style="font-size:.85rem">Игра в жанре лавочника, мир и все герои свои.</p><button class="px on" id="aBack">Назад</button>';
+    $('menu').classList.remove('hidden'); $('aBack').onclick = hideMenu;
+  };
+  if ($('tQuit')) $('tQuit').onclick = () => window.close();
+}
+// настройки отдельно от меню: звук, подсказки, скорость речи
+function showSettings(back) {
+  $('menuBox').innerHTML = '<h2>Настройки</h2>' +
+    '<button class="px" id="sSound">Звук: ' + (SET.sound ? 'включён' : 'выключен') + '</button>' +
+    '<button class="px" id="sHints">Подсказки Наставника: ' + (SET.hints ? 'да' : 'нет') + '</button>' +
+    '<button class="px" id="sTalk">Речь в облачке: ' + TALK_SPEED[SET.talk][0] + '</button>' +
+    '<button class="px on" id="sBack">Назад</button>';
+  $('menu').classList.remove('hidden');
+  $('sSound').onclick = () => { SET.sound = !SET.sound; saveSet(); showSettings(back); };
+  $('sHints').onclick = () => { SET.hints = !SET.hints; saveSet(); showSettings(back); };
+  $('sTalk').onclick = () => { SET.talk = (SET.talk + 1) % TALK_SPEED.length; saveSet(); showSettings(back); };
+  $('sBack').onclick = back;
 }
 function newGame() {
   L.id = null; hideLesson(); sandbox = null;
@@ -5385,6 +5486,7 @@ function frame(now) {
   if (scn.walk && now - scn.walk.t0 >= scn.walk.dur) { const w = scn.walk; scn.walk = null; if (w.dawn) fallAsleep(); else renderUI(); }
   const mode = sceneMode();
   if (mode === 'shop') { renderScene(now); compose(); blit(compCv, sceneCv); }
+  if (!$('title').classList.contains('hidden')) titleBg(mode);
   else { scn.wx = weatherOf(G.day); if (mode === 'map') renderMap(now); else if (mode === 'dig') renderDig(now); else if (mode === 'market') renderMarket(now); else renderHome(now); blit(nightCv, sceneCv); }
   updateSay(now, mode, scn.whoX);
   if (!updateDigTags(mode === 'dig' && $('menu').classList.contains('hidden'))) updateMapTags(mode === 'map' && $('menu').classList.contains('hidden'));
