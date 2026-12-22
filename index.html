@@ -4804,6 +4804,8 @@ function renderCounter() {
   $('bDeal').firstChild.textContent = info.label;
   $('bDeal').disabled = !c;
   $('bRelease').disabled = !c;
+  $('counter').style.visibility = G.phase === 'night' ? 'hidden' : '';
+  $('bRelease').style.visibility = G.phase === 'night' ? 'hidden' : '';   // ночью сумма и сделка не нужны
   $('bHag').classList.toggle('hidden', !hagOpen());
   if (!hagOpen()) $('hagBox').classList.add('hidden');
   if (c && c.hag) $('bDeal').firstChild.textContent = info.label + (c.kind === 'sell' ? ' -' : ' +') + Math.round(c.hag * 100) + '%';
