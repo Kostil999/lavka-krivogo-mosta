@@ -543,7 +543,8 @@ function lightPass(ctx, W, H, lights, ambientFn, shadow, smooth) {
     }
     if (shadow) v -= shadow[y * W + x] * 0.45;
     const k = v * 3 + (smooth === true || smooth && smooth[y * W + x] ? 0 : (bayer(x, y) - 0.5) * 0.05);   // true: без дизеринга (ночные места)
-    const steps = k < 0.6 ? -2 : k < 1.6 ? -1 : k < 2.6 ? 0 : k < 3.7 ? 1 : 2;
+    let steps = k < 0.6 ? -2 : k < 1.6 ? -1 : k < 2.6 ? 0 : k < 3.7 ? 1 : 2;
+    if (steps > 0 && smooth && smooth !== true && smooth[y * W + x]) steps = 0;   // посетитель не выгорает от лампы: лицо остаётся в своих цветах
     if (!steps) continue;
     let c = key;
     if (steps < 0) { c = DARKER[c]; if (steps === -2) c = DARKER[c]; } else { c = LIGHTER[c]; if (steps === 2) c = LIGHTER[c]; }
