@@ -259,10 +259,10 @@ kbd{display:none;font-family:"PT Sans",sans-serif;font-size:.72rem;font-weight:7
 .fdots i.good{background:#8fc46a}.fdots i.bad{background:#d9543f}
 .sceneGrid{position:absolute;z-index:3}
 .sceneGrid .glab{position:absolute;left:0;top:-1.25rem;font-size:.72rem;color:#f3d9a0;text-shadow:1px 1px 0 #0d0b10;white-space:nowrap}
-#sceneCounter .grid>canvas:first-child{opacity:.38}
+#sceneCounter .grid>canvas:first-child{opacity:.5}
 #sceneCounter .grid{outline:2px solid rgba(240,192,96,.45);background:rgba(26,18,22,.18)}
 #sceneCounter .tile{background:rgba(38,32,51,.35);border-color:rgba(240,192,96,.35)}
-#sceneBag .grid>canvas:first-child{opacity:.55}
+#sceneBag .grid>canvas:first-child{opacity:.85}
 #sceneBag .grid{outline:2px solid rgba(138,166,193,.55);background:rgba(13,11,16,.35)}
 #sceneBag .tile{background:rgba(38,32,51,.45)}
 #mapTags{position:absolute;inset:0;pointer-events:none;overflow:hidden}
@@ -320,6 +320,7 @@ body:not(.pc) #achPop{transform:translate(-50%,30%)}body:not(.pc) #achPop.on{tra
 .pc #drawer.win.side #winSub,.pc #drawer.win.side .gtip{display:none}
 .pc #drawer.win.side .winHead{padding:.25rem .7rem;margin-bottom:.2rem}
 .pc #drawer.win.side .winHead canvas{width:24px;height:24px}
+.pc #drawer.win.side #winX{display:none}
 .pc #drawer.win.side #drawerBody{display:grid;grid-template-columns:11rem 1fr;align-items:start;column-gap:1rem}
 .pc #drawer.win.side .ghead{flex-direction:column;align-items:flex-start}
 .pc #drawer.win.side #drawerBody>*{grid-column:1}
@@ -2996,7 +2997,7 @@ function canStore(id) {
 }
 function usedCells(gr) { return gr.items.reduce((n, o) => n + ITEMS[o.id].w * ITEMS[o.id].h, 0); }
 function migrateSave(s) {
-  if (s.counter && s.counter.w === 4 && !Array.isArray(s.counter)) s.counter.w = 7;   // прилавок стал 7x2 (22.12)
+  if (s.counter && s.counter.w < 10 && !Array.isArray(s.counter)) s.counter.w = 10;   // прилавок 10x2 по всей нарисованной столешнице (22.12)
   if (s.grids) return s;
   const keep = G; G = s;
   s.grids = {main: {w: 6, h: 5, items: []}, stash: {w: 2, h: 2, items: [], locked: true}, vitr: {w: 2, h: 3, items: []}};
@@ -3341,7 +3342,7 @@ const TALK_SPEED = [['медленно', 16], ['обычно', 32], ['быстр
 function saveSet() { try { localStorage.setItem(SET_KEY, JSON.stringify(SET)); } catch (_) {} }
 let uidN = 1;
 function newState() {
-  const s = {v: 1, day: 1, phase: 'morning', clock: 8 * 60, coins: 300, diff: 'normal', counter: {w: 7, h: 2, items: []}, queue: [], cust: null, shut: 0,
+  const s = {v: 1, day: 1, phase: 'morning', clock: 8 * 60, coins: 300, diff: 'normal', counter: {w: 10, h: 2, items: []}, queue: [], cust: null, shut: 0,
     grids: {main: {w: 6, h: 5, items: []}, stash: {w: 2, h: 2, items: [], locked: true}, vitr: {w: 2, h: 3, items: []}}, tray: [], shelves: 0, vitrDay: null,
     rep: {podmoste: 0, holm: 0, strazha: 0, teni: 0, volnye: 0}, repDay: {}, whisper: 0, heat: 0, learn: [], watch: {},
     notes: [], lessons: {}, flags: {}, stolen: [], bought: false, ended: null,
@@ -4854,7 +4855,7 @@ function renderTabs() {
   $('dock').textContent = dock;
 }
 // торговля в сцене, как в оригинале: мешок посетителя за окном на подоконнике, прилавок на столешнице
-const SILL = {x: 34, y: 84, bagBottom: 82};
+const SILL = {x: 10, y: 86, bagBottom: 82};
 function bagK() { return Math.max(2, Math.floor(LAY.scale / 2)); }
 function placeSceneGrids() {
   const cv = sceneCv.getBoundingClientRect(), b0 = $('stageBox').getBoundingClientRect(), s = LAY.scale;
@@ -4867,6 +4868,7 @@ function placeSceneGrids() {
   if (bagOn) { const g = G.cust.bagGrid, k = bagK(), w = g.w * 16 * k, h = g.h * 16 * k; be.style.left = (cv.left - b0.left + (WIN.cx + LAY.ext) * s - w / 2) + 'px'; be.style.top = (cv.top - b0.top + SILL.bagBottom * s - h) + 'px'; }
 }
 function renderUI() {
+  if (G && LAY.pc && !drawerKind && G.phase === 'day' && sceneMode() === 'shop' && !G.ended) try { openDrawer('stock'); } catch (e) { console.error(e); }   // на ПК склад всегда на виду, как в оригинале
   dockTrade(false);
   fixCustomer();
   // каждый кусок рисуется отдельно: ошибка в одном не оставляет на экране старые панели
@@ -5189,7 +5191,8 @@ function gridBg(gw, gh, look) {
   const c = document.createElement('canvas'); c.width = gw * 16; c.height = gh * 16;
   const x = c.getContext('2d');
   for (let gy = 0; gy < gh; gy++) for (let gx = 0; gx < gw; gx++) {
-    rect(x, gx * 16, gy * 16, 16, 16, edge); rect(x, gx * 16 + 1, gy * 16 + 1, 14, 14, fill);
+    const chk = (look === 'cust' || look === 'counter') && (gx + gy) % 2 && LIGHTER[fill];   // мешок посетителя и прилавок в клетку, как в оригинале
+    rect(x, gx * 16, gy * 16, 16, 16, edge); rect(x, gx * 16 + 1, gy * 16 + 1, 14, 14, chk ? LIGHTER[fill] : fill);
     px(x, gx * 16 + 1, gy * 16 + 1, hi); px(x, gx * 16 + 2, gy * 16 + 1, hi); px(x, gx * 16 + 1, gy * 16 + 2, hi);
   }
   return c;
