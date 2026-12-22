@@ -210,6 +210,10 @@ kbd{display:none;font-family:"PT Sans",sans-serif;font-size:.72rem;font-weight:7
 #title h1{font-family:"Pixelify Sans",monospace;font-weight:600;font-size:2rem;line-height:1.05;margin:0 0 .3rem;color:var(--flame);text-shadow:3px 3px 0 #4a2e20}
 .keys{font-size:.9rem;columns:2;column-gap:1rem}
 .keys div{break-inside:avoid;padding:.1rem 0}
+.xpbar{height:6px;background:#2a2230;border-radius:3px;margin:.4rem 0 .6rem;overflow:hidden}.xpbar i{display:block;height:100%;background:#f0c060}
+.skTree{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.4rem}.skBr{display:flex;flex-direction:column;gap:.35rem;min-width:0}.skBr>b{font-size:.9rem}
+@media (max-width:700px){.skTree{grid-template-columns:1fr}.skBtn{flex-direction:row;flex-wrap:wrap;gap:0 .5rem;align-items:baseline}}
+.skBtn{display:flex;flex-direction:column;align-items:flex-start;text-align:left;padding:.35rem .45rem;min-width:0;white-space:normal}.skBtn span{font-weight:700;font-size:.85rem}.skBtn small{font-size:.72rem;opacity:.8;line-height:1.2}.skBtn.got{border-color:#f0c060}
 #mapTags{position:absolute;inset:0;pointer-events:none;overflow:hidden}
 #mapTags span{position:absolute;transform:translate(-50%,-100%);white-space:nowrap;padding:0 4px;border-radius:4px;background:rgba(26,18,22,.82);color:#f3d9a0;border:1px solid #7a5434;font:600 var(--mt,12px)/1.15 inherit;font-family:inherit}
 #mapTags span.lock{color:#8d8290;border-color:#4a3c46}
@@ -2383,7 +2387,7 @@ function digCell(c, ox, i, cell, R, t, hover) {
     else { for (let x = 6; x < 16; x++) P(cx + x, cy + 9, 'Q'); for (let x = 6; x < 16; x += 2) { P(cx + x, cy + 8, 't'); P(cx + x + 1, cy + 10, 'q'); } }
   }
   const st = raidHere(), it = st && cell.found && st.loot.items.find(o => o.u === cell.found);
-  if (it) { const pulse = Math.floor(t / 400) % 2 ? 'y' : 'k'; for (let x = 3; x < DIG.cw - 3; x++) { P(cx + x, cy + 1, pulse); P(cx + x, cy + DIG.ch - 1, pulse); } for (let y = 1; y < DIG.ch; y++) { P(cx + 2, cy + y, pulse); P(cx + DIG.cw - 3, cy + y, pulse); }
+  if (it) {
     const D = ITEMS[it.id], art = itemArt(it.id, D.h > D.w ? 1 : 0); c.drawImage(art, cx + Math.floor((DIG.cw - art.width) / 2), cy + Math.max(2, Math.floor((DIG.ch - art.height) / 2) + 2)); }
 }
 // герой с лопатой у края участка: два кадра, копает после каждого удара
@@ -3160,7 +3164,7 @@ let uidN = 1;
 function newState() {
   const s = {v: 1, day: 1, phase: 'morning', clock: 8 * 60, coins: 300, counter: {w: 4, h: 2, items: []}, queue: [], cust: null, shut: 0,
     grids: {main: {w: 6, h: 5, items: []}, stash: {w: 2, h: 2, items: [], locked: true}, vitr: {w: 2, h: 3, items: []}}, tray: [], shelves: 0, vitrDay: null,
-    rep: {podmoste: 0, holm: 0, strazha: 0, teni: 0, volnye: 0}, repDay: {}, whisper: 0, heat: 0,
+    rep: {podmoste: 0, holm: 0, strazha: 0, teni: 0, volnye: 0}, repDay: {}, whisper: 0, heat: 0, xp: 0, skills: {}, watch: {},
     notes: [], lessons: {}, flags: {}, stolen: [], bought: false, ended: null,
     log: {earned: 0, spent: 0, sold: 0, bought: 0, served: 0}, seed: Math.floor(Math.random() * 1e9), uid: 1};
   const keep = G; G = s;
@@ -3184,7 +3188,7 @@ function townsfolkRec(seed) {
 }
 function makeQueue(day) {
   const r = rng(G.seed + day * 7919), q = [];
-  const n = Math.max(3, 7 + (day % 3) + (G.wake === 'rested' ? 1 : 0) - (G.wake === 'street' || G.wake === 'cold' ? 1 : 0) - (G.minus || 0));   // выспался - лишний покупатель, уснул на улице - на одного меньше
+  const n = Math.max(3, 7 + (day % 3) + sk('charm') + (G.wake === 'rested' ? 1 : 0) - (G.wake === 'street' || G.wake === 'cold' ? 1 : 0) - (G.minus || 0));   // выспался - лишний покупатель, уснул на улице - на одного меньше
   for (let i = 0; i < n; i++) {
     const c = townsfolkRec(Math.floor(r() * 1e6) + 1000);
     const lines = LINES[c.faction];
@@ -3450,18 +3454,21 @@ function updateDigTags(on) {   // подписи на участке: куча, 
   const box = $('mapTags'), st = on && raidHere();
   if (!st) return false;
   const r = sceneCv.getBoundingClientRect(), b0 = $('stageBox').getBoundingClientRect(), k = r.width / LAY.LW;
-  const key = ['dig', r.left, r.top, r.width, st.oil, st.cells.map(c => c.s ? (c.found && st.loot.items.some(o => o.u === c.found) ? 2 : 1) : 0).join('')].join('|');
+  const key = ['dig', r.left, r.top, r.width, st.oil, st.dug, st.caught, st.cells.map(c => c.s ? (c.found && st.loot.items.some(o => o.u === c.found) ? 2 : 1) : 0).join('')].join('|');
   if (key === mapTagKey) return true;
   mapTagKey = key; box.classList.remove('hidden');
   box.style.setProperty('--mt', Math.max(9, Math.min(14, Math.round(k * 3.2))) + 'px');
   const tag = (x, y, txt, cls) => { const q = sceneToScreen(x, y, 0, 0); return '<span class="' + cls + '" style="transform:translate(-50%,-50%);left:' + Math.round(q.left - b0.left) + 'px;top:' + Math.round(q.top - b0.top) + 'px">' + txt + '</span>'; };
-  let html = tag(DIG.x + DIG.cols * DIG.cw / 2, DIG.y - 6, st.cells.some(c => !c.s) ? (st.oil > 0 ? 'Нажми на кучу - копать. Масла на ' + st.oil + ' ям' : 'Масло кончилось') : 'Участок перекопан', st.oil > 0 ? 'here' : 'lock');
+  const left = Math.max(0, (st.max || 4) - (st.dug || 0)), N = G.night, risk = Math.round(catchChance(st, N.at) * 100);
+  const head = st.caught ? WATCH[N.at] + ' спугнул, уходи' : !st.cells.some(c => !c.s) ? 'Участок перекопан' : st.oil <= 0 ? 'Масло кончилось' : !left ? 'Сил больше нет' : 'Нажми на кучу - копать. Сил на ' + left + ' ям, масла на ' + st.oil + '. Риск попасться: ' + risk + '%';
+  let html = tag(DIG.x + DIG.cols * DIG.cw / 2, DIG.y - 6, head, st.caught || !left || st.oil <= 0 ? 'lock' : 'here');
   st.cells.forEach((c, i) => {
     if (!c.s) return;
     const x = DIG.x + (i % DIG.cols) * DIG.cw + DIG.cw / 2, y = DIG.y + Math.floor(i / DIG.cols) * DIG.ch + DIG.ch - 3, got = c.found && st.loot.items.find(o => o.u === c.found);
     html += got ? tag(x, y, 'взять', 'sel') : tag(x, y - 10, c.found ? 'взято' : c.haz ? 'ловушка' : 'пусто', 'lock');
   });
   box.innerHTML = html;
+  const h0 = box.firstChild; if (h0) { h0.style.whiteSpace = 'normal'; h0.style.width = 'max-content'; h0.style.maxWidth = '92%'; h0.style.textAlign = 'center'; }
   return true;
 }
 function sceneToScreen(x, y, w, h) {
@@ -3541,6 +3548,7 @@ function perform(type, d) {
     case 'gordey': return goPlace('gordey');
     case 'bag': return pickBag(d);
     case 'mbuy': return marketBuy(d);
+    case 'skill': return learnSkill(d);
     case 'stall': return pickStall(d);
     case 'bench': if (G.phase === 'night' ? !(G.night && G.night.at === 'shop' && G.night.inside) : (G.phase !== 'day' && G.phase !== 'evening')) { toast('Верстак стоит в лавке.'); return false; } openDrawer('bench'); if (!G.lessons.bench && !sandbox) setTimeout(() => { if (!L.id && drawerKind === 'bench') startLesson('bench'); }, 200); return 'bench';
     case 'work': return benchWork(d);
@@ -3574,6 +3582,9 @@ function startDay() {
   G.vitrDay = vitrineEffect(); G.rumorDay = G.rumor || null; G.rumor = null;
   G.phase = 'day'; G.clock = G.wake === 'rested' ? 8 * 60 + 30 : G.wake === 'cold' ? 9 * 60 + 30 : 9 * 60; G.queue = makeQueue(G.day);
   G.log = {earned: 0, spent: 0, sold: 0, bought: 0, served: 0}; G.repDay = {};
+  if (G.day > 1) gainXp(2);
+  if (!G.lessons.skills && !sandbox && skillPoints() > 0) setTimeout(() => { if (!L.id && G.phase === 'day' && !G.cust) startLesson('skills'); }, 900);
+  for (const k in (G.watch || {})) if (G.day % 2 === 0) G.watch[k] = Math.max(0, G.watch[k] - 1);   // сторож забывает за пару дней
   closeDrawer();
   if (G.day === 1 && !G.lessons.day1) setTimeout(() => startLesson('day1'), 50);
   if (G.day >= 2 && !G.lessons.day2 && !sandbox) setTimeout(beginStockLesson, 50);
@@ -3738,7 +3749,7 @@ function deal() {
   if (!info.ok) { toast(info.why); return false; }
   if (c.kind === 'sell') {
     const offers = offersForDeal();
-    G.coins -= info.sum; G.log.spent += info.sum; G.log.bought += offers.length;
+    G.coins -= info.sum; G.log.spent += info.sum; G.log.bought += offers.length; gainXp(1);
     let tray = 0;
     for (const o of offers) { const it = detach(o.u); delete it.offer; it.r = 0; if (autoStore(it) === 'tray') tray++; }
     for (const o of info.own) { const it = detach(o.u); const p = firstFit(c.bagGrid, it); Object.assign(it, p, {theirs: true}); c.bagGrid.items.push(it); }
@@ -3747,7 +3758,7 @@ function deal() {
   } else {
     const own = G.counter.items.filter(i => !i.offer);
     for (const o of own) { const it = detach(o.u); const p = firstFit(c.bagGrid, it); Object.assign(it, p, {theirs: true}); c.bagGrid.items.push(it); }
-    G.coins += info.sum; G.log.earned += info.sum; G.log.sold += own.length;
+    const tip = Math.round(info.sum * 0.03 * sk('tongue')); G.coins += info.sum + tip; G.log.earned += info.sum + tip; G.log.sold += own.length; if (tip) setTimeout(() => toast('Сверху за разговор: +' + tip + '.'), 500); gainXp(1);
     addRep(c.faction, 1);
     toast('Продано на ' + info.sum + '. ' + FACTIONS[c.faction].name + ' плюс 1.');
     $('status').classList.remove('flash'); void $('status').offsetWidth; $('status').classList.add('flash');
@@ -3922,18 +3933,65 @@ const RAIDS = {
     empty: ['Торф. Мокрый, чёрный, пустой.', 'Пусто. Вода сразу заливает ямку.', 'Корни ивы, крепкие, не взять.'],
     haz: {text: 'Нога ушла в топь по колено. Выбрался, но к утру заколотит лихоманка.', min: 20, oil: 1, ague: true}}
 };
+/* ---------- навыки героя (просьба владельца 22.12): опыт, уровни, дерево из трёх ветвей ---------- */
+// Опыт: +1 за сделку, +1 за находку, +2 за прожитый день. Уровень даёт очко навыка. Навыки мягкие: облегчают, но не ломают игру.
+const SKILLS = [
+  {id: 'back', br: 0, name: 'Крепкая спина', max: 3, d: 'На вылазке +1 яма за уровень.'},
+  {id: 'quiet', br: 0, name: 'Тихий шаг', max: 2, need: 'back', d: 'Риск попасться сторожу растёт на четверть медленнее за уровень.'},
+  {id: 'sense', br: 0, name: 'Чутьё', max: 1, need: 'quiet', d: 'Над каждой кучей с находкой иногда блестит.'},
+  {id: 'tongue', br: 1, name: 'Язык подвешен', max: 3, d: 'Покупатели доплачивают 3% за уровень сверх цены.'},
+  {id: 'friends', br: 1, name: 'Знакомства', max: 2, need: 'tongue', d: 'На ярмарке и в ряду Теней на 5% дешевле за уровень.'},
+  {id: 'charm', br: 1, name: 'Обаяние', max: 1, need: 'friends', d: 'Каждый день на одного покупателя больше.'},
+  {id: 'oilman', br: 2, name: 'Бережливый фонарь', max: 2, d: 'На вылазке +2 масла за уровень.'},
+  {id: 'hands', br: 2, name: 'Ловкие руки', max: 2, need: 'oilman', d: 'Работа на верстаке днём на 15 минут короче за уровень.'},
+  {id: 'luck', br: 2, name: 'Удача', max: 1, need: 'hands', d: 'На каждом участке вылазки на одну находку больше.'}
+];
+const SKILL_BR = ['Вылазки', 'Торговля', 'Ремесло'];
+function sk(id) { return (G.skills && G.skills[id]) || 0; }
+function xpNeed(lv) { return 12 * lv * (lv + 1) / 2; }   // 12, 36, 72, 120, 180...
+function heroLevel() { let lv = 0; while ((G.xp || 0) >= xpNeed(lv + 1)) lv++; return lv; }
+function skillPoints() { return heroLevel() - SKILLS.reduce((a, k) => a + sk(k.id), 0); }
+function gainXp(n) {
+  const before = heroLevel(); G.xp = (G.xp || 0) + n;
+  if (heroLevel() > before) { setTimeout(() => toast('Новый уровень: ' + heroLevel() + '. Очко навыка ждёт во вкладке Репутация.', 3200), 400); tone([392, 523, 659], 0.35, 0.05, 'triangle'); }
+}
+function learnSkill(id) {
+  const K = SKILLS.find(k => k.id === id); if (!K) return false;
+  G.skills = G.skills || {};
+  if (skillPoints() <= 0) { toast('Нет свободных очков. Опыт копится от сделок, находок и прожитых дней.'); return false; }
+  if (sk(id) >= K.max) { toast('Этот навык уже на пределе.'); return false; }
+  if (K.need && !sk(K.need)) { toast('Сначала: ' + SKILLS.find(k => k.id === K.need).name + '.'); return false; }
+  G.skills[id] = sk(id) + 1; toast(K.name + ': уровень ' + G.skills[id] + '.'); tone([523, 659], 0.2, 0.05, 'triangle');
+  return 'skill';
+}
+function skillsHtml() {
+  const lv = heroLevel(), xp = G.xp || 0, a = xpNeed(lv), b = xpNeed(lv + 1), pts = skillPoints();
+  return '<h3>Навыки</h3><div class="dim" style="font-size:.9rem">Уровень ' + lv + ', опыт ' + xp + ' из ' + b + '. Свободных очков: <b>' + pts + '</b>. Опыт даётся за сделки, находки и прожитые дни.</div>' +
+    '<div class="xpbar"><i style="width:' + Math.round((xp - a) / (b - a) * 100) + '%"></i></div><div class="skTree">' +
+    SKILL_BR.map((bn, bi) => '<div class="skBr"><b>' + bn + '</b>' + SKILLS.filter(k => k.br === bi).map(k => {
+      const v = sk(k.id), lock = k.need && !sk(k.need), can = pts > 0 && v < k.max && !lock;
+      return '<button class="px skBtn' + (v ? ' got' : '') + '" data-sk="' + k.id + '"' + (can ? '' : ' disabled') + '><span>' + k.name + ' ' + v + '/' + k.max + '</span><small>' + k.d + '</small></button>';
+    }).join('') + '</div>').join('') + '</div>';
+}
+// сторож у каждого места: шанс попасться растёт с каждой ямой и с каждым походом сюда
+const WATCH = {field: 'Смотритель кладбища', posad: 'Обходчик Стражи', zavod: 'Сторож лодочной', boloto: 'Егерь'};
+function catchChance(st, id) {
+  const step = 0.05 * (1 - 0.25 * sk('quiet')), past = ((G.watch || {})[id] || 0) * 0.03;
+  return st.dug ? Math.min(0.75, st.dug * step + past) : past * 0.5;
+}
 function makeRaid(id) {
   const R = RAIDS[id], r = rng(Math.floor(Math.random() * 1e9) + 1), n = DIG.cols * DIG.rows;
   const cells = Array.from({length: n}, () => ({s: 0}));
   const free = () => { let i; do i = Math.floor(r() * n); while (cells[i].f || cells[i].haz); return i; };
   const tot = R.loot.reduce((s, l) => s + l[1], 0);
-  for (let k = 4 + (r() < 0.5 ? 1 : 0); k > 0; k--) {
+  for (let k = 4 + (r() < 0.5 ? 1 : 0) + sk('luck'); k > 0; k--) {
     let v = r() * tot, id2 = R.loot[0][0]; for (const [lid, w] of R.loot) { if ((v -= w) < 0) { id2 = lid; break; } }
-    const c = cells[free()]; c.f = id2; c.clue = r() < 0.45;
+    const c = cells[free()]; c.f = id2; c.clue = sk('sense') ? true : r() < 0.45;
   }
   if (r() < R.risk * 2.2) cells[free()].haz = true;
   const lamp = carryItems().some(i => i.id === 'lantern');
-  return {cells, oil: DIG.oil + (lamp ? 3 : 0), loot: {w: 4, h: 3, items: []}, last: -1};
+  G.watch = G.watch || {}; G.watch[id] = (G.watch[id] || 0) + 1;   // каждый поход сюда сторож запоминает
+  return {cells, oil: DIG.oil + (lamp ? 3 : 0) + 2 * sk('oilman'), loot: {w: 4, h: 3, items: []}, last: -1, dug: 0, max: 4 + sk('back')};
 }
 function raidHere() {
   const N = G.night; if (!N || !N.inside || !RAIDS[N.at] || scn.walk) return null;
@@ -3949,14 +4007,22 @@ function dig(i) {
     detach(it.u); if (carryPut(it)) { toast('Забрал: ' + ITEMS[it.id].name + '.'); tone([520, 780], 0.12, 0.04, 'triangle'); return 'take'; }
     st.loot.items.push(it); toast('Некуда класть: сумка и карманы полны.'); return false;
   }
+  if (st.caught) { toast(WATCH[N.at] + ' ходит рядом. Сегодня тут не покопаешь.'); return false; }
+  if (st.dug >= (st.max || 4)) { toast('Сил больше нет: руки не держат лопату. Крепкая спина даст ещё ям.'); return false; }
   if (st.oil <= 0) { const jar = carryItems().find(x => x.id === 'oil'); if (jar) { detach(jar.u); st.oil += 6; toast('Долил в фонарь масла.'); } else { toast('Фонарь погас. Копать в темноте - только ноги ломать.'); return false; } }
-  st.oil--; N.clock += DIG.min; c.s = 1; st.last = i; N.raided = true;
+  if (Math.random() < catchChance(st, N.at)) {   // попался: бежать, всё невзятое остаётся в ямах
+    st.caught = true; N.clock += 30; addRep('strazha', -2);
+    st.loot.items = []; scn.caughtT = performance.now();
+    toast(WATCH[N.at] + ' с фонарём! Бросил всё, что не успел взять, и ушёл огородами. Полчаса, Стража -2.', 4200); tone([300, 200, 120], 0.5, 0.07, 'sawtooth'); buzz(60);
+    return 'dig';
+  }
+  st.oil--; st.dug = (st.dug || 0) + 1; N.clock += DIG.min; c.s = 1; st.last = i; N.raided = true;
   scn.digT = performance.now(); scn.digCell = i;
   tone([70, 95], 0.18, 0.05, 'triangle'); buzz(8);
   if (c.f) {
     const it = mkItem(c.f); it.cell = i; let p = firstFit(st.loot, it); while (!p) { st.loot.h++; p = firstFit(st.loot, it); }
     Object.assign(it, p); st.loot.items.push(it); c.found = it.u;
-    toast('Нашёл: ' + ITEMS[it.id].name.toLowerCase() + '.'); setTimeout(sndCoin, 120);
+    toast('Нашёл: ' + ITEMS[it.id].name.toLowerCase() + '.'); setTimeout(sndCoin, 120); gainXp(1);
   } else if (c.haz) {
     const h = R.haz; N.clock += h.min; st.oil = Math.max(0, st.oil - h.oil);
     if (h.ague) N.ague = true;
@@ -3997,8 +4063,8 @@ function marketState(id) {
   const r = rng(G.seed + G.day * 389 + id.length * 31), st = {stalls: []};
   for (const S0 of MARKET[id].stalls) {
     const offers = [];
-    if (S0.lot) { const lid = S0.lot[Math.floor(r() * S0.lot.length)], q = 3 + Math.floor(r() * 2); offers.push({id: lid, q, lot: true, price: Math.max(1, Math.round(ITEMS[lid].price * q * 0.75))}); }
-    else { const pool = S0.pool.slice(); for (let k = 0; k < S0.n && pool.length; k++) { const id2 = pool.splice(Math.floor(r() * pool.length), 1)[0]; if (offers.some(o => o.id === id2)) continue; offers.push({id: id2, q: 1 + Math.floor(r() * 2), price: Math.max(1, Math.round(ITEMS[id2].price * (S0.mul[0] + r() * (S0.mul[1] - S0.mul[0]))))}); } }
+    if (S0.lot) { const lid = S0.lot[Math.floor(r() * S0.lot.length)], q = 3 + Math.floor(r() * 2); offers.push({id: lid, q, lot: true, price: Math.max(1, Math.round(ITEMS[lid].price * q * 0.75 * (1 - 0.05 * sk('friends'))))}); }
+    else { const pool = S0.pool.slice(); for (let k = 0; k < S0.n && pool.length; k++) { const id2 = pool.splice(Math.floor(r() * pool.length), 1)[0]; if (offers.some(o => o.id === id2)) continue; offers.push({id: id2, q: 1 + Math.floor(r() * 2), price: Math.max(1, Math.round(ITEMS[id2].price * (S0.mul[0] + r() * (S0.mul[1] - S0.mul[0])) * (1 - 0.05 * sk('friends'))))}); } }
     st.stalls.push({who: S0.who, d: S0.d, hot: !!S0.hot, offers});
   }
   if (id === 'fair') { const rm = RUMORS[Math.floor(r() * RUMORS.length)]; st.rumor = rm[1]; G.rumor = rm[0]; }
@@ -4034,8 +4100,8 @@ function benchWork(rid) {
   takeFor(R.need, stock);
   if (night) { G.bench = {id: rid}; toast(R.name + ': работа поставлена, к утру будет готово.'); tone([180, 240], 0.3, 0.05, 'square'); return 'bench'; }
   let tray = 0; for (let k = 0; k < R.out[1]; k++) { const it = mkItem(R.out[0]), w = autoStore(it); if (w === 'tray') tray++; if (!w) { G.tray.push(it); tray++; } }
-  G.clock = Math.min(20 * 60, G.clock + 60);
-  toast(R.name + ': готово, ' + R.out[1] + ' шт. Ушёл час.' + (tray ? ' В лотке: ' + tray + '.' : ''), 2600); tone([180, 240, 320], 0.3, 0.05, 'square');
+  G.clock = Math.min(20 * 60, G.clock + 60 - 15 * sk('hands'));
+  toast(R.name + ': готово, ' + R.out[1] + ' шт. Ушло ' + (60 - 15 * sk('hands')) + ' мин.' + (tray ? ' В лотке: ' + tray + '.' : ''), 2600); tone([180, 240, 320], 0.3, 0.05, 'square');
   if (G.phase === 'day' && G.clock >= 19 * 60 + 30 && !G.cust) { G.queue = []; toEvening(); }
   return 'bench';
 }
@@ -4382,7 +4448,7 @@ function fillDrawer() {
       (n.lesson ? '<div><button class="px" data-replay="' + n.lesson + '">Повторить урок</button></div>' : '') + '</div>').join('') : '<p class="dim">Записок пока нет.</p>');
     b.querySelectorAll('[data-replay]').forEach(x => x.onclick = () => replayLesson(x.dataset.replay));
   } else if (k === 'rep') {
-    b.innerHTML = '<h3>Репутация</h3>' + ['podmoste', 'holm', 'strazha', 'teni', 'volnye'].map(f => {
+    b.innerHTML = skillsHtml() + '<h3>Репутация</h3>' + ['podmoste', 'holm', 'strazha', 'teni', 'volnye'].map(f => {
       const v = G.rep[f], F = FACTIONS[f];
       const next = v < 30 ? 30 : v < 60 ? 60 : null;
       const pos = (v + 100) / 2, left = v >= 0 ? 50 : pos, wdt = Math.abs(v) / 2;
@@ -4392,6 +4458,7 @@ function fillDrawer() {
         '<div class="dim" style="font-size:.85rem">' + (v <= -30 ? 'Плохо к тебе относятся. ' : '') + (next ? 'Следующий порог: +' + next + '.' : 'Высший порог взят.') +
         (f !== 'teni' ? ' На -100 конец игры.' : '') + '</div></div>';
     }).join('');
+    b.querySelectorAll('[data-sk]').forEach(x => x.onclick = () => { if (act('skill', x.dataset.sk)) openDrawer('rep'); });
   } else if (k === 'morning') {
     const news = NEWS[G.day] || [];
     const rd = Object.keys(G.repDay).filter(f => G.repDay[f]);
@@ -5005,6 +5072,11 @@ const LESSONS = {
       {say: 'Этот не за деньги пришёл. Меняла. Ему нужна вещь взамен, видишь, что просит?', target: {el: 'cust'}, wait: 'next'},
       {say: () => 'Положи на прилавок своё рядом с его товаром. Твоё идёт по восемь десятых цены. Не хватит - добавь ещё вещь.' + (LAY.pc ? ' Enter меняет.' : ''), target: {el: 'counter'}, wait: 'next', btn: 'Понял'}
     ]},
+  skills: {title: 'Навыки', note: 'Опыт копится от сделок, находок на вылазках и прожитых дней. Каждый уровень даёт очко навыка, тратится во вкладке Репутация. Три ветви: вылазки, торговля, ремесло. Навыки помогают понемногу, на всё очков не хватит - выбирай свой путь.',
+    steps: [
+      {say: () => 'Руки и язык у тебя набиваются. Есть очко навыка. Открой Репутацию' + (LAY.pc ? ', клавиша 4.' : ', вкладка внизу.'), target: {el: () => document.querySelector('#tabs [data-tab="rep"]')}, wait: 'tab', check: (r, d) => d === 'rep', wrong: 'Репутация. Вкладка внизу.'},
+      {say: 'Внизу навыки. Три ветви: вылазки, торговля, ремесло. На всё очков не хватит, выбирай, чем живёшь. Возьми любой.', target: {el: () => document.querySelector('.skTree')}, wait: 'skill', wrong: 'Нажми на навык.'}
+    ]},
   day1eve: {title: 'Первая торговля, вечер', steps: [
     {say: () => 'Хватит на сегодня. Закрывай.' + (LAY.pc ? ' Клавиша S.' : ''), target: T.shutter, wait: 'shutter', wrong: 'Ставни.'},
     {say: 'Вот что заработал. Лавку на засов, а ночь твоя. Выходи, провожу до дома.', target: {el: 'drawer'}, wait: 'out', wrong: 'Выходи. Кнопка внизу.', allow: ['next']}
@@ -5316,7 +5388,7 @@ scn.shut = scn.shutTarget = G.phase === 'day' ? G.shut : 0;
 renderUI();
 showTitle();
 requestAnimationFrame(frame);
-window.__game = {get G() { return G; }, act, scn, nightStart, mkItem, openDrawer, RAIDS, raidHere, carryItems, nightGrids, homeState, sellableNow, sceneMode, PLACES, travelMin, fallAsleep, renderMap, renderHome, nightCv, L, LESSONS, layout, startLesson, dealInfo, LAY, scene: sceneLogical, scn, ITEMS, setWeather: w => { scn.wxForce = w || null; }};
+window.__game = {skillPoints, learnSkill, catchChance, heroLevel, gainXp, get G() { return G; }, act, scn, nightStart, mkItem, openDrawer, RAIDS, raidHere, carryItems, nightGrids, homeState, sellableNow, sceneMode, PLACES, travelMin, fallAsleep, renderMap, renderHome, nightCv, L, LESSONS, layout, startLesson, dealInfo, LAY, scene: sceneLogical, scn, ITEMS, setWeather: w => { scn.wxForce = w || null; }};
 </script>
 </body>
 </html>
