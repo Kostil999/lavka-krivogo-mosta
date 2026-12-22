@@ -3623,7 +3623,7 @@ function renderScene(t) {
   drawOutside(ctx, t, whisper, scn.view);
   scn.whoX = showWin && who ? wx : null;
   if (showWin && who) {
-    const p = drawPerson(ctx, who, wx, 34, t);
+    const p = drawPerson(window.HI_PORTRAIT ? DUMMY_CTX : ctx, who, wx, 34, t);   // новый посетитель рисуется в полном разрешении, старый только для маски
     castShadow(custMask, W, H, p.sp, wx, 33); castShadow(custMask, W, H, p.sp, wx, 35);
   }
   // кошка из-под моста: в дождь её нет, если у окна нашёптанный, тоже нет; касание - она жмурится и мурчит
@@ -3704,6 +3704,7 @@ function compose() {
 }
 // этап 4е, рисунок заново (3.37): посетитель в полном разрешении, объёмный свет слева сверху от лампы.
 // Черновик, включается window.HI_PORTRAIT = true. Пока один общий облик; дальше: облики по фракциям, волосы, одежда, мимика.
+const DUMMY_CTX = document.createElement('canvas').getContext('2d');
 function hiPortrait(h, ox, X, Y) {
   const P = (x, y, c) => { h.fillStyle = c; h.fillRect(ox + X + x, Y + y, 1, 1); };
   const skin = ['#5a3328', '#8a5440', '#b8785c', '#d89a78', '#efc0a0'], cloth = ['#1e1a24', '#352c3c', '#4d4054', '#6a5a70'];
@@ -3725,7 +3726,7 @@ function hiPortrait(h, ox, X, Y) {
   // волосы шапкой
   for (let y = cy - ry - 3; y < cy - 6; y++) for (let x = cx - rx - 2; x <= cx + rx + 2; x++) {
     const nx = (x - cx) / (rx + 2), ny = (y - cy + 4) / (ry + 1); if (nx * nx + ny * ny > 1) continue;
-    const c = ((x * 7 + y * 3) % 11 < 2) ? '#6a4a30' : (nx < -0.2 ? '#4a3020' : '#2c1c14'); P(x, y, c);
+    const str = hash(x, 0, 41) < 0.3, c = nx < -0.3 ? (str ? '#7a5638' : '#5a3a26') : nx < 0.3 ? (str ? '#5a3a26' : '#3e2818') : (str ? '#3e2818' : '#2a1a10'); P(x, y, c);   // пряди сверху вниз, свет слева
   }
   // глаза: белок, радужка, блик, веко
   [[cx - 8, cy + 1], [cx + 6, cy + 1]].forEach(([ex, ey]) => {
