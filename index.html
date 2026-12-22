@@ -3687,11 +3687,45 @@ function renderScene(t) {
   }
   drawDust(ctx, t);
 }
+// этап 4е: лавка в двойном разрешении (360x320). Старая сцена 180x160 растягивается вдвое,
+// поверх неё hiDetail рисует то, что уже перерисовано в полном разрешении. Перерисованное по частям
+// переезжает из 180x160 сюда, пока в 180x160 не останется ничего.
+const HI = 2, hiCv = document.createElement('canvas');
 function compose() {
   renderSides();
   const c = compCv.getContext('2d');
   c.drawImage(sideCache, 0, 0);
   c.drawImage(sceneLogical, LAY.ext, 0);
+  if (hiCv.width !== compCv.width * HI || hiCv.height !== compCv.height * HI) { hiCv.width = compCv.width * HI; hiCv.height = compCv.height * HI; }
+  const h = hiCv.getContext('2d'); h.imageSmoothingEnabled = false;
+  h.drawImage(compCv, 0, 0, hiCv.width, hiCv.height);
+  try { scale2xRegion(h, LAY.ext * HI); hiDetail(h, LAY.ext * HI); } catch (e) { console.error(e); }
+}
+// посетитель в полном разрешении: Scale2x сглаживает лесенки на контурах лица, плеч и волос, не добавляя новых цветов
+function scale2xRegion(h, ox) {
+  if (sceneMode() !== 'shop' || scn.whoX == null) return;
+  const src = sceneLogical.getContext('2d').getImageData(0, 0, W, H).data;
+  const out = h.getImageData(ox, 0, W * HI, H * HI), o = out.data, OW = W * HI;
+  const at = (x, y) => { x = Math.max(0, Math.min(W - 1, x)); y = Math.max(0, Math.min(H - 1, y)); const i = (y * W + x) * 4; return (src[i] << 16) | (src[i + 1] << 8) | src[i + 2]; };
+  const put = (X, Y, c) => { const j = (Y * OW + X) * 4; o[j] = c >> 16; o[j + 1] = (c >> 8) & 255; o[j + 2] = c & 255; o[j + 3] = 255; };
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    if (!custMask[y * W + x]) continue;
+    const P0 = at(x, y), A = at(x, y - 1), B = at(x + 1, y), C = at(x - 1, y), D = at(x, y + 1);
+    put(x * 2, y * 2, C === A && C !== D && A !== B ? A : P0);
+    put(x * 2 + 1, y * 2, A === B && A !== C && B !== D ? B : P0);
+    put(x * 2, y * 2 + 1, D === C && D !== B && C !== A ? C : P0);
+    put(x * 2 + 1, y * 2 + 1, B === D && B !== A && D !== C ? D : P0);
+  }
+  h.putImageData(out, ox, 0);
+}
+// полное разрешение: координаты в пикселях 360x320, ox - сдвиг широкой сцены
+function hiDetail(h, ox) {
+  const P = (x, y, ch) => { h.fillStyle = PAL[ch][0]; h.fillRect(ox + x, y, 1, 1); };
+  // столешница: тонкие волокна в полпикселя старой сетки, по две линии на доску
+  if (sceneMode() === 'shop') for (let x = 0; x < W * HI; x++) {
+    if (hash(x >> 4, 1, 31) < 0.5) P(x, 211 + (hash(x >> 5, 2, 32) < 0.5 ? 0 : 1), 'o');
+    if (hash(x >> 4, 3, 33) < 0.35) P(x, 221, 'o');
+  }
 }
 // титул: сцена лавки на весь экран, целым шагом, с обрезкой по краям
 function titleBg(mode) {
@@ -5927,7 +5961,7 @@ function frame(now) {
   if (scn.wx === 'snow' && scn.shut > 0.5 && (G.phase === 'day' || G.phase === 'evening')) scn.snowAcc = Math.min(1, scn.snowAcc + dt / 90000);
   if (scn.walk && now - scn.walk.t0 >= scn.walk.dur) { const w = scn.walk; scn.walk = null; if (w.dawn) fallAsleep(); else renderUI(); }
   const mode = sceneMode();
-  if (mode === 'shop') { renderScene(now); compose(); blit(compCv, sceneCv); }
+  if (mode === 'shop') { renderScene(now); compose(); blit(hiCv, sceneCv); }
   else { scn.wx = weatherOf(G.day); if (mode === 'map') renderMap(now); else if (mode === 'dig') renderDig(now); else if (mode === 'market') renderMarket(now); else renderHome(now); blit(nightCv, sceneCv); }
   if (!$('title').classList.contains('hidden')) titleBg(mode);
   placeSceneGrids();
