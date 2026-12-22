@@ -87,7 +87,7 @@ kbd{display:none;font-family:"PT Sans",sans-serif;font-size:.72rem;font-weight:7
 
 /* прилавок */
 #counter{display:flex;align-items:center;gap:.5rem;flex-wrap:wrap;padding:.45rem .6rem;background:var(--panel2);border-bottom:2px solid var(--line);flex:0 0 auto}
-#slots{display:flex;gap:.3rem;position:relative}
+#slots{display:none}
 #slots::before{content:"Прилавок";position:absolute;top:-1.05rem;left:0;font-size:.72rem;color:var(--dim)}
 #counter{padding-top:1.1rem!important}
 .bagBox{margin-top:.35rem;display:flex;align-items:flex-start;gap:.5rem}
@@ -236,6 +236,14 @@ kbd{display:none;font-family:"PT Sans",sans-serif;font-size:.72rem;font-weight:7
 .svRow{display:flex;align-items:center;gap:.4rem;padding:.35rem .5rem;margin:.25rem 0;border:2px solid var(--line);border-radius:4px;background:var(--panel2)}.svRow button{width:auto!important;margin:0!important;padding:.3rem .6rem}
 .svT{flex:1;min-width:0;display:flex;flex-direction:column}.svT b{font-size:.95rem}.svT span{font-size:.78rem;opacity:.75}
 .svNew{display:flex;gap:.4rem;margin:.3rem 0 .6rem}.svNew input{flex:1;min-width:0;padding:.45rem .5rem;background:#120e14;color:var(--text);border:2px solid var(--line);font:inherit}.svNew button{width:auto!important;margin:0!important}
+.sceneGrid{position:absolute;z-index:3}
+.sceneGrid .glab{position:absolute;left:0;top:-1.25rem;font-size:.72rem;color:#f3d9a0;text-shadow:1px 1px 0 #0d0b10;white-space:nowrap}
+#sceneCounter .grid>canvas:first-child{opacity:.38}
+#sceneCounter .grid{outline:2px solid rgba(240,192,96,.45);background:rgba(26,18,22,.18)}
+#sceneCounter .tile{background:rgba(38,32,51,.35);border-color:rgba(240,192,96,.35)}
+#sceneBag .grid>canvas:first-child{opacity:.55}
+#sceneBag .grid{outline:2px solid rgba(138,166,193,.55);background:rgba(13,11,16,.35)}
+#sceneBag .tile{background:rgba(38,32,51,.45)}
 #mapTags{position:absolute;inset:0;pointer-events:none;overflow:hidden}
 #mapTags span{position:absolute;transform:translate(-50%,-100%);white-space:nowrap;padding:0 4px;border-radius:4px;background:rgba(26,18,22,.82);color:#f3d9a0;border:1px solid #7a5434;font:600 var(--mt,12px)/1.15 inherit;font-family:inherit}
 #mapTags span.lock{color:#8d8290;border-color:#4a3c46}
@@ -276,7 +284,17 @@ kbd{display:none;font-family:"PT Sans",sans-serif;font-size:.72rem;font-weight:7
 .winT{flex:1;min-width:0;display:flex;flex-direction:column}.winT b{font-family:"Pixelify Sans",monospace;font-weight:600;font-size:1.5rem;color:var(--flame);text-shadow:2px 2px 0 #1a1216;line-height:1.1}.winT span{font-size:.9rem;opacity:.8}
 .pc #drawer.win #drawerBody{padding:0 1.4rem 1.2rem}
 .pc #drawer.win #drawerBody > h3:first-child{display:none}
-.pc #drawer.win.side{left:var(--wl);top:var(--wt);width:var(--ww);max-height:var(--wh);transform:none}
+.pc #drawer.win.side{left:var(--wl);top:var(--wt);width:var(--ww);max-height:var(--wh);min-height:0;transform:none}
+.pc #drawer.win.side #winSub,.pc #drawer.win.side .gtip{display:none}
+.pc #drawer.win.side .winHead{padding:.25rem .7rem;margin-bottom:.2rem}
+.pc #drawer.win.side .winHead canvas{width:24px;height:24px}
+.pc #drawer.win.side #drawerBody{display:grid;grid-template-columns:11rem 1fr;align-items:start;column-gap:1rem}
+.pc #drawer.win.side .ghead{flex-direction:column;align-items:flex-start}
+.pc #drawer.win.side #drawerBody>*{grid-column:1}
+.pc #drawer.win.side #gMain{grid-column:2;grid-row:1/span 6;margin-top:0}
+.pc #drawer.win.side #winTitle{font-size:1rem}
+.pc #drawer.win.side #winX{padding:.2rem .6rem}
+.pc #drawer.win.side .ghead{margin:.1rem 0 .2rem}
 </style>
 </head>
 <body>
@@ -289,7 +307,7 @@ kbd{display:none;font-family:"PT Sans",sans-serif;font-size:.72rem;font-weight:7
     <button id="bMenu" class="px">Меню<kbd>Esc</kbd></button>
   </header>
   <main id="main">
-    <div id="stageBox"><canvas id="scene" aria-label="Лавка у Кривого моста"></canvas><div id="mapTags" class="hidden"></div></div>
+    <div id="stageBox"><canvas id="scene" aria-label="Лавка у Кривого моста"></canvas><div id="mapTags" class="hidden"></div><div id="sceneBag" class="sceneGrid hidden"></div><div id="sceneCounter" class="sceneGrid hidden"></div></div>
     <section id="side">
       <div id="cust">
         <div id="cFull" class="hidden">
@@ -1881,6 +1899,7 @@ function drawCounter(ctx, t, xa = 0, xb = W) {
 }
 
 function drawCounterItems(ctx, t) {
+  if (G && G.phase !== 'night') { drawCounterSide(ctx, t); return; }   // днём столешница под прилавком-сеткой
   // весы
   const sx = 92;
   for (let y = 88; y < 108; y++) { px(ctx, sx, y, 'h'); px(ctx, sx + 1, y, 'O'); }
@@ -1913,6 +1932,22 @@ function drawCounterItems(ctx, t) {
   // оберег
   draw(ctx, SP.charm, 130, 96);
   castShadow(shadowMask, W, H, SP.charm, 131, 97);
+  // свеча в подсвечнике
+  for (let y = 108; y < 112; y++) for (let x = 148; x < 162; x++) px(ctx, x, y, y === 108 ? 'k' : y === 111 ? 'c' : (x < 155 ? 'C' : 'c'));
+  draw(ctx, SP.candle, 151, 97);
+  px(ctx, 152, 101, 'H'); px(ctx, 152, 102, 'H'); px(ctx, 157, 100, 'h');
+  draw(ctx, SP.flame[Math.floor(t / 120) % 3], 153, 92);
+}
+function drawCounterSide(ctx, t) {
+  // открытая книга с пером
+  for (let y = 105; y < 112; y++) for (let x = 8; x < 36; x++) {
+    const mid = x === 21 || x === 22;
+    const edge = y === 111 || (x === 8 || x === 35);
+    px(ctx, x, y, mid ? 'h' : edge ? 'O' : ((y === 106 || y === 108 || y === 110) && x !== 20 && x !== 23 && x % 9 !== (y % 5) ? 'u' : 'H'));
+  }
+  for (let x = 9; x < 35; x++) px(ctx, x, 112, 'w');
+  px(ctx, 38, 107, '1'); px(ctx, 39, 107, '1'); px(ctx, 38, 108, 'n'); px(ctx, 39, 108, 'N'); px(ctx, 38, 109, '1'); px(ctx, 39, 109, '1');
+  [[39, 106], [40, 105], [40, 104], [41, 103], [41, 102], [42, 101], [42, 100]].forEach(([x, y], i) => { px(ctx, x, y, i < 2 ? 'Q' : 'x'); if (i > 1) px(ctx, x + 1, y, 't'); });
   // свеча в подсвечнике
   for (let y = 108; y < 112; y++) for (let x = 148; x < 162; x++) px(ctx, x, y, y === 108 ? 'k' : y === 111 ? 'c' : (x < 155 ? 'C' : 'c'));
   draw(ctx, SP.candle, 151, 97);
@@ -2901,6 +2936,7 @@ function canStore(id) {
 }
 function usedCells(gr) { return gr.items.reduce((n, o) => n + ITEMS[o.id].w * ITEMS[o.id].h, 0); }
 function migrateSave(s) {
+  if (s.counter && s.counter.w === 4 && !Array.isArray(s.counter)) s.counter.w = 7;   // прилавок стал 7x2 (22.12)
   if (s.grids) return s;
   const keep = G; G = s;
   s.grids = {main: {w: 6, h: 5, items: []}, stash: {w: 2, h: 2, items: [], locked: true}, vitr: {w: 2, h: 3, items: []}};
@@ -3214,7 +3250,7 @@ const TALK_SPEED = [['медленно', 16], ['обычно', 32], ['быстр
 function saveSet() { try { localStorage.setItem(SET_KEY, JSON.stringify(SET)); } catch (_) {} }
 let uidN = 1;
 function newState() {
-  const s = {v: 1, day: 1, phase: 'morning', clock: 8 * 60, coins: 300, counter: {w: 4, h: 2, items: []}, queue: [], cust: null, shut: 0,
+  const s = {v: 1, day: 1, phase: 'morning', clock: 8 * 60, coins: 300, counter: {w: 7, h: 2, items: []}, queue: [], cust: null, shut: 0,
     grids: {main: {w: 6, h: 5, items: []}, stash: {w: 2, h: 2, items: [], locked: true}, vitr: {w: 2, h: 3, items: []}}, tray: [], shelves: 0, vitrDay: null,
     rep: {podmoste: 0, holm: 0, strazha: 0, teni: 0, volnye: 0}, repDay: {}, whisper: 0, heat: 0, learn: [], watch: {},
     notes: [], lessons: {}, flags: {}, stolen: [], bought: false, ended: null,
@@ -3441,7 +3477,7 @@ function renderScene(t) {
   drawCounter(ctx, t);
   drawCounterItems(ctx, t);
   // товар сделки лежит на подоконнике
-  if (showWin) {
+  if (false) {
     const onSill = G.counter.items.map(it => it.id);
     const spots = [[57, 88], [108, 88], [124, 88]];
     onSill.slice(0, 3).forEach((id, i) => {
@@ -4433,8 +4469,9 @@ function renderCustomer() {
       '<span class="budget"><span class="dim">В кошеле</span><span class="num">' + c.budget + '</span></span>';
   }
   // мешок клиента: у покупателя видно, сколько ещё влезет, у продавца там то, что не легло на прилавок
-  const bag = $('cBag'); bag.innerHTML = '<div class="glab">' + (c.kind === 'sell' ? 'Мешок продавца' : 'Его мешок') + '</div>';
-  bag.appendChild(gridEl('cust', c.bagGrid, 'cust', cellK('small')));
+  $('cBag').innerHTML = '';
+  const bag = $('sceneBag'); bag.innerHTML = '<div class="glab">' + (c.kind === 'sell' ? 'Мешок продавца' : 'Его мешок') + '</div>';
+  bag.appendChild(gridEl('cust', c.bagGrid, 'cust', bagK()));
 }
 function nightPanel() {
   const N = G.night; if (!N) return 'Ночь. Ставни на засове.';
@@ -4450,8 +4487,9 @@ function nightPanel() {
   return 'Ночь. Ставни на засове.';
 }
 function renderCounter() {
-  const c = G.cust, el = $('slots'); el.innerHTML = '';
-  el.appendChild(gridEl('counter', G.counter, 'counter', cellK('small')));
+  const c = G.cust, el = $('sceneCounter'); el.innerHTML = '<div class="glab">Прилавок</div>';
+  el.appendChild(gridEl('counter', G.counter, 'counter', LAY.scale));
+  $('slots').innerHTML = '';
   const info = dealInfo();
   $('sum').textContent = info.sum || 0;
   $('sum').style.color = info.over ? '#d9543f' : '';
@@ -4465,11 +4503,24 @@ function renderTabs() {
   if (G.phase === 'day' && !drawerKind) dock = G.cust ? (G.cust.kind === 'buy' ? 'Открой склад и перетащи товар на прилавок.' : (G.cust.barter ? 'Меняла. Положи на прилавок свою вещь, какую он просит, и жми Обменять.' : 'Его товар на прилавке. Лишнее верни ему в мешок, нужное тащи на склад или жми Купить. Своё рядом положишь - пойдёт в обмен.')) : (G.tray.length ? 'В лотке ' + G.tray.length + ' вещ. Разложи по складу, ночью из лотка воруют.' : '');
   $('dock').textContent = dock;
 }
+// торговля в сцене, как в оригинале: мешок посетителя за окном на подоконнике, прилавок на столешнице
+const SILL = {x: 34, y: 84, bagBottom: 82};
+function bagK() { return Math.max(2, Math.floor(LAY.scale / 2)); }
+function placeSceneGrids() {
+  const cv = sceneCv.getBoundingClientRect(), b0 = $('stageBox').getBoundingClientRect(), s = LAY.scale;
+  const shop = G && sceneMode() === 'shop' && G.phase !== 'night' && G.phase !== 'morning';
+  const ce = $('sceneCounter'), be = $('sceneBag');
+  ce.classList.toggle('hidden', !shop);
+  if (shop) { ce.style.left = (cv.left - b0.left + (SILL.x + LAY.ext) * s) + 'px'; ce.style.top = (cv.top - b0.top + SILL.y * s) + 'px'; }
+  const bagOn = shop && G.cust && G.cust.bagGrid && scn.shutTarget > 0.5 && !scn.leave;
+  be.classList.toggle('hidden', !bagOn);
+  if (bagOn) { const g = G.cust.bagGrid, k = bagK(), w = g.w * 16 * k, h = g.h * 16 * k; be.style.left = (cv.left - b0.left + (WIN.cx + LAY.ext) * s - w / 2) + 'px'; be.style.top = (cv.top - b0.top + SILL.bagBottom * s - h) + 'px'; }
+}
 function renderUI() {
   dockTrade(false);
   fixCustomer();
   // каждый кусок рисуется отдельно: ошибка в одном не оставляет на экране старые панели
-  for (const f of [renderStatus, renderCustomer, renderCounter, renderTabs, () => { if (drawerKind) fillDrawer(); }, placeDrawer]) try { f(); } catch (e) { console.error(e); }
+  for (const f of [renderStatus, renderCustomer, renderCounter, renderTabs, () => { if (drawerKind) fillDrawer(); }, placeDrawer, placeSceneGrids]) try { f(); } catch (e) { console.error(e); }
 }
 // продавец у окна: его товар на прилавке или в мешке, своих вещей на прилавке нет; если что-то сломалось, чиним
 function fixCustomer() {
@@ -4508,7 +4559,12 @@ function placeDrawer() {
     // склад днём встаёт поверх сцены, чтобы прилавок справа оставался под рукой
     const side = drawerKind === 'stock' && G.phase === 'day';
     dr.classList.toggle('side', side); bg.classList.toggle('side', side); bg.classList.remove('hidden');
-    if (side) { const r = $('stageBox').getBoundingClientRect(); dr.style.setProperty('--wl', (r.left + 16) + 'px'); dr.style.setProperty('--wt', (r.top + 16) + 'px'); dr.style.setProperty('--ww', (r.width - 32) + 'px'); dr.style.setProperty('--wh', (r.height - 32) + 'px'); }
+    if (side) {   // как в оригинале: склад снизу, прилавок посередине, мешок посетителя сверху за окном
+      placeSceneGrids();
+      const r = $('stageBox').getBoundingClientRect(), c = $('sceneCounter').getBoundingClientRect();
+      const top = Math.min(c.bottom + 8, r.bottom - 240);
+      dr.style.setProperty('--wl', (r.left + 16) + 'px'); dr.style.setProperty('--wt', top + 'px'); dr.style.setProperty('--ww', (r.width - 32) + 'px'); dr.style.setProperty('--wh', (r.bottom - top - 8) + 'px');
+    }
     dr.style.top = ''; dr.style.maxHeight = '';
     return;
   }
@@ -4782,6 +4838,7 @@ function gridBg(gw, gh, look) {
   return c;
 }
 function cellK(kind) {   // целый масштаб клетки: склад крупнее, прилавок и мешок клиента мельче
+  if (kind !== 'small' && LAY.pc && G && drawerKind === 'stock' && G.phase === 'day' && sceneMode() === 'shop') return Math.max(2, Math.floor(LAY.scale * 0.4));   // склад снизу под прилавком
   const big = LAY.pc ? Math.max(3, Math.min(6, Math.floor(parseFloat(document.documentElement.style.fontSize) / 16 * 3))) : 3;
   return kind === 'small' ? Math.max(2, big - 1) : big;
 }
@@ -5488,6 +5545,7 @@ function frame(now) {
   if (mode === 'shop') { renderScene(now); compose(); blit(compCv, sceneCv); }
   else { scn.wx = weatherOf(G.day); if (mode === 'map') renderMap(now); else if (mode === 'dig') renderDig(now); else if (mode === 'market') renderMarket(now); else renderHome(now); blit(nightCv, sceneCv); }
   if (!$('title').classList.contains('hidden')) titleBg(mode);
+  placeSceneGrids();
   updateSay(now, mode, scn.whoX);
   if (!updateDigTags(mode === 'dig' && $('menu').classList.contains('hidden'))) updateMapTags(mode === 'map' && $('menu').classList.contains('hidden'));
   if (L.id || curHint) { placeLesson(); drawHand(); }
