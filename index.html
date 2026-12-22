@@ -236,6 +236,11 @@ kbd{display:none;font-family:"PT Sans",sans-serif;font-size:.72rem;font-weight:7
 .svRow{display:flex;align-items:center;gap:.4rem;padding:.35rem .5rem;margin:.25rem 0;border:2px solid var(--line);border-radius:4px;background:var(--panel2)}.svRow button{width:auto!important;margin:0!important;padding:.3rem .6rem}
 .svT{flex:1;min-width:0;display:flex;flex-direction:column}.svT b{font-size:.95rem}.svT span{font-size:.78rem;opacity:.75}
 .svNew{display:flex;gap:.4rem;margin:.3rem 0 .6rem}.svNew input{flex:1;min-width:0;padding:.45rem .5rem;background:#120e14;color:var(--text);border:2px solid var(--line);font:inherit}.svNew button{width:auto!important;margin:0!important}
+.perk{display:flex;gap:.5rem;font-size:.85rem;opacity:.45;margin:.1rem 0}
+.perk b{min-width:2.4rem;font-family:'Press Start 2P',monospace;font-size:.6rem;padding-top:.2rem}
+.perk.on{opacity:1;color:#8fc46a}.perk.bad{opacity:1;color:#d9543f}.perk i{color:var(--dim)}
+.fdots{display:inline-flex;gap:2px;margin-left:.3rem;vertical-align:middle}.fdots i{width:6px;height:6px;border-radius:1px;background:#5a5068}
+.fdots i.good{background:#8fc46a}.fdots i.bad{background:#d9543f}
 .sceneGrid{position:absolute;z-index:3}
 .sceneGrid .glab{position:absolute;left:0;top:-1.25rem;font-size:.72rem;color:#f3d9a0;text-shadow:1px 1px 0 #0d0b10;white-space:nowrap}
 #sceneCounter .grid>canvas:first-child{opacity:.38}
@@ -3306,6 +3311,32 @@ function loadSave() {
   return null;
 }
 
+/* ---------- пороги фракций (требования 3.9, этап 4в) ---------- */
+// [порог, строка, этап, с которого работает (0 - уже работает)]
+const PERKS = {
+  podmoste: [[30, 'Лишний покупатель в день, в репликах советы, что нынче спрашивают', 0], [60, 'Продавцы Подмостья уступают 10%', 0], [-30, 'На покупателя меньше, ночью воруют чаще', 0]],
+  holm: [[30, 'Бюджеты покупателей с Холма +25%', 0], [60, 'Раз в три дня Холм присылает подарок', 0], [-30, 'Покупатели с Холма заходят реже, жалобы в Стражу', 0]],
+  strazha: [[30, 'Обходы реже, накануне приходит предупреждение', 9], [60, 'Стражники-покупатели не смотрят прилавок', 9], [-30, 'Слежка: обходы чаще', 9]],
+  teni: [[30, 'Продавцы из Теней заходят чаще', 0], [60, 'Ряд Теней на ярмарке дешевле на 10%', 0], [-30, 'Ночью воруют больше', 0]],
+  volnye: [[30, 'Продавцы Вольных уступают 10%', 0], [60, 'Раз в три дня Вольные приносят трофей', 0], [-30, 'Сочувствующие Вольным заходят реже', 0]]
+};
+const FAC5 = ['podmoste', 'holm', 'strazha', 'teni', 'volnye'];
+function perk(f, th) { const v = (G.rep || {})[f] || 0; return th > 0 ? v >= th : v <= th; }
+function perkLive(f, th) { const p = PERKS[f].find(x => x[0] === th); return p && !p[2] && perk(f, th); }
+function perkSet() { const o = {}; for (const f of FAC5) for (const p of PERKS[f]) if (!p[2] && perk(f, p[0])) o[f + p[0]] = 1; return o; }
+function mood(f) { const v = G.rep[f] || 0; return v >= 30 ? 'good' : v <= -30 ? 'bad' : 'flat'; }
+// утром: какие пороги взяты и потеряны со вчерашнего утра, подарки Холма и Вольных
+function perkMorning() {
+  const now = perkSet(), was = G.perkWas || {}, out = [];
+  for (const f of FAC5) for (const p of PERKS[f]) { const k = f + p[0];
+    if (now[k] && !was[k]) out.push({up: p[0] > 0, t: FACTIONS[f].name + (p[0] > 0 ? ' +' : ' ') + p[0] + ': ' + p[1]});
+    if (!now[k] && was[k]) out.push({up: p[0] < 0, t: FACTIONS[f].name + ': ' + (p[0] > 0 ? 'потерян порог +' : 'ушла беда ') + p[0] + ' (' + p[1].toLowerCase() + ')'}); }
+  G.perkWas = now; G.perkNews = out;
+  G.gifts = [];
+  if (G.day % 3 === 0 && perkLive('holm', 60)) { const n = 25 + G.day * 3; G.coins += n; G.gifts.push('Слуга с Холма принёс кошель: ' + n + ' монет, от дома Сорокиных с почтением'); }
+  if (G.day % 3 === 1 && perkLive('volnye', 60)) { const pool = Object.keys(ITEMS).filter(k => !ITEMS[k].shop && !ITEMS[k].box && ['tool', 'metal'].includes(ITEMS[k].cat)); if (pool.length) { const id = pool[Math.floor(Math.random() * pool.length)], it = mkItem(id); if (!autoStore(it)) G.tray.push(it); G.gifts.push('Вольные оставили у двери трофей: ' + ITEMS[id].name.toLowerCase()); } }
+}
+
 /* ---------- клиенты дня ---------- */
 function townsfolkRec(seed) {
   const tf = randomTownsfolk(seed);
@@ -3313,17 +3344,22 @@ function townsfolkRec(seed) {
 }
 function makeQueue(day) {
   const r = rng(G.seed + day * 7919), q = [];
-  const n = Math.max(3, 7 + (day % 3) + sk('charm') + (G.wake === 'rested' ? 1 : 0) - (G.wake === 'street' || G.wake === 'cold' ? 1 : 0) - (G.minus || 0));   // выспался - лишний покупатель, уснул на улице - на одного меньше
+  const n = Math.max(3, 7 + (day % 3) + sk('charm') + (perkLive('podmoste', 30) ? 1 : 0) - (perkLive('podmoste', -30) ? 1 : 0) + (G.wake === 'rested' ? 1 : 0) - (G.wake === 'street' || G.wake === 'cold' ? 1 : 0) - (G.minus || 0));   // выспался - лишний покупатель, уснул на улице - на одного меньше
   for (let i = 0; i < n; i++) {
-    const c = townsfolkRec(Math.floor(r() * 1e6) + 1000);
+    let c = townsfolkRec(Math.floor(r() * 1e6) + 1000);
+    // пороги: с Холма и от Вольных при плохом отношении заходят реже, из Теней при хорошем чаще
+    if ((c.faction === 'holm' && perkLive('holm', -30)) || (c.faction === 'volnye' && perkLive('volnye', -30))) { if (r() < 0.6) c = townsfolkRec(Math.floor(r() * 1e6) + 7000); }
+    const teniUp = perkLive('teni', 30) && c.faction !== 'teni' && r() < 0.12;
+    if (teniUp) { for (let t = 0; t < 12; t++) { const x = townsfolkRec(Math.floor(r() * 1e6) + 9000); if (x.faction === 'teni') { c = x; break; } } }
     const lines = LINES[c.faction];
     const V = G.vitrDay;   // витрина: кого звать завтра и насколько богатого
     if (V && i < 3) { const f = V.value >= 120 ? 'holm' : V.value >= 40 ? (r() < 0.5 ? 'holm' : c.faction) : c.faction; if (f !== c.faction) { const t = townsfolkRec(Math.floor(r() * 1e6) + 5000); if (t.faction === f) Object.assign(c, t); } }
-    if ((V && i < 3) || r() < 0.6) {
+    if (!(teniUp && c.faction === 'teni') && ((V && i < 3) || r() < 0.6)) {
       // покупатель: что он попросит и сколько у него денег, решается, когда он подойдёт к окну, по тому, что есть в лавке (как в оригинале)
       c.kind = 'buy'; c.rs = Math.floor(r() * 1e9);
       if (V && i < 3) { c.vcat = V.cat; c.vmul = 1 + Math.min(0.6, V.value / 250); }
       c.line = lines.buy[Math.floor(r() * lines.buy.length)];
+      if (c.faction === 'podmoste' && perkLive('podmoste', 30) && G.rumorDay && r() < 0.5) { c.line = 'Тебе по-соседски скажу: нынче на мосту спрашивают ' + CATS[G.rumorDay].toLowerCase() + '. Придержи.'; c.tip = 1; }
     } else makeSeller(c, r);
     q.push(c);
   }
@@ -3337,6 +3373,8 @@ function makeSeller(c, r) {
   const n = 1 + (r() < 0.4 ? 1 : 0) + (r() < 0.15 ? 1 : 0), same = r() < 0.5;   // бывает оптовый лот одного товара
   let id = ids[Math.floor(r() * ids.length)];
   for (let k = 0; k < n; k++) { if (!same && k) id = ids[Math.floor(r() * ids.length)]; c.lot.push({id, price: Math.max(1, Math.round(ITEMS[id].price * (0.45 + r() * 0.35) * (n > 1 && same ? 0.85 : 1)))}); }
+  const off = (c.faction === 'podmoste' && perkLive('podmoste', 60)) || (c.faction === 'volnye' && perkLive('volnye', 30));
+  if (off) { c.lot.forEach(o => o.price = Math.max(1, Math.round(o.price * 0.9))); c.perk = FACTIONS[c.faction].name + ': уступают 10%'; }
   c.price = c.lot.reduce((t, o) => t + o.price, 0);
   c.line = lines.sell[Math.floor(r() * lines.sell.length)];
   if (G.day >= 2 && r() < 0.22) { c.barter = true; c.line = BARTER_LINES[Math.floor(r() * BARTER_LINES.length)]; c.rs = Math.floor(r() * 1e9); }
@@ -3378,6 +3416,7 @@ function resolveBuyer(c) {
   const id = pool[Math.min(pool.length - 1, Math.floor(k * pool.length))], ref = ITEMS[id].price;
   c.wants = [ITEMS[id].cat]; c.target = id;
   c.budget = Math.max(ref, Math.round(ref * (1.1 + r() * 0.9) * (c.faction === 'holm' ? 1.35 : 1) * (c.vmul || 1)));
+  if (c.faction === 'holm' && perkLive('holm', 30)) { c.budget = Math.round(c.budget * 1.25); c.perk = 'Холм: бюджет +25%'; }
 }
 const TF_CACHE = new Map();
 function personOf(c) {
@@ -3719,6 +3758,7 @@ function startDay() {
   for (const k in (G.watch || {})) if (G.day % 2 === 0) G.watch[k] = Math.max(0, G.watch[k] - 1);   // сторож забывает за пару дней
   closeDrawer();
   if (G.day === 1 && !G.lessons.day1) setTimeout(() => startLesson('day1'), 50);
+  else if (!G.lessons.rep && !sandbox && G.lessons.day2 && FAC5.some(f => mood(f) !== 'flat')) setTimeout(() => { if (!L.id && G.phase === 'day') startLesson('rep'); }, 400);
   if (G.day >= 2 && !G.lessons.day2 && !sandbox) setTimeout(beginStockLesson, 50);
   return true;
 }
@@ -3743,6 +3783,7 @@ function ringBell() {
   setTimeout(() => { if (G.cust) say(G.cust.line, personOf(G.cust), G.cust.name, 0); }, 0);
   resolveBuyer(G.cust); resolveBarter(G.cust);
   setupCustomer(G.cust);
+  if (G.cust.perk) toast(G.cust.perk, 2200);
   if (G.cust.barter && !G.lessons.barter && !sandbox) setTimeout(() => { if (!L.id && G.cust && G.cust.barter) startLesson('barter'); }, 700);
   if (G.cust.kind === 'sell') {   // продавец выкладывает товар на прилавок, если там есть место; своё с прилавка уходит на склад
     for (const it of G.counter.items.filter(i => !i.offer)) { detach(it.u); if (!autoStore(it)) G.tray.push(it); }
@@ -4204,10 +4245,11 @@ function marketState(id) {
   const N = G.night; N.mk = N.mk || {};
   if (N.mk[id]) return N.mk[id];
   const r = rng(G.seed + G.day * 389 + id.length * 31), st = {stalls: []};
+  const tcut = id === 'teni' && perkLive('teni', 60) ? 0.9 : 1;
   for (const S0 of MARKET[id].stalls) {
     const offers = [];
-    if (S0.lot) { const lid = S0.lot[Math.floor(r() * S0.lot.length)], q = 3 + Math.floor(r() * 2); offers.push({id: lid, q, lot: true, price: Math.max(1, Math.round(ITEMS[lid].price * q * 0.75 * (1 - 0.05 * sk('friends'))))}); }
-    else { const pool = S0.pool.slice(); for (let k = 0; k < S0.n && pool.length; k++) { const id2 = pool.splice(Math.floor(r() * pool.length), 1)[0]; if (offers.some(o => o.id === id2)) continue; offers.push({id: id2, q: 1 + Math.floor(r() * 2), price: Math.max(1, Math.round(ITEMS[id2].price * (S0.mul[0] + r() * (S0.mul[1] - S0.mul[0])) * (1 - 0.05 * sk('friends'))))}); } }
+    if (S0.lot) { const lid = S0.lot[Math.floor(r() * S0.lot.length)], q = 3 + Math.floor(r() * 2); offers.push({id: lid, q, lot: true, price: Math.max(1, Math.round(ITEMS[lid].price * q * 0.75 * tcut * (1 - 0.05 * sk('friends'))))}); }
+    else { const pool = S0.pool.slice(); for (let k = 0; k < S0.n && pool.length; k++) { const id2 = pool.splice(Math.floor(r() * pool.length), 1)[0]; if (offers.some(o => o.id === id2)) continue; offers.push({id: id2, q: 1 + Math.floor(r() * 2), price: Math.max(1, Math.round(ITEMS[id2].price * (S0.mul[0] + r() * (S0.mul[1] - S0.mul[0])) * tcut * (1 - 0.05 * sk('friends'))))}); } }
     st.stalls.push({who: S0.who, d: S0.d, hot: !!S0.hot, offers});
   }
   if (id === 'fair') { const rm = RUMORS[Math.floor(r() * RUMORS.length)]; st.rumor = rm[1]; G.rumor = rm[0]; }
@@ -4384,9 +4426,11 @@ function sleep(kind) {
   // без кошки крысы грызут еду на складе (в сундуке и ящике не достают)
   if (!H.cat && Math.random() < 0.2) { const f = G.grids.main.items.filter(i => ITEMS[i.id].cat === 'food'); if (f.length) { const it = f[Math.floor(Math.random() * f.length)]; detach(it.u); G.lost.push('крысы сгрызли: ' + ITEMS[it.id].name.toLowerCase()); } }
   // кража из дома редкая и только при плохом Подмостье
-  if (H.kub > 0 && G.rep.podmoste <= -30 && Math.random() < 0.1) { const n = Math.ceil(H.kub * 0.3); H.kub -= n; G.stolen.push(n + ' монет из кубышки'); }
-  for (const it of G.tray.slice()) if (Math.random() < (G.wake === 'street' ? 0.6 : 0.35)) { G.tray.splice(G.tray.indexOf(it), 1); G.stolen.push(ITEMS[it.id].name + ' из лотка'); }
+  if (H.kub > 0 && (perkLive('podmoste', -30) || perkLive('teni', -30)) && Math.random() < (perkLive('teni', -30) ? 0.2 : 0.1)) { const n = Math.ceil(H.kub * 0.3); H.kub -= n; G.stolen.push(n + ' монет из кубышки'); }
+  const thief = (perkLive('podmoste', -30) ? 0.1 : 0) + (perkLive('teni', -30) ? 0.15 : 0);
+  for (const it of G.tray.slice()) if (Math.random() < (G.wake === 'street' ? 0.6 : 0.35) + thief) { G.tray.splice(G.tray.indexOf(it), 1); G.stolen.push(ITEMS[it.id].name + ' из лотка'); }
   G.day++; G.phase = 'morning'; G.clock = 8 * 60;
+  perkMorning();
   closeDrawer(); openDrawer('morning');
   save(); slotSave('', true);
   return true;
@@ -4498,6 +4542,7 @@ function renderCounter() {
   $('bRelease').disabled = !c;
 }
 function renderTabs() {
+  const rb = document.querySelector('#tabs [data-tab="rep"]'); if (rb) { let d = rb.querySelector('.fdots'); if (!d) { d = document.createElement('span'); d.className = 'fdots'; rb.appendChild(d); } d.innerHTML = FAC5.map(f => '<i class="' + mood(f) + '" title="' + FACTIONS[f].name + '"></i>').join(''); }
   document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', drawerKind === b.dataset.tab));
   let dock = '';
   if (G.phase === 'day' && !drawerKind) dock = G.cust ? (G.cust.kind === 'buy' ? 'Открой склад и перетащи товар на прилавок.' : (G.cust.barter ? 'Меняла. Положи на прилавок свою вещь, какую он просит, и жми Обменять.' : 'Его товар на прилавке. Лишнее верни ему в мешок, нужное тащи на склад или жми Купить. Своё рядом положишь - пойдёт в обмен.')) : (G.tray.length ? 'В лотке ' + G.tray.length + ' вещ. Разложи по складу, ночью из лотка воруют.' : '');
@@ -4645,7 +4690,8 @@ function fillDrawer() {
       return '<div class="repRow"><div class="top"><b style="color:' + F.css + '">' + F.name + '</b><span><span class="num" style="font-size:18px">' + (v > 0 ? '+' + v : v) + '</span></span></div>' +
         '<div class="bar"><i class="mk" style="left:35%"></i><i class="mk" style="left:65%"></i><i class="mk" style="left:80%"></i><i class="mid"></i>' +
         '<i style="left:' + left + '%;width:' + wdt + '%;background:' + F.css + '"></i></div>' +
-        '<div class="dim" style="font-size:.85rem">' + (v <= -30 ? 'Плохо к тебе относятся. ' : '') + (next ? 'Следующий порог: +' + next + '.' : 'Высший порог взят.') +
+        PERKS[f].map(p => '<div class="perk' + (perk(f, p[0]) && !p[2] ? (p[0] > 0 ? ' on' : ' bad') : '') + '"><b>' + (p[0] > 0 ? '+' : '') + p[0] + '</b><span>' + esc(p[1]) + (p[2] ? ' <i>(заработает на этапе ' + p[2] + ')</i>' : '') + '</span></div>').join('') +
+        '<div class="dim" style="font-size:.85rem">' + (next ? 'Следующий порог: +' + next + '.' : 'Высший порог взят.') +
         (f !== 'teni' ? ' На -100 конец игры.' : '') + '</div></div>';
     }).join('');
   } else if (k === 'morning') {
@@ -4658,6 +4704,8 @@ function fillDrawer() {
       ((G.made || []).length ? '<p>Готово к утру: ' + G.made.map(esc).join('; ') + '.</p>' : '') +
       ((G.lost || []).length ? '<p>' + G.lost.map(esc).join('. ').replace(/^./, c => c.toUpperCase()) + '.</p>' : '') +
       (G.wake === 'rested' ? '<p>Выспался дома: откроешься на полчаса раньше, и подойдёт лишний покупатель.</p>' : G.wake === 'street' ? '<p style="color:#d9543f">Рассвет застал тебя в дороге, уснул под чужим забором. Встал разбитым: сегодня на покупателя меньше, а лавка ночью стояла без пригляда.</p>' : '') +
+      (G.gifts || []).map(t => '<p style="color:#8fc46a">' + esc(t) + '.</p>').join('') +
+      (G.perkNews || []).map(x => '<p style="color:' + (x.up ? '#8fc46a' : '#d9543f') + '">' + esc(x.t) + '.</p>').join('') +
       (rd.length ? '<p>Вчера: ' + rd.map(f => FACTIONS[f].name + ' ' + (G.repDay[f] > 0 ? '+' : '') + G.repDay[f]).join(', ') + '.</p>' : '') +
       '<div class="news"><b>МОСТОВОЙ ЛИСТОК</b>' + news.map(n => '<p>' + esc(n) + '</p>').join('') + '</div>' +
       '<p class="wx"><b>Погода:</b> ' + esc(WEATHER[weatherOf(G.day)].line) + '</p>' +
@@ -5287,6 +5335,11 @@ const LESSONS = {
       {say: 'Этот не за деньги пришёл. Меняла. Ему нужна вещь взамен, видишь, что просит?', target: {el: 'cust'}, wait: 'next'},
       {say: () => 'Положи на прилавок своё рядом с его товаром. Твоё идёт по восемь десятых цены. Не хватит - добавь ещё вещь.' + (LAY.pc ? ' Enter меняет.' : ''), target: {el: 'counter'}, wait: 'next', btn: 'Понял'}
     ]},
+  rep: {title: 'Репутация', note: 'У каждой из пяти сил города своё отношение к тебе. На +30 и +60 открываются бонусы, на -30 беда, на -100 конец игры, кроме Теней. Цветные квадратики на вкладке Репутация: зелёный - хорошо, красный - плохо. Взятые и потерянные пороги пишет утренний листок.',
+    steps: [
+      {say: () => 'Слыхал, о тебе в городе заговорили. Открой Репутацию' + (LAY.pc ? ', клавиша 4.' : ', вкладка внизу.'), target: {el: () => document.querySelector('#tabs [data-tab="rep"]')}, wait: 'tab', check: (r, d) => d === 'rep', wrong: 'Репутация. Вкладка внизу.'},
+      {say: 'На тридцати и шестидесяти тебе помогают, на минус тридцати мешают, на минус сотне хоронят. Яркие строки уже работают. Квадратики на вкладке скажут, кто как к тебе, не открывая.', target: {el: () => document.querySelector('.repRow')}, wait: 'next'}
+    ]},
   skills: {title: 'Учителя', note: 'В городе есть у кого поучиться. Дед Харитон учит копать, купчиха Агафья торговать, Гордей мастерить. Учат за деньги и только ночью, урок отнимает час. Умения в ветви идут по порядку. На все три ветви денег не напасёшься - выбирай свой путь.',
     steps: [
       {say: () => 'Ночь длинная, а голова пустая. В городе есть у кого поучиться. Открой Учителей' + (LAY.pc ? ', клавиша 5.' : ', вкладка внизу.'), target: {el: () => document.querySelector('#tabs [data-tab="learn"]')}, wait: 'tab', check: (r, d) => d === 'learn', wrong: 'Учителя. Вкладка внизу.'},
@@ -5605,7 +5658,7 @@ try { showTitle(); } catch (e) { console.error(e); }
 try { layout(); scn.shut = scn.shutTarget = G.phase === 'day' ? G.shut : 0; renderUI(); } catch (e) { console.error(e); }
 requestAnimationFrame(frame);
 setTimeout(() => { if (!$('title').classList.contains('hidden') && !$('titleBtns').children.length) try { showTitle(); } catch (e) { console.error(e); } }, 1500);
-window.__game = {learnSkill, catchChance, TEACHERS, get G() { return G; }, act, scn, nightStart, mkItem, openDrawer, RAIDS, raidHere, carryItems, nightGrids, homeState, sellableNow, sceneMode, PLACES, travelMin, fallAsleep, renderMap, renderHome, nightCv, L, LESSONS, layout, startLesson, dealInfo, LAY, scene: sceneLogical, scn, ITEMS, setWeather: w => { scn.wxForce = w || null; }};
+window.__game = {makeQueue, perkMorning, PERKS, learnSkill, catchChance, TEACHERS, get G() { return G; }, act, scn, nightStart, mkItem, openDrawer, RAIDS, raidHere, carryItems, nightGrids, homeState, sellableNow, sceneMode, PLACES, travelMin, fallAsleep, renderMap, renderHome, nightCv, L, LESSONS, layout, startLesson, dealInfo, LAY, scene: sceneLogical, scn, ITEMS, setWeather: w => { scn.wxForce = w || null; }};
 </script>
 </body>
 </html>
