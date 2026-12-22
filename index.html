@@ -246,6 +246,20 @@ kbd{display:none;font-family:"PT Sans",sans-serif;font-size:.72rem;font-weight:7
 .pc #dock{padding:.8rem 1rem}
 .pc #lBubble{max-width:34rem}
 .pc #drawerBody{padding:0 1rem 1rem}
+/* ПК: вкладки открываются окном поверх игры (просьба владельца 22.12) */
+.winHead{display:none}
+#winBg{position:fixed;inset:0;z-index:17;background:radial-gradient(ellipse at center,rgba(13,11,16,.55),rgba(13,11,16,.85))}
+#winBg.side{background:transparent;pointer-events:none}
+.pc #drawer.win{position:fixed;left:50%;top:50%;right:auto;bottom:auto;transform:translate(-50%,-50%);width:min(62rem,72vw);max-height:84vh;min-height:min(30rem,60vh);z-index:18;transition:none;
+  background:linear-gradient(#241a22,#1a1418);border:3px solid #9a6a3c;border-radius:4px;box-shadow:0 0 0 3px #1a1216,0 0 0 5px #4a2e20,0 24px 70px rgba(0,0,0,.75)}
+.pc #drawer.win.closed{visibility:hidden;pointer-events:none}
+.pc #drawer.win .grab{display:none}
+.pc #drawer.win .winHead{display:flex;align-items:center;gap:.8rem;padding:.7rem 1rem;margin-bottom:.6rem;background:linear-gradient(#4a2e20,#2e1d17);border-bottom:2px solid #9a6a3c}
+.pc #drawer.win .winHead canvas{width:40px;height:40px;image-rendering:pixelated;flex:0 0 auto}
+.winT{flex:1;min-width:0;display:flex;flex-direction:column}.winT b{font-family:"Pixelify Sans",monospace;font-weight:600;font-size:1.5rem;color:var(--flame);text-shadow:2px 2px 0 #1a1216;line-height:1.1}.winT span{font-size:.9rem;opacity:.8}
+.pc #drawer.win #drawerBody{padding:0 1.4rem 1.2rem}
+.pc #drawer.win #drawerBody > h3:first-child{display:none}
+.pc #drawer.win.side{left:var(--wl);top:var(--wt);width:var(--ww);max-height:var(--wh);transform:none}
 </style>
 </head>
 <body>
@@ -288,7 +302,7 @@ kbd{display:none;font-family:"PT Sans",sans-serif;font-size:.72rem;font-weight:7
         <button data-tab="rep" class="px">Репутация<kbd>4</kbd></button>
         <button data-tab="learn" class="px">Учителя<kbd>5</kbd></button>
       </nav>
-      <div id="drawer" class="closed"><div class="grab" id="grab"><i></i></div><div id="drawerBody"></div></div>
+      <div id="winBg" class="hidden"></div><div id="drawer" class="closed"><div class="grab" id="grab"><i></i></div><div class="winHead" id="winHead"><canvas id="winIc" width="16" height="16"></canvas><div class="winT"><b id="winTitle"></b><span id="winSub"></span></div><button class="px" id="winX">Закрыть<kbd>Esc</kbd></button></div><div id="drawerBody"></div></div>
     </section>
   </main>
 </div>
@@ -4396,8 +4410,31 @@ function dockTrade(on) {
   if (on && top) { if (G.cust) { top.appendChild(cust); cust.classList.add('compact'); } top.appendChild(ctr); return; }
   if (!on && (cust.parentElement !== $('side') || ctr.parentElement !== $('side'))) { $('side').insertBefore(cust, $('side').firstChild); cust.after(ctr); cust.classList.remove('compact'); }
 }
+const WIN_TABS = {stock: ['Склад', 'Тащи вещь на прилавок справа или кликни по ней', 'chest'], book: ['Справочник', 'Цены по мосту, приметы и подделки', 'book'], notes: ['Заметки', 'Записки Наставника и повтор уроков', 'note'], rep: ['Репутация', 'Как к тебе относятся пять сил города', 'rep'], learn: ['Учителя', 'Три пути: копатель, торговец, мастер', 'learn']};
+// значок окна пиксель-артом 16x16
+function winIcon(kind) {
+  const c = $('winIc'), x = c.getContext('2d'); x.clearRect(0, 0, 16, 16);
+  const R = (a, b, w, h, ch) => rect(x, a, b, w, h, ch), P = (a, b, ch) => px(x, a, b, ch);
+  if (kind === 'chest') { R(1, 5, 14, 9, 'o'); R(1, 5, 14, 3, 'O'); R(1, 8, 14, 1, 'w'); R(7, 7, 2, 3, 'y'); R(1, 13, 14, 1, 'w'); R(1, 5, 1, 9, 'W'); R(14, 5, 1, 9, 'W'); R(2, 3, 12, 2, 'W'); }
+  else if (kind === 'book') { R(2, 2, 12, 12, 'r'); R(3, 2, 11, 11, 'R'); R(3, 13, 11, 1, 'H'); R(6, 5, 5, 1, 'h'); R(6, 7, 5, 1, 'h'); R(2, 2, 1, 12, 'w'); }
+  else if (kind === 'note') { R(3, 1, 10, 14, 'H'); R(3, 1, 10, 1, 'h'); for (let k = 0; k < 4; k++) R(5, 4 + k * 3, 6, 1, 'u'); R(12, 1, 1, 14, 'h'); }
+  else if (kind === 'rep') { for (let k = 0; k < 5; k++) { const h = 3 + k * 2; R(1 + k * 3, 15 - h, 2, h, ['l', 'h', 'b', 'V', 'p'][k]); } }
+  else { R(6, 1, 4, 4, 'S'); R(5, 0, 6, 2, 'q'); R(4, 5, 8, 7, 'C'); R(4, 5, 8, 1, 'k'); R(5, 12, 2, 3, 'w'); R(9, 12, 2, 3, 'w'); R(12, 7, 3, 1, 'Q'); P(14, 6, 'Q'); }
+}
 function placeDrawer() {
-  const dr = $('drawer'), tall = !LAY.pc && drawerKind === 'stock';
+  const dr = $('drawer'), win = LAY.pc && !!WIN_TABS[drawerKind], bg = $('winBg');
+  dr.classList.toggle('win', win);
+  if (win) {
+    const W0 = WIN_TABS[drawerKind]; $('winTitle').textContent = W0[0]; $('winSub').textContent = W0[1]; winIcon(W0[2]);
+    // склад днём встаёт поверх сцены, чтобы прилавок справа оставался под рукой
+    const side = drawerKind === 'stock' && G.phase === 'day';
+    dr.classList.toggle('side', side); bg.classList.toggle('side', side); bg.classList.remove('hidden');
+    if (side) { const r = $('stageBox').getBoundingClientRect(); dr.style.setProperty('--wl', (r.left + 16) + 'px'); dr.style.setProperty('--wt', (r.top + 16) + 'px'); dr.style.setProperty('--ww', (r.width - 32) + 'px'); dr.style.setProperty('--wh', (r.height - 32) + 'px'); }
+    dr.style.top = ''; dr.style.maxHeight = '';
+    return;
+  }
+  dr.classList.remove('side'); bg.classList.add('hidden');
+  const tall = !LAY.pc && drawerKind === 'stock';
   dr.classList.toggle('tall', tall);
   if (LAY.pc && drawerKind) { const s = $('side').getBoundingClientRect(), c = $('counter').getBoundingClientRect(); dr.style.top = (c.bottom - s.top) + 'px'; dr.style.maxHeight = 'none'; }
   else { dr.style.top = ''; dr.style.maxHeight = ''; }
@@ -4858,6 +4895,8 @@ window.addEventListener('deviceorientation', e => {
 $('bDeal').onclick = () => act('deal');
 $('bRelease').onclick = () => act('release');
 document.querySelectorAll('#tabs button').forEach(b => b.onclick = () => act('tab', b.dataset.tab));
+$('winX').onclick = () => act('close');
+$('winBg').onclick = () => act('close');
 // закрыть панель свайпом вниз
 (function () {
   let y0 = null;
@@ -5399,12 +5438,12 @@ if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
   try { navigator.serviceWorker.register('sw.js').catch(() => {}); } catch (_) {}
 }
 
+// запуск: титул с кнопками показывается первым, чтобы сбой отрисовки не оставил экран без кнопок
 G = loadSave() || newState();
-layout();
-scn.shut = scn.shutTarget = G.phase === 'day' ? G.shut : 0;
-renderUI();
-showTitle();
+try { showTitle(); } catch (e) { console.error(e); }
+try { layout(); scn.shut = scn.shutTarget = G.phase === 'day' ? G.shut : 0; renderUI(); } catch (e) { console.error(e); }
 requestAnimationFrame(frame);
+setTimeout(() => { if (!$('title').classList.contains('hidden') && !$('titleBtns').children.length) try { showTitle(); } catch (e) { console.error(e); } }, 1500);
 window.__game = {learnSkill, catchChance, TEACHERS, get G() { return G; }, act, scn, nightStart, mkItem, openDrawer, RAIDS, raidHere, carryItems, nightGrids, homeState, sellableNow, sceneMode, PLACES, travelMin, fallAsleep, renderMap, renderHome, nightCv, L, LESSONS, layout, startLesson, dealInfo, LAY, scene: sceneLogical, scn, ITEMS, setWeather: w => { scn.wxForce = w || null; }};
 </script>
 </body>
