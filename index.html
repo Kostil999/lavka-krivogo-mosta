@@ -3702,6 +3702,41 @@ function compose() {
   h.drawImage(compCv, 0, 0, hiCv.width, hiCv.height);
   try { scale2xRegion(h, LAY.ext * HI); hiDetail(h, LAY.ext * HI); } catch (e) { console.error(e); }
 }
+// этап 4е, рисунок заново (3.37): посетитель в полном разрешении, объёмный свет слева сверху от лампы.
+// Черновик, включается window.HI_PORTRAIT = true. Пока один общий облик; дальше: облики по фракциям, волосы, одежда, мимика.
+function hiPortrait(h, ox, X, Y) {
+  const P = (x, y, c) => { h.fillStyle = c; h.fillRect(ox + X + x, Y + y, 1, 1); };
+  const skin = ['#5a3328', '#8a5440', '#b8785c', '#d89a78', '#efc0a0'], cloth = ['#1e1a24', '#352c3c', '#4d4054', '#6a5a70'];
+  const cx = 48, cy = 40, rx = 17, ry = 22;
+  // плечи и одежда со складками
+  for (let y = 66; y < 130; y++) for (let x = 0; x < 96; x++) {
+    const w = Math.min(46, 12 + (y - 66) * 1.4), dx = x - cx; if (Math.abs(dx) > w) continue;
+    let v = 2 - dx / w * 1.2 - (y - 66) / 70 + Math.sin((x + y * 0.3) / 5) * 0.35;
+    P(x, y, cloth[Math.max(0, Math.min(3, Math.round(v)))]);
+  }
+  // шея
+  for (let y = 56; y < 72; y++) for (let x = cx - 7; x <= cx + 7; x++) { const v = 2 - (x - cx) / 7 - (y < 62 ? 1 : 0); P(x, y, skin[Math.max(0, Math.min(4, Math.round(v)))]); }
+  // голова: эллипс со светом слева сверху
+  for (let y = cy - ry; y <= cy + ry; y++) for (let x = cx - rx; x <= cx + rx; x++) {
+    const nx = (x - cx) / rx, ny = (y - cy) / ry, jaw = ny > 0 ? 1 - ny * 0.35 : 1; if (nx * nx / (jaw * jaw) + ny * ny > 1) continue;
+    const nz = Math.sqrt(Math.max(0, 1 - nx * nx - ny * ny)), l = -nx * 0.55 - ny * 0.45 + nz * 0.7;
+    P(x, y, skin[Math.max(0, Math.min(4, Math.round(1.2 + l * 2.6)))]);
+  }
+  // волосы шапкой
+  for (let y = cy - ry - 3; y < cy - 6; y++) for (let x = cx - rx - 2; x <= cx + rx + 2; x++) {
+    const nx = (x - cx) / (rx + 2), ny = (y - cy + 4) / (ry + 1); if (nx * nx + ny * ny > 1) continue;
+    const c = ((x * 7 + y * 3) % 11 < 2) ? '#6a4a30' : (nx < -0.2 ? '#4a3020' : '#2c1c14'); P(x, y, c);
+  }
+  // глаза: белок, радужка, блик, веко
+  [[cx - 8, cy + 1], [cx + 6, cy + 1]].forEach(([ex, ey]) => {
+    for (let x = -3; x <= 3; x++) { P(ex + x, ey, '#e8e0d8'); P(ex + x, ey - 1, '#6a3a2a'); }
+    P(ex, ey, '#3a5a6a'); P(ex + 1, ey, '#3a5a6a'); P(ex, ey + 1 - 1, '#1a1a20'); P(ex - 1, ey - 0, '#3a5a6a'); P(ex + 1, ey - 1 + 1, '#fff');
+    for (let x = -3; x <= 3; x++) P(ex + x, ey - 4, '#4a3020');
+  });
+  // нос и губы
+  for (let y = cy + 3; y < cy + 11; y++) P(cx + 1, y, skin[1]); P(cx, cy + 11, skin[1]); P(cx + 2, cy + 11, skin[1]); P(cx - 1, cy + 10, skin[4]);
+  for (let x = -5; x <= 5; x++) { P(cx + x, cy + 15, '#7a3a34'); P(cx + x, cy + 16, Math.abs(x) < 4 ? '#a0564a' : skin[2]); }
+}
 // посетитель в полном разрешении: Scale2x сглаживает лесенки на контурах лица, плеч и волос, не добавляя новых цветов
 function scale2xRegion(h, ox) {
   if (sceneMode() !== 'shop' || scn.whoX == null) return;
@@ -3724,6 +3759,7 @@ function hiDetail(h, ox) {
   const src = sceneLogical.getContext('2d').getImageData(0, 0, W, H).data;
   // тень на ступень темнее того, что уже лежит под точкой со светом старой сетки: слой не спорит с освещением
   const D = (x, y) => { const i = ((y >> 1) * W + (x >> 1)) * 4, k = RGB2KEY.get((src[i] << 16) | (src[i + 1] << 8) | src[i + 2]); if (!k || !DARKER[k]) return; h.fillStyle = PAL[DARKER[k]][0]; h.fillRect(ox + x, y, 1, 1); };
+  if (window.HI_PORTRAIT && scn.whoX != null && sceneMode() === 'shop') hiPortrait(h, ox, scn.whoX * HI, 34 * HI);
   // столешница: тонкие волокна в полпикселя старой сетки
   if (sceneMode() === 'shop') for (let x = 0; x < W * HI; x++) {
     if (hash(x >> 4, 1, 31) < 0.5) D(x, 211 + (hash(x >> 5, 2, 32) < 0.5 ? 0 : 1));
