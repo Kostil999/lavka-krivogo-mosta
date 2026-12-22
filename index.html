@@ -5486,8 +5486,8 @@ function frame(now) {
   if (scn.walk && now - scn.walk.t0 >= scn.walk.dur) { const w = scn.walk; scn.walk = null; if (w.dawn) fallAsleep(); else renderUI(); }
   const mode = sceneMode();
   if (mode === 'shop') { renderScene(now); compose(); blit(compCv, sceneCv); }
-  if (!$('title').classList.contains('hidden')) titleBg(mode);
   else { scn.wx = weatherOf(G.day); if (mode === 'map') renderMap(now); else if (mode === 'dig') renderDig(now); else if (mode === 'market') renderMarket(now); else renderHome(now); blit(nightCv, sceneCv); }
+  if (!$('title').classList.contains('hidden')) titleBg(mode);
   updateSay(now, mode, scn.whoX);
   if (!updateDigTags(mode === 'dig' && $('menu').classList.contains('hidden'))) updateMapTags(mode === 'map' && $('menu').classList.contains('hidden'));
   if (L.id || curHint) { placeLesson(); drawHand(); }
