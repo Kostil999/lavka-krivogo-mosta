@@ -145,6 +145,7 @@ kbd{display:none;font-family:"PT Sans",sans-serif;font-size:.72rem;font-weight:7
 #tabs{display:flex;flex:0 0 auto;background:var(--panel);border-top:2px solid var(--line)}
 #tabs button{flex:1 1 0;border-width:0 2px 0 0;border-color:var(--line);background:var(--panel);box-shadow:none;font-size:.88rem;padding:.3rem .2rem}
 #tabs button:last-child{border-right:0}
+@media (max-width:480px){#tabs button{font-size:.74rem;padding:.3rem .05rem;letter-spacing:-.02em}}
 #tabs button.on{background:#4a2e20;color:var(--flame)}
 #drawer{position:absolute;left:0;right:0;bottom:var(--dockBottom,96px);max-height:var(--drawerMax,60vh);display:flex;flex-direction:column;
   background:var(--panel);border-top:2px solid #9a6a3c;z-index:5;transition:transform .18s steps(4)}
@@ -210,10 +211,14 @@ kbd{display:none;font-family:"PT Sans",sans-serif;font-size:.72rem;font-weight:7
 #title h1{font-family:"Pixelify Sans",monospace;font-weight:600;font-size:2rem;line-height:1.05;margin:0 0 .3rem;color:var(--flame);text-shadow:3px 3px 0 #4a2e20}
 .keys{font-size:.9rem;columns:2;column-gap:1rem}
 .keys div{break-inside:avoid;padding:.1rem 0}
-.xpbar{height:6px;background:#2a2230;border-radius:3px;margin:.4rem 0 .6rem;overflow:hidden}.xpbar i{display:block;height:100%;background:#f0c060}
-.skTree{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.4rem}.skBr{display:flex;flex-direction:column;gap:.35rem;min-width:0}.skBr>b{font-size:.9rem}
-@media (max-width:700px){.skTree{grid-template-columns:1fr}.skBtn{flex-direction:row;flex-wrap:wrap;gap:0 .5rem;align-items:baseline}}
-.skBtn{display:flex;flex-direction:column;align-items:flex-start;text-align:left;padding:.35rem .45rem;min-width:0;white-space:normal}.skBtn span{font-weight:700;font-size:.85rem}.skBtn small{font-size:.72rem;opacity:.8;line-height:1.2}.skBtn.got{border-color:#f0c060}
+.skTree{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.6rem}.skBr{display:flex;flex-direction:column;gap:0;min-width:0}
+.skT{display:flex;flex-direction:column;gap:.15rem;padding:.4rem .5rem;border:2px solid var(--line);border-radius:6px;background:#2a1d1a;margin-bottom:.5rem}.skT b{color:var(--flame);font-size:1rem}.skT span{font-size:.78rem;opacity:.85}.skT i{font-size:.78rem;opacity:.75}
+.skNode{position:relative;display:flex;align-items:center;gap:.4rem;padding:.35rem .45rem;border:2px solid var(--line);border-radius:6px;background:var(--panel);margin-bottom:.9rem}
+.skNode:not(:last-child)::after{content:'';position:absolute;left:50%;bottom:calc(-.9rem - 2px);width:4px;height:.9rem;margin-left:-2px;background:var(--line)}
+.skNode.got{border-color:#f0c060}.skNode.got:not(:last-child)::after{background:#f0c060}.skNode.lock{opacity:.5}
+.skN{flex:1;min-width:0;display:flex;flex-direction:column}.skN b{font-size:.85rem}.skN small{font-size:.72rem;opacity:.8;line-height:1.2}
+.skOk{font-size:.72rem;color:#f0c060}.skLk{font-size:.8rem;opacity:.7}.skNode button{min-width:3.2rem}
+@media (max-width:700px){.skTree{grid-template-columns:1fr}}
 #mapTags{position:absolute;inset:0;pointer-events:none;overflow:hidden}
 #mapTags span{position:absolute;transform:translate(-50%,-100%);white-space:nowrap;padding:0 4px;border-radius:4px;background:rgba(26,18,22,.82);color:#f3d9a0;border:1px solid #7a5434;font:600 var(--mt,12px)/1.15 inherit;font-family:inherit}
 #mapTags span.lock{color:#8d8290;border-color:#4a3c46}
@@ -281,6 +286,7 @@ kbd{display:none;font-family:"PT Sans",sans-serif;font-size:.72rem;font-weight:7
         <button data-tab="book" class="px">Справочник<kbd>2</kbd></button>
         <button data-tab="notes" class="px">Заметки<kbd>3</kbd></button>
         <button data-tab="rep" class="px">Репутация<kbd>4</kbd></button>
+        <button data-tab="learn" class="px">Учителя<kbd>5</kbd></button>
       </nav>
       <div id="drawer" class="closed"><div class="grab" id="grab"><i></i></div><div id="drawerBody"></div></div>
     </section>
@@ -3164,7 +3170,7 @@ let uidN = 1;
 function newState() {
   const s = {v: 1, day: 1, phase: 'morning', clock: 8 * 60, coins: 300, counter: {w: 4, h: 2, items: []}, queue: [], cust: null, shut: 0,
     grids: {main: {w: 6, h: 5, items: []}, stash: {w: 2, h: 2, items: [], locked: true}, vitr: {w: 2, h: 3, items: []}}, tray: [], shelves: 0, vitrDay: null,
-    rep: {podmoste: 0, holm: 0, strazha: 0, teni: 0, volnye: 0}, repDay: {}, whisper: 0, heat: 0, xp: 0, skills: {}, watch: {},
+    rep: {podmoste: 0, holm: 0, strazha: 0, teni: 0, volnye: 0}, repDay: {}, whisper: 0, heat: 0, learn: [], watch: {},
     notes: [], lessons: {}, flags: {}, stolen: [], bought: false, ended: null,
     log: {earned: 0, spent: 0, sold: 0, bought: 0, served: 0}, seed: Math.floor(Math.random() * 1e9), uid: 1};
   const keep = G; G = s;
@@ -3582,8 +3588,6 @@ function startDay() {
   G.vitrDay = vitrineEffect(); G.rumorDay = G.rumor || null; G.rumor = null;
   G.phase = 'day'; G.clock = G.wake === 'rested' ? 8 * 60 + 30 : G.wake === 'cold' ? 9 * 60 + 30 : 9 * 60; G.queue = makeQueue(G.day);
   G.log = {earned: 0, spent: 0, sold: 0, bought: 0, served: 0}; G.repDay = {};
-  if (G.day > 1) gainXp(2);
-  if (!G.lessons.skills && !sandbox && skillPoints() > 0) setTimeout(() => { if (!L.id && G.phase === 'day' && !G.cust) startLesson('skills'); }, 900);
   for (const k in (G.watch || {})) if (G.day % 2 === 0) G.watch[k] = Math.max(0, G.watch[k] - 1);   // сторож забывает за пару дней
   closeDrawer();
   if (G.day === 1 && !G.lessons.day1) setTimeout(() => startLesson('day1'), 50);
@@ -3749,7 +3753,7 @@ function deal() {
   if (!info.ok) { toast(info.why); return false; }
   if (c.kind === 'sell') {
     const offers = offersForDeal();
-    G.coins -= info.sum; G.log.spent += info.sum; G.log.bought += offers.length; gainXp(1);
+    G.coins -= info.sum; G.log.spent += info.sum; G.log.bought += offers.length;
     let tray = 0;
     for (const o of offers) { const it = detach(o.u); delete it.offer; it.r = 0; if (autoStore(it) === 'tray') tray++; }
     for (const o of info.own) { const it = detach(o.u); const p = firstFit(c.bagGrid, it); Object.assign(it, p, {theirs: true}); c.bagGrid.items.push(it); }
@@ -3758,7 +3762,7 @@ function deal() {
   } else {
     const own = G.counter.items.filter(i => !i.offer);
     for (const o of own) { const it = detach(o.u); const p = firstFit(c.bagGrid, it); Object.assign(it, p, {theirs: true}); c.bagGrid.items.push(it); }
-    const tip = Math.round(info.sum * 0.03 * sk('tongue')); G.coins += info.sum + tip; G.log.earned += info.sum + tip; G.log.sold += own.length; if (tip) setTimeout(() => toast('Сверху за разговор: +' + tip + '.'), 500); gainXp(1);
+    const tip = Math.round(info.sum * 0.03 * sk('tongue')); G.coins += info.sum + tip; G.log.earned += info.sum + tip; G.log.sold += own.length; if (tip) setTimeout(() => toast('Сверху за разговор: +' + tip + '.'), 500);
     addRep(c.faction, 1);
     toast('Продано на ' + info.sum + '. ' + FACTIONS[c.faction].name + ' плюс 1.');
     $('status').classList.remove('flash'); void $('status').offsetWidth; $('status').classList.add('flash');
@@ -3818,7 +3822,8 @@ function vitrineEffect() {
 }
 /* ---------- ночь (этап 4а): карта, часы до рассвета, дом ---------- */
 // Ночь не кончается сама: дорога и дела двигают часы, утро только после сна в кровати дома (требования 3.11, 3.25)
-function nightStart() { G.night = {clock: NIGHT0, at: 'shop', inside: true, pick: 'home'}; carryInit(); const h = homeState(); h.lit = false; h.fedTonight = false; }
+function nightStart() { G.night = {clock: NIGHT0, at: 'shop', inside: true, pick: 'home'}; carryInit(); const h = homeState(); h.lit = false; h.fedTonight = false;
+  if (G.day >= 3 && !G.lessons.skills && !sandbox && G.coins >= 50) setTimeout(() => { if (!L.id && G.phase === 'night' && !scn.walk) startLesson('skills'); }, 1500); }
 // дом (этап 4а, часть 2): дрова и печь, кубышка, погреб 3x3, кошка
 function homeState() {
   if (!G.home) G.home = {wood: 3, lit: false, kub: 0, catFed: 0, cat: false, fedTonight: false, cellar: {w: 3, h: 3, items: []}};
@@ -3933,45 +3938,55 @@ const RAIDS = {
     empty: ['Торф. Мокрый, чёрный, пустой.', 'Пусто. Вода сразу заливает ямку.', 'Корни ивы, крепкие, не взять.'],
     haz: {text: 'Нога ушла в топь по колено. Выбрался, но к утру заколотит лихоманка.', min: 20, oil: 1, ague: true}}
 };
-/* ---------- навыки героя (просьба владельца 22.12): опыт, уровни, дерево из трёх ветвей ---------- */
-// Опыт: +1 за сделку, +1 за находку, +2 за прожитый день. Уровень даёт очко навыка. Навыки мягкие: облегчают, но не ломают игру.
-const SKILLS = [
-  {id: 'back', br: 0, name: 'Крепкая спина', max: 3, d: 'На вылазке +1 яма за уровень.'},
-  {id: 'quiet', br: 0, name: 'Тихий шаг', max: 2, need: 'back', d: 'Риск попасться сторожу растёт на четверть медленнее за уровень.'},
-  {id: 'sense', br: 0, name: 'Чутьё', max: 1, need: 'quiet', d: 'Над каждой кучей с находкой иногда блестит.'},
-  {id: 'tongue', br: 1, name: 'Язык подвешен', max: 3, d: 'Покупатели доплачивают 3% за уровень сверх цены.'},
-  {id: 'friends', br: 1, name: 'Знакомства', max: 2, need: 'tongue', d: 'На ярмарке и в ряду Теней на 5% дешевле за уровень.'},
-  {id: 'charm', br: 1, name: 'Обаяние', max: 1, need: 'friends', d: 'Каждый день на одного покупателя больше.'},
-  {id: 'oilman', br: 2, name: 'Бережливый фонарь', max: 2, d: 'На вылазке +2 масла за уровень.'},
-  {id: 'hands', br: 2, name: 'Ловкие руки', max: 2, need: 'oilman', d: 'Работа на верстаке днём на 15 минут короче за уровень.'},
-  {id: 'luck', br: 2, name: 'Удача', max: 1, need: 'hands', d: 'На каждом участке вылазки на одну находку больше.'}
+/* ---------- учителя (просьба владельца 22.12): дерево из трёх ветвей, учёба за деньги ночью ---------- */
+// Каждая ветвь - свой учитель и свой стиль игры. Следующий урок открывается, только когда взят предыдущий.
+// Учат по ночам: урок отнимает час ночи и стоит денег. Навыки мягкие: облегчают, но не ломают игру.
+const TEACHERS = [
+  {id: 'dig', name: 'Дед Харитон', who: 'бывший могильщик, живёт в сторожке за Сорочьим полем', style: 'Копатель', hi: 'Земля, парень, не любит торопыг. Плати, покажу, как с ней говорить.',
+    nodes: [
+      {id: 'dig1', eff: 'back', name: 'Крепкая спина', price: 60, d: '+1 яма на каждой вылазке.', say: 'Копай от бедра, а не от плеч. Спина тебе ещё пригодится.'},
+      {id: 'dig2', eff: 'quiet', name: 'Тихий шаг', price: 110, d: 'Шанс попасться сторожу растёт на четверть медленнее.', say: 'Фонарь прикрывай полой, землю кидай на мешковину. Сторож слышит звон, а не шорох.'},
+      {id: 'dig3', eff: 'back', name: 'Двужильный', price: 180, d: 'Ещё +1 яма на вылазке.', say: 'Дыши в такт лопате. Я так до утра копал, пока молодой был.'},
+      {id: 'dig4', eff: 'sense', name: 'Чутьё', price: 280, d: 'Над каждой кучей с находкой бывает блеск.', say: 'Где железо лежит, там трава другая и земля просела. Смотри не глазами, а нутром.'}]},
+  {id: 'trade', name: 'Купчиха Агафья', who: 'вдова суконщика с Холма, торгует сорок лет', style: 'Торговец', hi: 'Торговать - это говорить, милок. За науку платят, как за сукно: вперёд.',
+    nodes: [
+      {id: 'trade1', eff: 'tongue', name: 'Язык подвешен', price: 70, d: 'Покупатели доплачивают 3% сверх цены.', say: 'Хвали не товар, а того, кто покупает. Сверху сам доложит.'},
+      {id: 'trade2', eff: 'friends', name: 'Знакомства', price: 130, d: 'На ярмарке и в ряду Теней на 5% дешевле.', say: 'Скажешь разносчикам, что от меня. Меня на пристанях помнят.'},
+      {id: 'trade3', eff: 'tongue', name: 'Медовые речи', price: 200, d: 'Ещё +3% доплаты, всего 6%.', say: 'Говори медленно, смотри в глаза. Кто спешит, тот уступает.'},
+      {id: 'trade4', eff: 'charm', name: 'Добрая слава', price: 300, d: 'Каждый день на одного покупателя больше.', say: 'Слава ходит быстрее ног. Я пущу словечко, к тебе потянутся.'}]},
+  {id: 'craft', name: 'Мельник Гордей', who: 'держит мельницу у плотины, руки золотые', style: 'Мастер', hi: 'Руками больше заработаешь, чем языком. Учу за медь, медь на жернова.',
+    nodes: [
+      {id: 'craft1', eff: 'oilman', name: 'Бережливый фонарь', price: 50, d: '+2 масла на каждой вылазке.', say: 'Фитиль подрежь косо и прикрути пониже. Масло любит скупых.'},
+      {id: 'craft2', eff: 'hands', name: 'Ловкие руки', price: 100, d: 'Работа на верстаке днём на 15 минут быстрее.', say: 'Инструмент клади по порядку, как жернова мелют. Руки сами найдут.'},
+      {id: 'craft3', eff: 'hands', name: 'Мастеровой глаз', price: 170, d: 'Ещё на 15 минут быстрее, всего на полчаса.', say: 'Меряй один раз, да точно. Переделка съедает больше, чем работа.'},
+      {id: 'craft4', eff: 'luck', name: 'Удача', price: 260, d: 'На каждом участке вылазки на одну находку больше.', say: 'Удача не с неба, она к тем, кто примечает. Я покажу, где люди прятали.'}]}
 ];
-const SKILL_BR = ['Вылазки', 'Торговля', 'Ремесло'];
-function sk(id) { return (G.skills && G.skills[id]) || 0; }
-function xpNeed(lv) { return 12 * lv * (lv + 1) / 2; }   // 12, 36, 72, 120, 180...
-function heroLevel() { let lv = 0; while ((G.xp || 0) >= xpNeed(lv + 1)) lv++; return lv; }
-function skillPoints() { return heroLevel() - SKILLS.reduce((a, k) => a + sk(k.id), 0); }
-function gainXp(n) {
-  const before = heroLevel(); G.xp = (G.xp || 0) + n;
-  if (heroLevel() > before) { setTimeout(() => toast('Новый уровень: ' + heroLevel() + '. Очко навыка ждёт во вкладке Репутация.', 3200), 400); tone([392, 523, 659], 0.35, 0.05, 'triangle'); }
-}
+const LEARN_MIN = 60;   // урок отнимает час ночи
+function learned(id) { return !!(G.learn && G.learn.includes(id)); }
+function sk(eff) { let n = 0; for (const T of TEACHERS) for (const nd of T.nodes) if (nd.eff === eff && learned(nd.id)) n++; return n; }
 function learnSkill(id) {
-  const K = SKILLS.find(k => k.id === id); if (!K) return false;
-  G.skills = G.skills || {};
-  if (skillPoints() <= 0) { toast('Нет свободных очков. Опыт копится от сделок, находок и прожитых дней.'); return false; }
-  if (sk(id) >= K.max) { toast('Этот навык уже на пределе.'); return false; }
-  if (K.need && !sk(K.need)) { toast('Сначала: ' + SKILLS.find(k => k.id === K.need).name + '.'); return false; }
-  G.skills[id] = sk(id) + 1; toast(K.name + ': уровень ' + G.skills[id] + '.'); tone([523, 659], 0.2, 0.05, 'triangle');
+  let T = null, nd = null, k = -1;
+  for (const t of TEACHERS) { const i = t.nodes.findIndex(n => n.id === id); if (i >= 0) { T = t; nd = t.nodes[i]; k = i; } }
+  if (!nd || learned(id)) return false;
+  if (k > 0 && !learned(T.nodes[k - 1].id)) { toast(T.name + ': сначала ' + T.nodes[k - 1].name.toLowerCase() + '.'); return false; }
+  if (G.phase !== 'night') { toast(T.name + ' учит по ночам, когда лавка закрыта.'); return false; }
+  if (G.night.clock + LEARN_MIN >= DAWN) { toast('До рассвета не успеть. Учиться приходи завтра ночью.'); return false; }
+  if (G.coins < nd.price) { toast(T.name + ': за науку ' + nd.price + ' монет. Приходи, когда соберёшь.'); return false; }
+  G.coins -= nd.price; G.night.clock += LEARN_MIN; G.learn = (G.learn || []).concat(id);
+  toast(T.name + ': "' + nd.say + '" ' + nd.name + ' выучено, ушёл час.', 4200); tone([523, 659, 784], 0.3, 0.05, 'triangle');
   return 'skill';
 }
-function skillsHtml() {
-  const lv = heroLevel(), xp = G.xp || 0, a = xpNeed(lv), b = xpNeed(lv + 1), pts = skillPoints();
-  return '<h3>Навыки</h3><div class="dim" style="font-size:.9rem">Уровень ' + lv + ', опыт ' + xp + ' из ' + b + '. Свободных очков: <b>' + pts + '</b>. Опыт даётся за сделки, находки и прожитые дни.</div>' +
-    '<div class="xpbar"><i style="width:' + Math.round((xp - a) / (b - a) * 100) + '%"></i></div><div class="skTree">' +
-    SKILL_BR.map((bn, bi) => '<div class="skBr"><b>' + bn + '</b>' + SKILLS.filter(k => k.br === bi).map(k => {
-      const v = sk(k.id), lock = k.need && !sk(k.need), can = pts > 0 && v < k.max && !lock;
-      return '<button class="px skBtn' + (v ? ' got' : '') + '" data-sk="' + k.id + '"' + (can ? '' : ' disabled') + '><span>' + k.name + ' ' + v + '/' + k.max + '</span><small>' + k.d + '</small></button>';
-    }).join('') + '</div>').join('') + '</div>';
+function learnHtml() {
+  const night = G.phase === 'night';
+  return '<h3>Учителя</h3><p class="dim" style="font-size:.9rem;margin:.2rem 0 .6rem">Три учителя, три пути. Учат за деньги и только ночью: урок отнимает час. Следующее умение в ветви открывается, когда взято предыдущее.' + (night ? '' : ' Сейчас день, приходи после закрытия.') + '</p><div class="skTree">' +
+    TEACHERS.map(T => {
+      const nextI = T.nodes.findIndex(n => !learned(n.id));
+      return '<div class="skBr"><div class="skT"><b>' + T.style + '</b><span>' + T.name + ', ' + T.who + '</span><i>' + T.hi + '</i></div>' + T.nodes.map((n, i) => {
+        const got = learned(n.id), open = i === nextI, can = open && night && G.coins >= n.price;
+        return '<div class="skNode' + (got ? ' got' : open ? ' open' : ' lock') + '"><div class="skN"><b>' + n.name + '</b><small>' + n.d + '</small></div>' +
+          (got ? '<span class="skOk">выучено</span>' : open ? '<button class="px" data-sk="' + n.id + '"' + (can ? '' : ' disabled') + '>' + n.price + '</button>' : '<span class="skLk">' + n.price + '</span>') + '</div>';
+      }).join('') + '</div>';
+    }).join('') + '</div>';
 }
 // сторож у каждого места: шанс попасться растёт с каждой ямой и с каждым походом сюда
 const WATCH = {field: 'Смотритель кладбища', posad: 'Обходчик Стражи', zavod: 'Сторож лодочной', boloto: 'Егерь'};
@@ -4022,7 +4037,7 @@ function dig(i) {
   if (c.f) {
     const it = mkItem(c.f); it.cell = i; let p = firstFit(st.loot, it); while (!p) { st.loot.h++; p = firstFit(st.loot, it); }
     Object.assign(it, p); st.loot.items.push(it); c.found = it.u;
-    toast('Нашёл: ' + ITEMS[it.id].name.toLowerCase() + '.'); setTimeout(sndCoin, 120); gainXp(1);
+    toast('Нашёл: ' + ITEMS[it.id].name.toLowerCase() + '.'); setTimeout(sndCoin, 120);
   } else if (c.haz) {
     const h = R.haz; N.clock += h.min; st.oil = Math.max(0, st.oil - h.oil);
     if (h.ague) N.ague = true;
@@ -4447,8 +4462,11 @@ function fillDrawer() {
     b.innerHTML = '<h3>Заметки</h3>' + (G.notes.length ? G.notes.slice().reverse().map(n => '<div class="note"><small>' + esc(n.title) + '</small>' + esc(n.text) +
       (n.lesson ? '<div><button class="px" data-replay="' + n.lesson + '">Повторить урок</button></div>' : '') + '</div>').join('') : '<p class="dim">Записок пока нет.</p>');
     b.querySelectorAll('[data-replay]').forEach(x => x.onclick = () => replayLesson(x.dataset.replay));
+  } else if (k === 'learn') {
+    b.innerHTML = learnHtml();
+    b.querySelectorAll('[data-sk]').forEach(x => x.onclick = () => { if (act('skill', x.dataset.sk)) { openDrawer('learn'); renderUI(); } });
   } else if (k === 'rep') {
-    b.innerHTML = skillsHtml() + '<h3>Репутация</h3>' + ['podmoste', 'holm', 'strazha', 'teni', 'volnye'].map(f => {
+    b.innerHTML = '<h3>Репутация</h3>' + ['podmoste', 'holm', 'strazha', 'teni', 'volnye'].map(f => {
       const v = G.rep[f], F = FACTIONS[f];
       const next = v < 30 ? 30 : v < 60 ? 60 : null;
       const pos = (v + 100) / 2, left = v >= 0 ? 50 : pos, wdt = Math.abs(v) / 2;
@@ -4458,7 +4476,6 @@ function fillDrawer() {
         '<div class="dim" style="font-size:.85rem">' + (v <= -30 ? 'Плохо к тебе относятся. ' : '') + (next ? 'Следующий порог: +' + next + '.' : 'Высший порог взят.') +
         (f !== 'teni' ? ' На -100 конец игры.' : '') + '</div></div>';
     }).join('');
-    b.querySelectorAll('[data-sk]').forEach(x => x.onclick = () => { if (act('skill', x.dataset.sk)) openDrawer('rep'); });
   } else if (k === 'morning') {
     const news = NEWS[G.day] || [];
     const rd = Object.keys(G.repDay).filter(f => G.repDay[f]);
@@ -4868,7 +4885,7 @@ const HOLD = {
 
 /* горячие клавиши ПК (раздел 3.21), переназначение будет в меню настроек на этапе 14 */
 const KEYS = {Space: 'bell', Enter: 'deal', NumpadEnter: 'deal', Backspace: 'release', KeyS: 'shutter',
-  Digit1: 'tab:stock', Digit2: 'tab:book', Digit3: 'tab:notes', Digit4: 'tab:rep', KeyW: 'bench'};
+  Digit1: 'tab:stock', Digit2: 'tab:book', Digit3: 'tab:notes', Digit4: 'tab:rep', Digit5: 'tab:learn', KeyW: 'bench'};
 const LATER = {KeyT: 'Торг откроется на четвёртый день.', KeyL: 'Лупа откроется на третий день.',
   KeyZ: 'Зеркальце появится на шестой день.'};
 document.addEventListener('keydown', e => {
@@ -5072,10 +5089,10 @@ const LESSONS = {
       {say: 'Этот не за деньги пришёл. Меняла. Ему нужна вещь взамен, видишь, что просит?', target: {el: 'cust'}, wait: 'next'},
       {say: () => 'Положи на прилавок своё рядом с его товаром. Твоё идёт по восемь десятых цены. Не хватит - добавь ещё вещь.' + (LAY.pc ? ' Enter меняет.' : ''), target: {el: 'counter'}, wait: 'next', btn: 'Понял'}
     ]},
-  skills: {title: 'Навыки', note: 'Опыт копится от сделок, находок на вылазках и прожитых дней. Каждый уровень даёт очко навыка, тратится во вкладке Репутация. Три ветви: вылазки, торговля, ремесло. Навыки помогают понемногу, на всё очков не хватит - выбирай свой путь.',
+  skills: {title: 'Учителя', note: 'В городе есть у кого поучиться. Дед Харитон учит копать, купчиха Агафья торговать, Гордей мастерить. Учат за деньги и только ночью, урок отнимает час. Умения в ветви идут по порядку. На все три ветви денег не напасёшься - выбирай свой путь.',
     steps: [
-      {say: () => 'Руки и язык у тебя набиваются. Есть очко навыка. Открой Репутацию' + (LAY.pc ? ', клавиша 4.' : ', вкладка внизу.'), target: {el: () => document.querySelector('#tabs [data-tab="rep"]')}, wait: 'tab', check: (r, d) => d === 'rep', wrong: 'Репутация. Вкладка внизу.'},
-      {say: 'Внизу навыки. Три ветви: вылазки, торговля, ремесло. На всё очков не хватит, выбирай, чем живёшь. Возьми любой.', target: {el: () => document.querySelector('.skTree')}, wait: 'skill', wrong: 'Нажми на навык.'}
+      {say: () => 'Ночь длинная, а голова пустая. В городе есть у кого поучиться. Открой Учителей' + (LAY.pc ? ', клавиша 5.' : ', вкладка внизу.'), target: {el: () => document.querySelector('#tabs [data-tab="learn"]')}, wait: 'tab', check: (r, d) => d === 'learn', wrong: 'Учителя. Вкладка внизу.'},
+      {say: 'Харитон научит копать, Агафья торговать, Гордей мастерить. Платишь медью и часом ночи, умения идут по порядку. На всех денег не хватит, выбирай, чем живёшь.', target: {el: () => document.querySelector('.skTree')}, wait: 'next'}
     ]},
   day1eve: {title: 'Первая торговля, вечер', steps: [
     {say: () => 'Хватит на сегодня. Закрывай.' + (LAY.pc ? ' Клавиша S.' : ''), target: T.shutter, wait: 'shutter', wrong: 'Ставни.'},
@@ -5388,7 +5405,7 @@ scn.shut = scn.shutTarget = G.phase === 'day' ? G.shut : 0;
 renderUI();
 showTitle();
 requestAnimationFrame(frame);
-window.__game = {skillPoints, learnSkill, catchChance, heroLevel, gainXp, get G() { return G; }, act, scn, nightStart, mkItem, openDrawer, RAIDS, raidHere, carryItems, nightGrids, homeState, sellableNow, sceneMode, PLACES, travelMin, fallAsleep, renderMap, renderHome, nightCv, L, LESSONS, layout, startLesson, dealInfo, LAY, scene: sceneLogical, scn, ITEMS, setWeather: w => { scn.wxForce = w || null; }};
+window.__game = {learnSkill, catchChance, TEACHERS, get G() { return G; }, act, scn, nightStart, mkItem, openDrawer, RAIDS, raidHere, carryItems, nightGrids, homeState, sellableNow, sceneMode, PLACES, travelMin, fallAsleep, renderMap, renderHome, nightCv, L, LESSONS, layout, startLesson, dealInfo, LAY, scene: sceneLogical, scn, ITEMS, setWeather: w => { scn.wxForce = w || null; }};
 </script>
 </body>
 </html>
