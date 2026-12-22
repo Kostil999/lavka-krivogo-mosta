@@ -1915,17 +1915,34 @@ function drawCounter(ctx, t, xa = 0, xb = W) {
     px(ctx, x, y, ch);
   }
   if (xa === 0) [[30, 109], [31, 109], [118, 111], [70, 107]].forEach(([x, y]) => px(ctx, x, y, 'W'));
-  // филёнки спереди
+  // филёнки спереди: рамка с волокном, приподнятая филёнка со скосами, резной мостик посередине
   for (let y = 116; y < H; y++) for (let x = xa; x < xb; x++) {
     const p = Math.floor(x / 45), lx = x - p * 45, ly = y - 116;
-    let ch = 'W';
-    if (lx < 4 || lx > 41 || ly < 4 || ly > 37) ch = (lx === 0 || ly === 0) ? 'O' : (lx === 44 ? 'z' : ((x + y) % 11 === 0 ? 'w' : 'o'));
-    else if (lx === 4 || ly === 4) ch = 'z';
-    else if (lx === 41 || ly === 37) ch = 'O';
-    else if (lx === 5 || ly === 5) ch = 'w';
-    else {
-      const dd = Math.abs(lx - 22.5) / 14 + Math.abs(ly - 21) / 12;
-      ch = Math.abs(dd - 1) < 0.07 ? (lx < 22.5 && ly < 21 ? 'z' : lx > 22.5 && ly > 21 ? 'o' : 'w') : (Math.abs(dd - 0.45) < 0.08 ? 'o' : (((lx * 5 + ly * 3) % 19 === 0) ? 'w' : 'W'));
+    let ch;
+    if (lx < 4 || lx > 40 || ly < 4 || ly > 38) {   // рамка
+      const stile = lx < 4 || lx > 40;
+      ch = 'o';
+      if (stile ? (hash(p * 7 + lx, 1, 3) < 0.3 && hash(x, y >> 3, 5) < 0.75) : (hash(x >> 3, y, 4) < 0.25)) ch = 'W';
+      if (ly === 0) ch = 'O'; else if (ly === 1 && !stile) ch = 'O';
+      if (lx === 0) ch = 'O'; if (lx === 44) ch = 'w'; if (ly === 39 && lx > 3 && lx < 41) ch = 'w';
+    } else {
+      const ix = lx - 4, iy = ly - 4, iw = 37, ih = 35;   // проём филёнки
+      if (ix === 0 || iy === 0) ch = 'w';                // тень от рамки
+      else if (ix === iw - 1 || iy === ih - 1) ch = 'O';  // свет на нижней и правой кромке проёма
+      else {
+        const bx = Math.min(ix - 1, iw - 2 - ix), by = Math.min(iy - 1, ih - 2 - iy), bev = Math.min(bx, by);
+        if (bev < 3) {   // скосы: верх и лево светлые, низ и право тёмные
+          const top = by <= bx && iy - 1 < ih / 2, left = bx < by && ix - 1 < iw / 2;
+          ch = top ? 'O' : left ? 'o' : (iy - 1 >= ih / 2 && by <= bx) ? 'w' : 'W';
+          if (bev === 2) ch = ch === 'O' ? 'o' : ch === 'w' ? 'W' : ch;
+        } else {
+          ch = 'W';
+          if (hash(x >> 5, y, 8) < 0.05 && bev > 8) ch = 'w';   // редкие длинные волокна
+          // вторая, утопленная рамка филёнки: тень сверху и слева, свет снизу и справа
+          if (bev === 7) ch = (by <= bx ? iy - 1 < ih / 2 : ix - 1 < iw / 2) ? 'w' : 'o';
+          if (bev === 8 && (by <= bx ? iy - 1 < ih / 2 : ix - 1 < iw / 2)) ch = 'w';
+        }
+      }
     }
     px(ctx, x, y, ch);
   }
