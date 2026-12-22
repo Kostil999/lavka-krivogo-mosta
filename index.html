@@ -542,7 +542,7 @@ function lightPass(ctx, W, H, lights, ambientFn, shadow, smooth) {
       if (dd < L.r * L.r) v += L.i * (1 - Math.sqrt(dd) / L.r);
     }
     if (shadow) v -= shadow[y * W + x] * 0.45;
-    const k = v * 3 + (smooth === true || smooth && smooth[y * W + x] ? 0 : (bayer(x, y) - 0.5) * 0.05);   // true: без дизеринга (ночные места)
+    const k = v * 3 + (smooth ? 0 : (bayer(x, y) - 0.5) * 0.05);   // true: без дизеринга (ночные места)
     let steps = k < 0.6 ? -2 : k < 1.6 ? -1 : k < 2.6 ? 0 : k < 3.7 ? 1 : 2;
     if (steps > 0 && smooth && smooth !== true && smooth[y * W + x]) steps = 0;   // посетитель не выгорает от лампы: лицо остаётся в своих цветах
     if (!steps) continue;
@@ -1699,15 +1699,15 @@ function drawWall(ctx, t, xa = 0, xb = W) {
     }
   }
   if (!main) {   // за краем сцены: балки и тёмный угол
-    for (let x = xa; x < xb; x++) { px(ctx, x, 0, '0'); for (let y = 1; y < 8; y++) px(ctx, x, y, y === 1 ? 'o' : y === 7 ? 'z' : ((x * 7 + y * 3) % 13 === 0 ? 'w' : 'W')); }
-    for (let bx = 8 - 42 * 3; bx < xb; bx += 42) for (let y = 2; y < 7; y++) for (let x = bx; x < bx + 6; x++) if (x >= xa && x < xb) px(ctx, x, y, x === bx ? 'O' : (x === bx + 5 ? 'w' : ((x + y) % 3 ? 'o' : 'W')));
+    for (let x = xa; x < xb; x++) { px(ctx, x, 0, '0'); for (let y = 1; y < 8; y++) px(ctx, x, y, y === 1 ? 'o' : y === 7 ? 'z' : (hash(x >> 3, y, 21) < 0.18 ? 'w' : 'W')); }
+    for (let bx = 8 - 42 * 3; bx < xb; bx += 42) for (let y = 2; y < 7; y++) for (let x = bx; x < bx + 6; x++) if (x >= xa && x < xb) px(ctx, x, y, x === bx ? 'O' : (x === bx + 5 ? 'w' : (y === 2 ? 'O' : x === bx + 1 ? 'o' : 'W')));
     return;
   }
   // трещина
   [[160, 60], [161, 61], [161, 62], [162, 63], [163, 63], [163, 64], [164, 65]].forEach(([x, y]) => px(ctx, x, y, '1'));
   // балки потолка
-  for (let x = 0; x < W; x++) { px(ctx, x, 0, '0'); for (let y = 1; y < 8; y++) px(ctx, x, y, y === 1 ? 'o' : y === 7 ? 'z' : ((x * 7 + y * 3) % 13 === 0 ? 'w' : 'W')); }
-  for (let bx = 8; bx < W; bx += 42) { for (let y = 2; y < 7; y++) for (let x = bx; x < bx + 6; x++) px(ctx, x, y, x === bx ? 'O' : (x === bx + 5 ? 'w' : ((x + y) % 3 ? 'o' : 'W'))); px(ctx, bx + 2, 4, 'w'); }
+  for (let x = 0; x < W; x++) { px(ctx, x, 0, '0'); for (let y = 1; y < 8; y++) px(ctx, x, y, y === 1 ? 'o' : y === 7 ? 'z' : (hash(x >> 3, y, 21) < 0.18 ? 'w' : 'W')); }
+  for (let bx = 8; bx < W; bx += 42) { for (let y = 2; y < 7; y++) for (let x = bx; x < bx + 6; x++) px(ctx, x, y, x === bx ? 'O' : (x === bx + 5 ? 'w' : (y === 2 ? 'O' : x === bx + 1 ? 'o' : 'W'))); px(ctx, bx + 2, 4, 'w'); }
 }
 
 function drawArch(ctx, whisper, t) {
@@ -2288,9 +2288,9 @@ function drawHomeBase(c, LW, ox) {
     }
     P(x, 116, 'w'); P(x, 117, 'z');
     // потолок: тёмные доски и балки
-    for (let y = 0; y < 8; y++) P(x, y, y === 0 ? '0' : y === 7 ? 'z' : ((x * 5 + y * 3) % 11 === 0 ? 'z' : 'w'));
+    for (let y = 0; y < 8; y++) P(x, y, y === 0 ? '0' : y === 7 ? 'z' : (hash(x >> 3, y, 22) < 0.18 ? 'z' : 'w'));
   }
-  for (let bx = -36 * 4 + 20; bx < xb; bx += 36) if (bx + 6 > xa) for (let y = 1; y < 8; y++) for (let x = bx; x < bx + 6; x++) if (x >= xa && x < xb) P(x, y, x === bx ? 'o' : x === bx + 5 ? 'z' : ((x + y) % 3 ? 'W' : 'w'));
+  for (let bx = -36 * 4 + 20; bx < xb; bx += 36) if (bx + 6 > xa) for (let y = 1; y < 8; y++) for (let x = bx; x < bx + 6; x++) if (x >= xa && x < xb) P(x, y, x === bx ? 'o' : x === bx + 5 ? 'z' : (y === 1 ? 'o' : x === bx + 1 ? 'W' : 'w'));
   // пол: доски поперёк, ближе к нам шире
   const rows = [118, 121, 125, 130, 136, 143, 151, 160];
   for (let i = 0; i < rows.length - 1; i++) for (let y = rows[i]; y < rows[i + 1]; y++) for (let x = xa; x < xb; x++) {
@@ -2315,9 +2315,9 @@ function drawHomeBase(c, LW, ox) {
     let ch = x > 39 ? 'q' : x < 6 ? 't' : 'Q';
     if (y < 40) ch = y === 36 ? 't' : 'Q';
     if (y === 40) ch = 'Q';
-    if (hash(x >> 1, y >> 1, 54) < 0.05) ch = 'q';
+    if (hash(x >> 2, y >> 2, 54) < 0.025) ch = 'q';
     if (x === 43 || y === 117) ch = 'q';
-    if (y > 72 && y < 82 && x > 10 && x < 38) ch = hash(x, y, 55) < 0.4 ? 'q' : 'Q';   // копоть над устьем
+    if (y > 72 && y < 82 && Math.abs(x - 23.5) < (y - 70) * 1.3) ch = 'q';   // копоть над устьем, ровным пятном
     P(x, y, ch);
   }
   for (let y = 8; y < 36; y++) for (let x = 14; x < 30; x++) P(x, y, x === 14 ? 't' : x > 26 ? 'q' : (hash(x, y, 56) < 0.05 ? 'q' : 'Q'));
@@ -2442,7 +2442,7 @@ function renderHome(t) {
   const figs = Math.min(3, Math.floor((G.whisper || 0) / 25));
   for (let k = 0; k < figs; k++) { const fx = 82 + k * 8, fy = 52 - Math.round((fx - 77) * 0.12) - 5; for (let j = 0; j < 5; j++) P(fx, fy + j, '1'); P(fx - 1, fy + 1, '1'); P(fx + 1, fy + 1, '1'); }
   const lights = [{x: 24 + ox, y: 96, r: lit ? 104 : 58, i: lit ? 0.95 + fl * 2 : 0.4 + fl}, {x: 92 + ox, y: 74, r: 96, i: 0.85 + fl}];
-  lightPass(c, LW, H, lights, (X, Y) => { const x = X - ox; return (x >= 77 && x < 105 && Y >= 35 && Y < 63) ? 10.66 : 0.07; }, homeMask, null);
+  lightPass(c, LW, H, lights, (X, Y) => { const x = X - ox; return (x >= 77 && x < 105 && Y >= 35 && Y < 63) ? 10.66 : 0.07; }, homeMask, true);
   // свечение вокруг огня и лампы, искры над устьем
   const glow = (gx, gy, r0, r1, ch) => { for (let y = -r1; y <= r1; y++) for (let x = -r1; x <= r1; x++) { const d = Math.hypot(x, y); if (d >= r0 && d <= r1 && (1 - (d - r0) / (r1 - r0)) * 0.16 > bayer(gx + x, gy + y)) px(c, gx + x + ox, gy + y, ch); } };
   glow(92, 74, 5, 9, 'k');
@@ -2672,14 +2672,14 @@ function drawMarketBase(c, LW, ox, id) {
   // прилавок: столешница и доски спереди
   for (let y = 98; y < H; y++) for (let x = 0; x < LW; x++) {
     let ch;
-    if (y === 98) ch = 'W'; else if (y < 108) ch = y === 106 ? 'k' : y === 107 ? 'z' : ((x * 3 + y * 17) % 29 < 2 ? 'o' : 'O');
+    if (y === 98) ch = 'W'; else if (y < 108) ch = y === 106 ? 'k' : y === 107 ? 'z' : (hash((x + y * 13) >> 4, y, 6) < 0.16 ? 'o' : 'O');
     else { const plank = Math.floor((x - ox + 400) / 15), lx = (x - ox + 400) % 15; ch = lx === 0 ? 'z' : lx === 1 ? 'o' : lx === 14 ? 'w' : (hash(plank, y >> 3, 51) < 0.15 && (y % 9) === 3 ? 'w' : 'W'); if ((y - 108) % 26 === 6 && lx > 1 && lx < 13 && (lx === 3 || lx === 11)) ch = 'Q'; }
     P(x, y, ch);
   }
   // перед прилавком: бочка справа, корзина или ящики слева
   for (let y = 124; y < H; y++) { const bul = Math.round(Math.sin((y - 124) / 36 * Math.PI) * 2); for (let x = -bul; x < 26 + bul; x++) { const xx = X(150) + x; P(xx, y, (y - 124) % 13 === 2 ? 'q' : x < 3 ? 'O' : x > 21 ? 'w' : (x % 6 === 0 ? 'W' : 'o')); } }
   for (let x = 0; x < 26; x++) P(X(150) + x, 123, 'z');
-  if (!teni) { for (let y = 130; y < H; y++) for (let x = 0; x < 30; x++) { const xx = X(6) + x; P(xx, y, y === 130 ? 'O' : ((x + y) % 4 < 2 ? 'h' : 'u')); } for (let k = 0; k < 5; k++) { const fx = X(9) + k * 5; for (let j = 0; j < 4; j++) P(fx + (j > 1 ? 1 : 0), 127 + j, j === 0 ? 'Q' : 't'); } }
+  if (!teni) { for (let y = 130; y < H; y++) for (let x = 0; x < 30; x++) { const xx = X(6) + x; P(xx, y, y === 130 ? 'O' : (y % 4 === 3 ? 'u' : 'h')); } for (let k = 0; k < 5; k++) { const fx = X(9) + k * 5; for (let j = 0; j < 4; j++) P(fx + (j > 1 ? 1 : 0), 127 + j, j === 0 ? 'Q' : 't'); } }
   else for (const [cx0, cy0, cw] of [[X(4), 128, 28], [X(10), 116, 20]]) for (let y = cy0; y < Math.min(H, cy0 + 20); y++) for (let x = 0; x < cw; x++) P(cx0 + x, y, y === cy0 ? 'O' : x === 0 || x === cw - 1 || (y - cy0) % 7 === 0 ? 'w' : 'W');
   marketDetails(c, LW, ox, teni);
 }
@@ -3604,7 +3604,7 @@ function renderSides() {
     drawCounter(x, 0, -LAY.ext, 0); drawCounter(x, 0, W, W + R);
     x.restore();
     const lights = [{x: 46 + LAY.ext, y: 20, r: 128, i: 1.0}, {x: 155 + LAY.ext, y: 94, r: 70, i: 0.85}];
-    lightPass(x, LAY.LW, H, lights, () => SKYP.inA, null, null);
+    lightPass(x, LAY.LW, H, lights, () => SKYP.inA, null, true);
   }
   sideCache = c;
 }
