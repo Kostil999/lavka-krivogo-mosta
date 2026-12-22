@@ -168,6 +168,7 @@ kbd{display:none;font-family:"PT Sans",sans-serif;font-size:.72rem;font-weight:7
 .btnRow button{flex:1 1 auto}
 #drawerBody .btnRow{position:sticky;bottom:0;background:var(--panel);padding:.4rem 0 .2rem;margin-bottom:0}
 #drawerBody .btnRow.inl{position:static;background:none}
+#drawerBody .stalls{flex-wrap:wrap;gap:.3rem}#drawerBody .stalls button{flex:1 1 auto;font-size:.85rem}
 .pockets{display:flex;gap:.8rem;align-items:flex-end;margin:.2rem 0 .4rem}.pockets .grid{border:2px dashed #6e4428}.pockets small{display:block;color:var(--dim);font-size:.8rem}
 .bagpick .pl .ic{display:inline-block;min-width:36px}
 .repRow{margin:.35rem 0 .6rem}
@@ -209,9 +210,21 @@ kbd{display:none;font-family:"PT Sans",sans-serif;font-size:.72rem;font-weight:7
 #title h1{font-family:"Pixelify Sans",monospace;font-weight:600;font-size:2rem;line-height:1.05;margin:0 0 .3rem;color:var(--flame);text-shadow:3px 3px 0 #4a2e20}
 .keys{font-size:.9rem;columns:2;column-gap:1rem}
 .keys div{break-inside:avoid;padding:.1rem 0}
+#mapTags{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+#mapTags span{position:absolute;transform:translate(-50%,-100%);white-space:nowrap;padding:1px 6px;border-radius:4px;background:rgba(26,18,22,.82);color:#f3d9a0;border:1px solid #7a5434;font:600 var(--mt,12px)/1.25 inherit;font-family:inherit}
+#mapTags span.lock{color:#8d8290;border-color:#4a3c46}
+#mapTags span.sel{background:#f0c060;color:#2a1810;border-color:#fff0c0}
+#mapTags span.here{border-color:#f0c060}
 #toast{position:fixed;left:50%;bottom:120px;transform:translateX(-50%);z-index:25;max-width:92vw;
   background:#1a1622;border:2px solid #9a6a3c;padding:.4rem .7rem;font-size:.95rem;pointer-events:none;text-align:center}
 #ghost{position:fixed;z-index:40;pointer-events:none;opacity:.9}
+#say{position:fixed;z-index:12;max-width:min(78vw,30rem);background:#efe0a8;color:#2e1d17;border:3px solid #1a1622;box-shadow:3px 3px 0 rgba(13,11,16,.55);
+  padding:.3rem .55rem;font-size:max(13px,.95rem);line-height:1.2;cursor:pointer;transition:opacity .25s}
+#say b{display:block;font-family:"Pixelify Sans","PT Sans",monospace;font-size:.8em;color:#7a3b1e;letter-spacing:.03em}
+#say:before,#say:after{content:"";position:absolute;left:var(--tx,18px);top:100%;border:solid transparent}
+#say:before{border-width:12px 10px 0 0;border-top-color:#1a1622;margin-left:-3px}
+#say:after{border-width:8px 6px 0 0;border-top-color:#efe0a8;margin-left:0;margin-top:-1px}
+#say.fade{opacity:0}
 
 /* ПК: сцена слева, панели справа */
 .pc #main{flex-direction:row;align-items:stretch;justify-content:center;gap:0}
@@ -236,7 +249,7 @@ kbd{display:none;font-family:"PT Sans",sans-serif;font-size:.72rem;font-weight:7
     <button id="bMenu" class="px">Меню<kbd>Esc</kbd></button>
   </header>
   <main id="main">
-    <div id="stageBox"><canvas id="scene" aria-label="Лавка у Кривого моста"></canvas></div>
+    <div id="stageBox"><canvas id="scene" aria-label="Лавка у Кривого моста"></canvas><div id="mapTags" class="hidden"></div></div>
     <section id="side">
       <div id="cust">
         <div id="cFull" class="hidden">
@@ -283,6 +296,7 @@ kbd{display:none;font-family:"PT Sans",sans-serif;font-size:.72rem;font-weight:7
 <div id="menu" class="over hidden"><div class="box" id="menuBox"></div></div>
 <div id="ending" class="over hidden"><div class="box" id="endBox"></div></div>
 <div id="toast" class="hidden"></div>
+<div id="say" class="hidden"><b id="sayWho"></b><span id="sayTxt"></span></div>
 <canvas id="ghost" class="hidden"></canvas>
 
 <script>
@@ -1184,11 +1198,16 @@ function drawPerson(ctx, c, x, y, t, signsOverride) {
     if (ph > 0.55 && ph < 0.9) { frozen = true; bob = 0; }
     if (ph >= 0.9 && ph < 0.93) jx = 1; else if (ph >= 0.93 && ph < 0.95) jx = -1;
   }
+  if (!frozen) { const sw = Math.sin(t / 3700 + (c.seed || 0) * 1.7); jx += sw > 0.75 ? 1 : sw < -0.8 ? -1 : 0; }   // переминается с ноги на ногу
   const period = 3600 + (c.seed || 0) * 700;
   const blink = !frozen && !(c.eyes && c.eyes.blind) && (t % period) < 140;
   const p = portrait(c, {blink, wsmile: !!sig.smile});
   const X = Math.round(x + jx), Y = Math.round(y + bob);
   draw(ctx, p.sp, X, Y);
+  if (sayTalking(c, t) && Math.floor(t / 85) % 3) {   // говорит: рот открывается и закрывается
+    const mw = Math.max(3, (c.mouthW || 4) - 1), m0 = 24 - Math.floor(mw / 2);
+    for (let k = 0; k < mw; k++) { px(ctx, X + m0 + k, Y + p.mouthY, '1'); if (k > 0 && k < mw - 1 && Math.floor(t / 85) % 3 === 1) px(ctx, X + m0 + k, Y + p.mouthY + 1, 'r'); }
+  }
   if (sig.eyes && !blink) {
     const on = (t % 900) < 450;
     px(ctx, X + p.LE + 2, Y + p.eyeY + 1, on ? 'y' : 'k'); px(ctx, X + p.LE + 1, Y + p.eyeY + 1, 'k');
@@ -1909,22 +1928,23 @@ function drawMapBase(c, LW, ox) {
     if (t === 'river') {
       water[y * LW + X] = 1;
       const e = Math.abs(x - riverX(y)) / riverHW(y);
-      ch = e > 0.82 ? 'j' : ((y + (x >> 1)) % 7 === 0 && hash(x, y, 5) < 0.5) ? 'N' : 'n';
+      ch = e > 0.82 ? 'j' : (y % 6 === 0 && Math.sin(x * 0.9 + y) > 0.3) ? 'N' : 'n';
     } else if (t === 'pond') { water[y * LW + X] = 1; ch = hash(x, y, 6) < 0.08 ? 'g' : 'j'; }
     else if (t === 'marsh') { water[y * LW + X] = 1; ch = hash(x, y, 7) < 0.15 ? 'n' : 'j'; }
-    else if (t === 'reed') ch = hash(x, y, 8) < 0.35 ? 'G' : hash(x, y, 9) < 0.12 ? 'l' : 'g';
+    else if (t === 'reed') ch = (x + (y >> 1)) % 5 === 0 ? 'G' : hash(x, y, 9) < 0.04 ? 'l' : 'g';
     else if (t === 'left') {
       // за стеной поля бороздами, у воды тина
       const field = x < 46 && y < 120;
-      if (field) ch = ((y + Math.floor(x / 9)) % 4 === 0) ? 'G' : (hash(x, y, 10) < 0.06 ? 'u' : 'g');
-      else ch = hash(x >> 3, y >> 3, 11) < 0.3 ? 'G' : 'g';
+      const sm = Math.sin(x / 13 + Math.sin(y / 17) * 1.6) + Math.sin(y / 11 - x / 23);
+      if (field) ch = (y + Math.floor(x / 12)) % 5 === 0 ? 'G' : 'g';
+      else ch = sm > 0.9 ? 'G' : 'g';
       if (Math.abs(x - riverX(y)) < riverHW(y) + 1.5) ch = 'w';
     } else {
-      ch = hash(x >> 3, y >> 3, 12) < 0.3 ? 'g' : 'G';
+      ch = Math.sin(x / 14 + Math.sin(y / 15) * 1.5) + Math.sin(y / 12 + x / 21) > 0.9 ? 'g' : 'G';
       if (Math.abs(x - riverX(y)) < riverHW(y) + 1.5) ch = 'q';
-      if (x > 132 && y > 44 && y < 124) ch = hash(x, y, 13) < 0.2 ? 'q' : '2';   // мостовая Холма
+      if (x > 132 && y > 44 && y < 124) ch = (x % 6 === 0 || y % 4 === 0) && (x + y) % 2 ? 'q' : '2';   // мостовая Холма
     }
-    if (wx === 'snow' && !water[y * LW + X] && hash(x, y, 14) < 0.55) ch = ch === 'q' || ch === '2' ? 'Q' : 'Q';
+    if (wx === 'snow' && !water[y * LW + X] && Math.sin(x / 9 + Math.sin(y / 7) * 2) + Math.sin(y / 8 - x / 15) > -0.6) ch = 'Q';
     px(c, X, y, ch);
   }
   mapWater = water;
@@ -2343,10 +2363,12 @@ function digCell(c, ox, i, cell, R, t, hover) {
     }
     // мелочь по местам: стебли, кирпичи, ракушки, кочки
     const v = hash(i, 3, 17);
-    if (R === RAIDS.field) { P(cx + 6, cy + 4, 'l'); P(cx + 6, cy + 3, 'L'); P(cx + 14, cy + 5, 'u'); P(cx + 15, cy + 4, 'h'); }
-    else if (R === RAIDS.posad) { for (let x = 5; x < 9; x++) { P(cx + x + (v < 0.5 ? 7 : 0), cy + 6, 'R'); P(cx + x + (v < 0.5 ? 7 : 0), cy + 7, 'r'); } }
-    else if (R === RAIDS.zavod) { P(cx + 8, cy + 9, 'j'); P(cx + 9, cy + 9, 'b'); if (v < 0.5) { P(cx + 14, cy + 6, 't'); P(cx + 15, cy + 6, 'Q'); } }
-    else { P(cx + 7, cy + 3, 'L'); P(cx + 12, cy + 4, 'L'); P(cx + 10, cy + 3, 'l'); }
+    const stone = (sx, sy) => { P(cx + sx, cy + sy, 'Q'); P(cx + sx + 1, cy + sy, 'q'); P(cx + sx, cy + sy + 1, 'q'); P(cx + sx + 1, cy + sy + 1, '2'); };
+    if (v < 0.6) stone(8 + Math.floor(v * 14), 14 + Math.floor(v * 7) % 6);
+    if (R === RAIDS.field) { for (const gx of [7, 9, 16, 22]) { P(cx + gx, cy + 6, 'l'); P(cx + gx, cy + 5, 'L'); P(cx + gx + 1, cy + 4, 'l'); } P(cx + 19, cy + 9, 'u'); P(cx + 20, cy + 8, 'h'); }
+    else if (R === RAIDS.posad) { for (const [bx, by] of [[6, 9], [17, 7], [12, 16]]) for (let x = 0; x < 5; x++) { P(cx + bx + x, cy + by, 'R'); P(cx + bx + x, cy + by + 1, 'r'); } for (let x = 9; x < 20; x++) P(cx + x, cy + 12, x % 3 ? 'z' : 'w'); }
+    else if (R === RAIDS.zavod) { for (let x = 10; x < 18; x++) P(cx + x, cy + 18, x % 3 ? 'j' : 'b'); P(cx + 21, cy + 9, 't'); P(cx + 22, cy + 9, 'Q'); P(cx + 21, cy + 10, 'q'); for (let y = 2; y < 8; y++) P(cx + 25, cy + y, 'u'); }
+    else { for (const gx of [8, 13, 19, 24]) { P(cx + gx, cy + 5, 'L'); P(cx + gx + 1, cy + 6, 'l'); } P(cx + 16, cy + 10, 'x'); P(cx + 17, cy + 10, 't'); P(cx + 16, cy + 11, 'Q'); }
     if (cell.f && cell.clue && Math.floor(t / 180 + i * 3) % 9 === 0) { const gx = cx + 7 + Math.floor(hash(i, 1, 5) * 8), gy = cy + 6 + Math.floor(hash(i, 2, 5) * 5); P(gx, gy, 'Y'); P(gx - 1, gy, 'y'); P(gx + 1, gy, 'y'); P(gx, gy - 1, 'y'); P(gx, gy + 1, 'y'); }
     if (hover) for (let x = 2; x < DIG.cw - 2; x++) { P(cx + x, cy + 1, 'h'); P(cx + x, cy + DIG.ch - 1, 'h'); }
     return;
@@ -2363,8 +2385,7 @@ function digCell(c, ox, i, cell, R, t, hover) {
     else { for (let x = 6; x < 16; x++) P(cx + x, cy + 9, 'Q'); for (let x = 6; x < 16; x += 2) { P(cx + x, cy + 8, 't'); P(cx + x + 1, cy + 10, 'q'); } }
   }
   const st = raidHere(), it = st && cell.found && st.loot.items.find(o => o.u === cell.found);
-  if (it) { const sp = SP[ITEMS[it.id].sp], oxs = Math.floor((DIG.cw - sp.w) / 2), oys = Math.max(1, DIG.ch - 2 - Math.min(sp.h, DIG.ch - 3));
-    for (let y = 0; y < Math.min(sp.h, DIG.ch - 3); y++) for (let x = 0; x < sp.w; x++) { const ch = sp.rows[y][x]; if (ch !== '.') P(cx + oxs + x, cy + oys + y, ch); } }
+  if (it) { const D = ITEMS[it.id], art = itemArt(it.id, D.h > D.w ? 1 : 0); c.drawImage(art, cx + Math.floor((DIG.cw - art.width) / 2), cy + Math.max(2, Math.floor((DIG.ch - art.height) / 2) + 2)); }
 }
 // герой с лопатой у края участка: два кадра, копает после каждого удара
 SP.digger = [S('digger0', [
@@ -2418,19 +2439,19 @@ function renderDig(t) {
   const hov = scn.digHover;
   st.cells.forEach((cell, i) => digCell(c, ox, i, cell, R, t, hov === i && !cell.s));
   // фонарь стоит у последней ямки, герой копает у края участка
-  const li = st.last >= 0 ? st.last : 0, lx = DIG.x + ox + (li % DIG.cols) * DIG.cw - 3, ly = DIG.y + Math.floor(li / DIG.cols) * DIG.ch + 10;
+  const li = st.last >= 0 ? st.last : 0, lx = DIG.x + ox + (li % DIG.cols) * DIG.cw + 1, ly = DIG.y + Math.floor(li / DIG.cols) * DIG.ch + DIG.ch - 9;
   const lit = st.oil > 0, fl = Math.sin(t / 97) * 0.04 + Math.sin(t / 233) * 0.05;
   if (st.last >= 0) { draw(c, SP.lampGround, lx, ly); if (!lit) { px(c, lx + 2, ly + 4, 'w'); px(c, lx + 3, ly + 4, 'w'); px(c, lx + 2, ly + 3, 'c'); } }
   const busy = t - (scn.digT || 0) < 450;
-  draw(c, SP.digger[busy && Math.floor(t / 150) % 2 ? 1 : 0], 6 + ox, 122);
-  if (!st.last || st.last < 0) { px(c, 18 + ox, 132, lit ? 'y' : 'w'); px(c, 18 + ox, 133, lit ? 'k' : 'c'); }
+  if (st.last < 0) draw(c, SP.lampGround, 2 + ox, 148);
+  if (busy) { const bi = scn.digCell, bx = DIG.x + ox + (bi % DIG.cols) * DIG.cw + 16, by = DIG.y + Math.floor(bi / DIG.cols) * DIG.ch + 8; for (let k = 0; k < 6; k++) { const ph = (t - scn.digT) / 450, a = k * 1.05; px(c, bx + Math.round(Math.cos(a) * ph * 12), by - Math.round(Math.sin(a) * ph * 9 - ph * ph * 8), R.mound[2]); } }
   // огонёк над болотом и капли, снег, туман
   if (id === 'boloto') { const wxp = ox + 90 + Math.round(Math.sin(t / 1300) * 50), wyp = 48 + Math.round(Math.sin(t / 700) * 3); px(c, wxp, wyp, 'L'); px(c, wxp + 1, wyp, 'l'); }
   if (wx === 'rain') for (let i = 0; i < 40; i++) { const x = (i * 37 + Math.floor(t / 30)) % LW, y = (i * 23 + Math.floor(t / 14)) % H; px(c, x, y, 'b'); }
   if (wx === 'snow') for (let i = 0; i < 34; i++) { const x = Math.round((i * 41 + Math.sin(t / 900 + i) * 4) % LW), y = Math.floor((i * 29 + t / 90) % H); px(c, x, y, 'x'); }
   const lights = [];
-  if (st.last >= 0 && lit) lights.push({x: lx + 3, y: ly + 3, r: 54, i: 0.8 + fl});
-  else if (lit) lights.push({x: 18 + ox, y: 128, r: 58, i: 0.9 + fl});
+  if (st.last >= 0 && lit) lights.push({x: lx + 3, y: ly + 3, r: 66, i: 0.85 + fl});
+  else if (lit) lights.push({x: 5 + ox, y: 151, r: 70, i: 0.9 + fl});
   if (id === 'boloto') lights.push({x: ox + 90 + Math.sin(t / 1300) * 50, y: 48, r: 22, i: 0.45});
   const amb = wx === 'fog' ? 0.12 : wx === 'rain' ? 0.16 : 0.22;
   lightPass(c, LW, H, lights, (x, y) => y < 60 ? 10.66 : amb, null, null);
@@ -2442,68 +2463,122 @@ function digCellAt(x, y) {   // логические координаты сце
   if (cx < 0 || cy < 0 || cx >= DIG.cols || cy >= DIG.rows) return -1;
   return cy * DIG.cols + cx;
 }
-/* ---------- сцены ярмарки и ряда Теней ---------- */
+/* ---------- ярмарка и ряд Теней крупно: стоишь у прилавка, как покупатель у окна лавки ---------- */
+// Фон в проёме прилавка (пристани или проулок), навес, столбы, хозяин живой (дышит, моргает, говорит в облачке), товар на столешнице с ценниками.
 let mkBase = null, mkKey = '';
+const VENDOR_LINES = {
+  'Разносчик': 'Воск, нить, проволока. Для рук, что умеют.', 'Лодочник': 'Река сегодня щедрая. Бери, пока не передумала.',
+  'Оптовик с баржи': 'Штукой не торгую. Весь лот, и разошлись.', 'Скупщица в капюшоне': 'Не спрашивай, откуда. Спроси, сколько.',
+  'Человек без лица': 'Тише. Плати и иди.'
+};
+function vendorPerson(id, si) {
+  const want = id === 'teni' ? ['teni'] : si === 1 ? ['podmoste'] : ['podmoste', 'volnye'], who = (MARKET[id].stalls[si] || {}).who || '', fem = /ица /.test(who + ' ');
+  let seed = 7000 + G.day * 131 + si * 977 + id.length * 13;
+  for (let k = 0; k < 80; k++, seed += 17) { const p = TF_CACHE.get(seed) || randomTownsfolk(seed); TF_CACHE.set(seed, p); if (want.includes(p.faction) && !!p.lash === fem) return p; }
+  return TF_CACHE.get(seed - 17);
+}
+function stallSel(id) { const N = G.night; N.sel = N.sel || {}; return N.sel[id] || 0; }
+function pickStall(d) {
+  const N = G.night, id = N && N.inside && MARKET[N.at] ? N.at : null; if (!id) return false;
+  const st = marketState(id), n = st.stalls.length, cur = stallSel(id);
+  const i = d === 'next' ? (cur + 1) % n : d === 'prev' ? (cur + n - 1) % n : Math.max(0, Math.min(n - 1, +d));
+  N.sel[id] = i; scn.stallT = performance.now();
+  say(VENDOR_LINES[st.stalls[i].who] || '', vendorPerson(id, i), st.stalls[i].who, 350);
+  return 'stall';
+}
 function drawMarketBase(c, LW, ox, id) {
-  const P = (x, y, ch) => px(c, x, y, ch), X = x => x + ox, r = rng(id.length * 71 + 5), teni = id === 'teni';
+  const P = (x, y, ch) => px(c, x, y, ch), X = x => x + ox, teni = id === 'teni', r = rng(id.length * 71 + 5);
   if (!teni) {
-    for (let y = 0; y < 34; y++) for (let x = 0; x < LW; x++) P(x, y, y < 12 ? '0' : y < 26 ? '1' : '2');
-    for (let k = 0; k < 18; k++) P(Math.floor(r() * LW), Math.floor(r() * 20), 'b');
-    // правый берег: Холм с огоньками окон, белая стена
-    for (let x = 0; x < LW; x++) { const top = 22 + Math.round(Math.sin(x / 17) * 3 + Math.sin(x / 5) * 1); for (let y = top; y < 34; y++) P(x, y, y < top + 2 ? 'q' : '2'); }
-    for (let k = 0; k < 16; k++) { const x = Math.floor(r() * LW), y = 25 + Math.floor(r() * 7); P(x, y, 'y'); if (r() < 0.4) P(x + 1, y, 'k'); }
-    // вода с отражениями
-    for (let y = 34; y < 74; y++) for (let x = 0; x < LW; x++) P(x, y, 'n');
-    for (let k = 0; k < 46; k++) { const x = Math.floor(r() * LW), y = 37 + Math.floor(r() * 34), l = 3 + Math.floor(r() * 4); for (let i = 0; i < l; i++) P(x + i, y, y < 50 ? 'N' : 'j'); }
-    // лодки у причала
-    for (const [bx, by, w] of [[X(6), 58, 30], [X(60), 64, 26], [X(118), 56, 34], [X(-30), 62, 28], [X(186), 60, 26]]) {
-      for (let x = 0; x < w; x++) { const d = Math.abs(x - w / 2) / (w / 2); for (let y = 0; y < 5 - Math.round(d * 2); y++) P(bx + x, by + y, y === 0 ? 'o' : y === 1 ? 'W' : 'w'); }
-      for (let y = 1; y < 14; y++) P(bx + Math.floor(w / 2), by - y, 'w');
-      P(bx + Math.floor(w / 2) + 1, by - 12, 'k');
+    // небо и Холм за рекой с окнами
+    for (let y = 0; y < 44; y++) for (let x = 0; x < LW; x++) P(x, y, y < 14 ? '0' : y < 30 ? '1' : '2');
+    for (const y of [14, 30]) for (let x = 0; x < LW; x++) if (x % 2) P(x, y, y < 20 ? '0' : '1');
+    for (let k = 0; k < 22; k++) P(Math.floor(r() * LW), Math.floor(r() * 26), r() < 0.3 ? 'B' : 'b');
+    for (let x = 0; x < LW; x++) { const top = 33 + Math.round(Math.sin(x / 19) * 3 + Math.sin(x / 6)); for (let y = top; y < 46; y++) P(x, y, y === top ? 'q' : '2'); }
+    for (let k = 0; k < 26; k++) { const x = Math.floor(r() * LW), y = 37 + Math.floor(r() * 7); P(x, y, 'y'); P(x, y + 1, 'k'); }
+    // вода и лодки с фонарями
+    for (let y = 46; y < 78; y++) for (let x = 0; x < LW; x++) P(x, y, y < 49 ? 'n' : 'n');
+    for (let k = 0; k < 60; k++) { const x = Math.floor(r() * LW), y = 48 + Math.floor(r() * 29), l = 3 + Math.floor(r() * 6); for (let i = 0; i < l; i++) P(x + i, y, y < 58 ? 'N' : 'j'); }
+    for (const [bx, by, w] of [[X(-8), 60, 46], [X(70), 66, 40], [X(132), 58, 52], [X(-60), 64, 40], [X(190), 62, 40]]) {
+      for (let x = 0; x < w; x++) { const d = Math.abs(x - w / 2) / (w / 2); const h = 7 - Math.round(d * d * 4); for (let y = 0; y < h; y++) P(bx + x, by + y, y === 0 ? 'O' : y === 1 ? 'o' : y < h - 1 ? 'W' : 'w'); }
+      for (let y = 1; y < 26; y++) { P(bx + Math.floor(w / 2), by - y, 'w'); P(bx + Math.floor(w / 2) + 1, by - y, y % 6 ? 'W' : 'w'); }
+      for (let x = 0; x < 12; x++) P(bx + Math.floor(w / 2) - 6 + x, by - 20, 'w');
+      P(bx + Math.floor(w / 2) + 3, by - 18, 'k'); P(bx + Math.floor(w / 2) + 3, by - 17, 'y');
+      for (let y = 0; y < 3; y++) P(bx + 4 + y * 9, by + 2, 'k');
     }
-    // причал: доски поперёк, щели, сваи
-    for (let y = 74; y < H; y++) for (let x = 0; x < LW; x++) { const row = Math.floor((y - 74) / 5), sy = (y - 74) % 5; const seam = (x + row * 13) % 37 === 0; P(x, y, sy === 4 || seam ? 'w' : sy === 0 ? 'O' : (hash(x >> 3, row, 21) < 0.5 ? 'o' : 'W')); }
-    for (let x = 0; x < LW; x++) { P(x, 73, 'O'); P(x, 74, 'o'); }
-    for (const x of [10, 52, 94, 136, 172]) for (let y = 66; y < 74; y++) { P(X(x), y, 'w'); P(X(x) + 1, y, 'W'); }
+    // настил причала за прилавком, люди-силуэты у дальних рядов
+    for (let y = 78; y < 96; y++) for (let x = 0; x < LW; x++) P(x, y, (y - 78) % 5 === 4 ? 'w' : (y - 78) % 5 === 0 ? 'o' : 'W');
+    for (const [fx, h] of [[X(-30), 18], [X(4), 16], [X(150), 17], [X(170), 15], [X(196), 18]]) for (let y = 0; y < h; y++) { const hw = y < 4 ? 2 : y < 6 ? 1 : 3; for (let x = -hw; x <= hw; x++) P(fx + x, 95 - y, '1'); }
   } else {
-    // тесный проулок: кирпичные стены, лиловые фонари, тряпьё на верёвках
-    for (let y = 0; y < H; y++) for (let x = 0; x < LW; x++) P(x, y, '1');
-    for (let y = 0; y < 24; y++) for (let x = X(56); x < X(124); x++) P(x, y, y < 10 ? '0' : '1');
-    for (let y = 0; y < 104; y++) for (let x = 0; x < LW; x++) { if (x >= X(56) && x < X(124) && y < 24) continue; const row = y >> 2, off = row % 2 ? 4 : 0; const mortar = y % 4 === 3 || (x + off) % 8 === 7; P(x, y, mortar ? '1' : hash((x + off) >> 3, row, 44) < 0.08 ? 'q' : '2'); }
-    for (let y = 104; y < H; y++) for (let x = 0; x < LW; x++) { const row = Math.floor((y - 104) / 6); P(x, y, (y - 104) % 6 === 5 || (x + row * 5) % 11 === 10 ? '1' : hash(x >> 2, row, 46) < 0.3 ? 'q' : '2'); }
-    for (let x = X(40); x < X(140); x++) { const yy = 30 + Math.round(Math.abs(x - X(90)) / 12); P(x, yy, 'u'); if (x % 9 < 5 && x % 27 < 18) for (let k = 1; k < 5 + (x % 3); k++) P(x, yy + k, x % 27 < 9 ? 'v' : x % 27 < 18 ? 'u' : 'q'); }
+    // проулок: кирпичная стена, тряпьё на верёвке, ниша с лиловым фонарём
+    for (let y = 0; y < 96; y++) for (let x = 0; x < LW; x++) { const row = y >> 2, off = row % 2 ? 4 : 0, mortar = y % 4 === 3 || (x + off) % 8 === 7; P(x, y, mortar ? '1' : hash((x + off) >> 3, row, 44) < 0.1 ? 'q' : '2'); }
+    for (let y = 0; y < 12; y++) for (let x = X(70); x < X(110); x++) P(x, y, y < 6 ? '0' : '1');
+    for (let x = 0; x < LW; x++) { const yy = 20 + Math.round(Math.abs(((x - ox) % 90) - 45) / 9); P(x, yy, 'u'); if (x % 11 < 7 && x % 33 < 22) for (let k = 1; k < 7 + (x % 4); k++) P(x, yy + k, x % 33 < 11 ? 'v' : 'u'); }
+    for (let y = 30; y < 56; y++) for (let x = X(146); x < X(166); x++) P(x, y, y < 33 || x < X(148) || x > X(163) ? 'q' : '1');
+    for (let y = 78; y < 96; y++) for (let x = 0; x < LW; x++) { const row = Math.floor((y - 78) / 6); P(x, y, (y - 78) % 6 === 5 || (x + row * 5) % 11 === 10 ? '1' : hash(x >> 2, row, 46) < 0.3 ? 'q' : '2'); }
   }
+  // столбы и навес
+  const awn = teni ? ['v', 'V', '1'] : ['R', 'H', 'r'];
+  for (let y = 0; y < 26; y++) for (let x = 0; x < LW; x++) { const stripe = ((x - ox + 400) >> 3) % 2; let ch = stripe ? awn[0] : awn[1]; if (y < 2) ch = 'w'; else if (y === 2) ch = 'o'; else if (y > 20) { const sc = (x - ox + 400) % 8; if (y - 20 > 3 - Math.abs(sc - 3.5) * 0.9) continue; } if (y % 6 === 5 && y < 20) ch = stripe ? awn[2] : (teni ? 'v' : 'h'); P(x, y, ch); }
+  for (const x0 of [X(14), X(160)]) for (let y = 20; y < 104; y++) for (let k = 0; k < 6; k++) P(x0 + k, y, k === 0 ? 'O' : k < 3 ? 'o' : k < 5 ? 'W' : 'w');
+  // прилавок: столешница и доски спереди
+  for (let y = 98; y < H; y++) for (let x = 0; x < LW; x++) {
+    let ch;
+    if (y === 98) ch = 'W'; else if (y < 108) ch = y === 106 ? 'k' : y === 107 ? 'z' : ((x * 3 + y * 17) % 29 < 2 ? 'o' : 'O');
+    else { const plank = Math.floor((x - ox + 400) / 15), lx = (x - ox + 400) % 15; ch = lx === 0 ? 'z' : lx === 1 ? 'o' : lx === 14 ? 'w' : (hash(plank, y >> 3, 51) < 0.15 && (y % 9) === 3 ? 'w' : 'W'); if ((y - 108) % 26 === 6 && lx > 1 && lx < 13 && (lx === 3 || lx === 11)) ch = 'Q'; }
+    P(x, y, ch);
+  }
+  if (teni) for (let y = 108; y < H; y++) for (let x = 0; x < LW; x++) if (((x + y) >> 2) % 5 === 0 && y > 112) P(x, y, 'v');
+  // перед прилавком: бочка справа, корзина или ящики слева
+  for (let y = 124; y < H; y++) { const bul = Math.round(Math.sin((y - 124) / 36 * Math.PI) * 2); for (let x = -bul; x < 26 + bul; x++) { const xx = X(150) + x; P(xx, y, (y - 124) % 13 === 2 ? 'q' : x < 3 ? 'O' : x > 21 ? 'w' : (x % 6 === 0 ? 'W' : 'o')); } }
+  for (let x = 0; x < 26; x++) P(X(150) + x, 123, 'z');
+  if (!teni) { for (let y = 130; y < H; y++) for (let x = 0; x < 30; x++) { const xx = X(6) + x; P(xx, y, y === 130 ? 'O' : ((x + y) % 4 < 2 ? 'h' : 'u')); } for (let k = 0; k < 5; k++) { const fx = X(9) + k * 5; for (let j = 0; j < 4; j++) P(fx + (j > 1 ? 1 : 0), 127 + j, j === 0 ? 'Q' : 't'); } }
+  else for (const [cx0, cy0, cw] of [[X(4), 128, 28], [X(10), 116, 20]]) for (let y = cy0; y < Math.min(H, cy0 + 20); y++) for (let x = 0; x < cw; x++) P(cx0 + x, y, y === cy0 ? 'O' : x === 0 || x === cw - 1 || (y - cy0) % 7 === 0 ? 'w' : 'W');
 }
-function drawStall(c, x, y, w, teni, items, t) {   // навес, столбы, прилавок, товар, хозяин за прилавком
-  const P = (xx, yy, ch) => px(c, xx, yy, ch);
-  for (let k = 0; k < w; k++) { for (let j = 0; j < 7; j++) P(x + k, y + j, teni ? ((k >> 2) % 2 ? 'v' : 'V') : ((k >> 2) % 2 ? 'R' : 'H')); if (k % 4 < 2) P(x + k, y + 7, teni ? 'V' : 'R'); }
-  for (let k = 0; k < w; k++) P(x + k, y, teni ? 'V' : 'p');
-  for (let j = 7; j < 34; j++) { P(x + 1, y + j, 'w'); P(x + w - 2, y + j, 'w'); }
-  // хозяин: голова, плечи
-  const fx = x + Math.floor(w / 2) - 4;
-  for (let j = 0; j < 12; j++) for (let k = 0; k < 9; k++) { const head = j < 5 && k > 1 && k < 7, body = j >= 5; if (!head && !body) continue; P(fx + k, y + 10 + j, head ? (teni ? (j < 2 || k === 2 ? '1' : k < 4 ? 'v' : 's') : (j < 1 ? 'W' : k < 4 ? 'S' : 's')) : (teni ? (k < 3 ? 'V' : 'v') : (k < 3 ? 'u' : 'W'))); }
-  // прилавок с товаром
-  for (let k = 0; k < w; k++) for (let j = 22; j < 34; j++) P(x + k, y + j, j === 22 ? 'O' : j < 25 ? 'o' : (k % 7 === 0 ? 'w' : 'W'));
-  items.slice(0, Math.floor(w / 12)).forEach((id, i) => { const sp = SP[ITEMS[id].sp]; const h = Math.min(12, sp.h), oy = y + 22 - h + 1; for (let yy = 0; yy < h; yy++) for (let xx = 0; xx < sp.w; xx += 1) { const ch = sp.rows[Math.floor(yy * sp.h / h)][xx]; if (ch !== '.' && xx % 1 === 0) P(x + 2 + i * 12 + Math.floor(xx * 11 / sp.w), oy + yy, ch); } });
-  // фонарь на крюке
-  const lx = x + w - 5; P(lx, y + 8, 'w'); P(lx, y + 9, 'w'); P(lx - 1, y + 10, '1'); P(lx + 1, y + 10, '1'); P(lx, y + 10, teni ? 'V' : (Math.sin(t / 160 + x) > -0.6 ? 'y' : 'k')); P(lx, y + 11, teni ? 'v' : 'k');
-}
+const STALL_SPOTS = [[24, 82], [56, 84], [112, 84], [140, 82]];
 function renderMarket(t) {
   const LW = LAY.LW, ox = LAY.ext, N = G.night, id = N.at, teni = id === 'teni', key = LW + '|' + id;
   if (mkKey !== key || !mkBase) { mkKey = key; mkBase = document.createElement('canvas'); mkBase.width = LW; mkBase.height = H; drawMarketBase(mkBase.getContext('2d'), LW, ox, id); }
   if (nightCv.width !== LW) nightCv.width = LW;
   const c = nctx; c.drawImage(mkBase, 0, 0);
-  const st = marketState(id), lights = [], X = x => x + ox;
-  if (!teni) for (let k = 0; k < 10; k++) { const x = X(10 + k * 17) + Math.round(Math.sin(t / 700 + k) * 2), y = 44 + (k * 7) % 22; px(c, x, y, k % 2 ? 'k' : 'y'); px(c, x + 1, y, 'C'); }
-  const slots = teni ? [[X(22), 58, 50], [X(108), 58, 50]] : [[X(4), 82, 52], [X(64), 86, 52], [X(124), 82, 52]];
-  st.stalls.forEach((s, i) => { const [x, y, w] = slots[i] || slots[0]; drawStall(c, x, y, w, teni, s.offers.filter(o => o.q > 0).map(o => o.id), t); lights.push({x: x + w - 5, y: y + 11, r: teni ? 34 : 50, i: (teni ? 0.6 : 0.85) + Math.sin(t / 97 + i) * 0.05}); });
-  if (teni) for (const [lx, ly] of [[X(48), 40], [X(132), 44], [X(90), 20]]) { px(c, lx, ly, 'V'); px(c, lx, ly + 1, 'v'); px(c, lx - 1, ly, 'V'); lights.push({x: lx, y: ly, r: 24, i: 0.4}); }
-  // герой спиной у рядов
-  const hx = X(86), hy = teni ? 122 : 132;
-  draw(c, SP.digger[0], hx, hy, {map: {'O': 'W', 'Q': 'W', 'q': 'w'}});
-  if (!teni) for (const bx of [X(21), X(73), X(135)]) lights.push({x: bx, y: 48, r: 26, i: 0.5});
-  lightPass(c, LW, H, lights, (x, y) => (!teni && y < 34) ? 10.66 : teni ? 0.2 : y < 74 ? 0.3 : 0.18, null, null);
-  if (teni) for (const L of lights) { const g = 6; for (let y = -g; y <= g; y++) for (let x = -g; x <= g; x++) { const d = Math.hypot(x, y); if (d > 2 && d < g && (1 - d / g) * 0.22 > bayer(L.x + x, L.y + y)) px(c, L.x + x, L.y + y, 'V'); } }
+  const st = marketState(id), si = stallSel(id), S0 = st.stalls[si], X = x => x + ox, lights = [];
+  // огни на воде дрожат
+  if (!teni) for (let k = 0; k < 12; k++) { const x = X(-20 + k * 19) + Math.round(Math.sin(t / 650 + k) * 2), y = 52 + (k * 7) % 22; px(c, x, y, k % 2 ? 'k' : 'y'); px(c, x + 1, y, 'C'); px(c, x + 2, y, 'c'); }
+  // хозяин прилавка за столешницей, при смене прилавка выходит сбоку
+  const p = vendorPerson(id, si), k = Math.min(1, (t - (scn.stallT || 0)) / 400), vx = 66 + Math.round((1 - k) * (1 - k) * 40);
+  drawPerson(c, p, X(vx), 36, t);
+  scn.whoX = vx;
+  // товар крупно на столешнице, ценник под каждым
+  S0.offers.forEach((o, i) => {
+    if (o.q <= 0 || i >= STALL_SPOTS.length) return;
+    const tall = ITEMS[o.id].h > ITEMS[o.id].w, art = itemArt(o.id, tall ? 1 : 0), [sx, sy] = STALL_SPOTS[i];
+    const x0 = X(sx) + Math.floor((24 - art.width) / 2), y0 = sy + 16 - art.height + 6;
+    for (let yy = 0; yy < 3; yy++) for (let xx = 2; xx < art.width - 2; xx++) px(c, x0 + xx, y0 + art.height - 1 + yy, yy ? 'o' : 'W');
+    c.drawImage(art, x0, y0);
+    if (o.lot && o.q > 1) { c.drawImage(art, x0 + 3, y0 - 3); c.drawImage(art, x0, y0); }
+    const pr = String(o.price), tw = pr.length * 4 + 3, tx = X(sx) + 12 - Math.floor(tw / 2);
+    for (let yy = 0; yy < 7; yy++) for (let xx = 0; xx < tw; xx++) px(c, tx + xx, 100 + yy, yy === 0 || xx === 0 || xx === tw - 1 || yy === 6 ? 'h' : 'H');
+    microText(c, pr, tx + 2, 101, 'r');
+  });
+  // фонари: на навесе слева, у теней ещё лиловый в нише
+  const fl = Math.sin(t / 97) * 0.04 + Math.sin(t / 233) * 0.05, lx = X(30);
+  for (let y = 26; y < 30; y++) px(c, lx + 2, y, 'w');
+  draw(c, SP.lantern, lx - 5, 29);
+  px(c, lx + 2, 36, teni ? 'V' : (Math.sin(t / 130) > 0 ? 'Y' : 'y'));
+  lights.push({x: lx + 2, y: 36, r: 120, i: teni ? 0.75 + fl : 0.95 + fl});
+  if (teni) { px(c, X(156), 44, 'V'); px(c, X(155), 44, 'V'); px(c, X(156), 45, 'v'); lights.push({x: X(156), y: 44, r: 40, i: 0.5}); }
+  else lights.push({x: X(170), y: 40, r: 60, i: 0.4});
+  // стрелки к соседним прилавкам
+  const arrow = (ax, dir) => { for (let k2 = 0; k2 < 6; k2++) for (let j = -k2; j <= k2; j++) px(c, ax + dir * (6 - k2), 66 + j, k2 === 5 || Math.abs(j) === k2 ? '1' : 'h'); };
+  if (st.stalls.length > 1) { arrow(X(4), -1); arrow(X(176), 1); }
+  lightPass(c, LW, H, lights, (x, y) => (!teni && y < 46) ? 10.66 : teni ? 0.18 : 0.24, null, null);
+  if (teni) for (const L of lights) { const g = 7; for (let y = -g; y <= g; y++) for (let x = -g; x <= g; x++) { const d = Math.hypot(x, y); if (d > 2 && d < g && (1 - d / g) * 0.2 > bayer(L.x + x, L.y + y)) px(c, L.x + x, L.y + y, 'V'); } }
+}
+function marketTap(x, y) {
+  const N = G.night, id = N.at, st = marketState(id), si = stallSel(id);
+  if (x < 14) return act('stall', 'prev');
+  if (x > 166) return act('stall', 'next');
+  const i = STALL_SPOTS.findIndex(([sx, sy]) => x >= sx && x < sx + 24 && y >= sy - 10 && y < sy + 26);
+  if (i >= 0 && st.stalls[si].offers[i] && st.stalls[si].offers[i].q > 0) return act('mbuy', si + ':' + i);
 }
 
 /* ================= КАРКАС ИГРЫ ================= */
@@ -3030,7 +3105,8 @@ const TUT = {
 const SAVE_KEY = 'lavka_save_v1', SET_KEY = 'lavka_settings_v1';
 let G = null;          // текущее состояние игры
 let sandbox = null;    // сохранённое состояние на время повтора урока
-const SET = (function () { let s = {}; try { s = JSON.parse(localStorage.getItem(SET_KEY) || '{}') || {}; } catch (_) {} return Object.assign({sound: true, hints: true}, s); })();
+const SET = (function () { let s = {}; try { s = JSON.parse(localStorage.getItem(SET_KEY) || '{}') || {}; } catch (_) {} return Object.assign({sound: true, hints: true, talk: 1}, s); })();
+const TALK_SPEED = [['медленно', 16], ['обычно', 32], ['быстро', 64], ['сразу', 0]];
 function saveSet() { try { localStorage.setItem(SET_KEY, JSON.stringify(SET)); } catch (_) {} }
 let uidN = 1;
 function newState() {
@@ -3193,6 +3269,7 @@ function renderScene(t) {
   const whisper = showWin && who && !!who.whisper;
   scn.wx = weatherOf(G.day);
   drawOutside(ctx, t, whisper, scn.view);
+  scn.whoX = showWin && who ? wx : null;
   if (showWin && who) {
     const p = drawPerson(ctx, who, wx, 34, t);
     castShadow(custMask, W, H, p.sp, wx, 33); castShadow(custMask, W, H, p.sp, wx, 35);
@@ -3269,7 +3346,58 @@ function blit(src, dst) {
   const c = dst.getContext('2d'); c.imageSmoothingEnabled = false;
   c.drawImage(src, 0, 0, dst.width, dst.height);
 }
+/* ---------- речь в облачке: текст тянется от головы говорящего и печатается по буквам ---------- */
+// Скорость печати в настройках (медленно, обычно, быстро, сразу). Касание облачка дописывает фразу сразу, второе касание убирает.
+function say(text, person, name, delay, leaving) {
+  if (!text) return;
+  scn.say = {text, person, name: name || '', t0: performance.now() + (delay || 0), leaving: !!leaving, shown: -1, done: 0, pitch: 150 + ((person && person.seed) || 3) % 7 * 22};
+}
+function sayChars(now) {
+  const S0 = scn.say, sp = TALK_SPEED[SET.talk][1];
+  if (S0.full || !sp) return S0.text.length;
+  return Math.max(0, Math.min(S0.text.length, Math.floor((now - S0.t0) / 1000 * sp)));
+}
+function sayTalking(person, now) { const S0 = scn.say; return !!(S0 && S0.person === person && now >= S0.t0 && sayChars(now) < S0.text.length); }
+function updateSay(now, mode, wx) {
+  const el = $('say'), S0 = scn.say;
+  if (!S0 || !(mode === 'shop' && scn.shut >= 0.6 || mode === 'market') || now < S0.t0) { if (!el.classList.contains('hidden')) el.classList.add('hidden'); return; }
+  const n = sayChars(now);
+  if (n >= S0.text.length && !S0.done) S0.done = now;
+  const life = S0.leaving ? 1600 : 0;
+  if (S0.done && life && now - S0.done > life) { scn.say = null; el.classList.add('hidden'); return; }
+  if (n !== S0.shown) {
+    if (n > S0.shown && n % 2 === 0 && n < S0.text.length && /[а-яёa-z]/i.test(S0.text[n - 1] || '')) tone([S0.pitch + (n * 37 % 5) * 9], 0.05, 0.018, 'square');
+    S0.shown = n; $('sayTxt').textContent = S0.text.slice(0, n); $('sayWho').textContent = S0.name;
+  }
+  el.classList.remove('hidden'); el.classList.toggle('fade', !!(S0.done && life && now - S0.done > life - 300));
+  // облачко над головой справа, хвост к губам; голова в сцене на (wx + 24, 52)
+  // облачко над головой, хвост вниз к макушке; лицо не закрывает
+  const hx = (S0.lastX = wx != null ? wx : (S0.lastX != null ? S0.lastX : 66)) + 24, head = sceneToScreen(hx, 37, 1, 1);
+  const r = sceneCv.getBoundingClientRect(), bw = el.offsetWidth, bh = el.offsetHeight;
+  const left = Math.min(r.right - bw - 4, Math.max(r.left + 4, head.left - bw * 0.3));
+  el.style.left = left + 'px'; el.style.top = Math.max(r.top + 2, head.top - bh - 12) + 'px';
+  el.style.setProperty('--tx', Math.max(8, Math.min(bw - 20, head.left - left)) + 'px');
+}
+$('say').addEventListener('click', () => { const S0 = scn.say; if (!S0) return; if (sayChars(performance.now()) < S0.text.length) S0.full = true; else { scn.say = null; $('say').classList.add('hidden'); } });
 // перевод координат сцены в точки экрана и обратно
+const MAP_TAG = {home: 'Дом', shop: 'Лавка', gordey: 'Мельница', fair: 'Ярмарка', teni: 'Ряд Теней', field: 'Сорочье поле', posad: 'Глухой посад', zavod: 'Заводь', boloto: 'Болота'};
+let mapTagKey = '';
+function updateMapTags(on) {
+  const box = $('mapTags');
+  if (!on) { if (!box.classList.contains('hidden')) { box.classList.add('hidden'); mapTagKey = ''; } return; }
+  const N = G.night || {}, r = sceneCv.getBoundingClientRect(), b0 = $('stageBox').getBoundingClientRect(), walking = scn.walk && performance.now() - scn.walk.t0 < scn.walk.dur;
+  const key = [r.left, r.top, r.width, N.pick, N.at, walking, G.day].join('|');
+  if (key === mapTagKey) return;
+  mapTagKey = key; box.classList.remove('hidden');
+  const k = r.width / LAY.LW;
+  box.style.setProperty('--mt', Math.max(10, Math.min(15, Math.round(k * 4.2))) + 'px');
+  box.innerHTML = PLACE_ORDER.map(id => {
+    const p = PLACES[id], low = p.y < 26, q = sceneToScreen(p.x, low ? p.y + 2 : p.y - 12, 0, 0), cls = placeLock(id, true) ? 'lock' : N.pick === id ? 'sel' : N.at === id ? 'here' : '';
+    return '<span class="' + cls + '" style="' + (low ? 'transform:translate(-50%,0);' : '') + 'left:' + Math.round(q.left - b0.left) + 'px;top:' + Math.round(q.top - b0.top) + 'px">' + MAP_TAG[id] + '</span>';
+  }).join('');
+  const bw = box.clientWidth;   // плашка у края не вылезает за сцену
+  for (const el of box.children) { const w = el.offsetWidth, l = parseFloat(el.style.left); el.style.left = Math.round(Math.max(w / 2 + 2, Math.min(bw - w / 2 - 2, l))) + 'px'; }
+}
 function sceneToScreen(x, y, w, h) {
   const r = sceneCv.getBoundingClientRect(), k = r.width / LAY.LW;
   return {left: r.left + (x + LAY.ext) * k, top: r.top + y * k, width: w * k, height: h * k};
@@ -3347,6 +3475,7 @@ function perform(type, d) {
     case 'gordey': return goPlace('gordey');
     case 'bag': return pickBag(d);
     case 'mbuy': return marketBuy(d);
+    case 'stall': return pickStall(d);
     case 'bench': if (G.phase === 'night' ? !(G.night && G.night.at === 'shop' && G.night.inside) : (G.phase !== 'day' && G.phase !== 'evening')) { toast('Верстак стоит в лавке.'); return false; } openDrawer('bench'); if (!G.lessons.bench && !sandbox) setTimeout(() => { if (!L.id && drawerKind === 'bench') startLesson('bench'); }, 200); return 'bench';
     case 'work': return benchWork(d);
     case 'cook': return stoveWork(d);
@@ -3402,6 +3531,7 @@ function ringBell() {
   if (G.cust) { toast('Сначала закончи с этим.'); return 'ring'; }
   if (!G.queue.length) { toEvening(); return 'ring'; }
   G.cust = G.queue.shift(); scn.arrive = performance.now();
+  setTimeout(() => { if (G.cust) say(G.cust.line, personOf(G.cust), G.cust.name, 0); }, 0);
   resolveBuyer(G.cust); resolveBarter(G.cust);
   setupCustomer(G.cust);
   if (G.cust.barter && !G.lessons.barter && !sandbox) setTimeout(() => { if (!L.id && G.cust && G.cust.barter) startLesson('barter'); }, 700);
@@ -3568,6 +3698,7 @@ function release() {
 function leave(line) {
   scn.leave = {p: personOf(G.cust), t0: performance.now()};
   lastBye = line ? (G.cust.name + ': ' + line) : '';
+  if (line) say(line, scn.leave.p, G.cust.name, 0, true); else scn.say = null;
   G.counter.items = G.counter.items.filter(i => !i.offer);   // отложенное продавца уходит вместе с ним, своё остаётся на прилавке
   G.cust = null; G.log.served++; G.clock = Math.min(20 * 60, G.clock + 70);
   if (!G.queue.length) toEvening();
@@ -3705,7 +3836,7 @@ function nightStore(f) {
 
 // Вылазки (аналог свалки оригинала): участок сеткой 6x4, каждая клетка - четверть часа и глоток масла из фонаря.
 // Находок 6-7 на участок, у части виден блеск; иногда опасная клетка своего места. Утром после вылазки на покупателя меньше.
-const DIG = {cols: 6, rows: 4, cw: 22, ch: 19, x: 24, y: 70, min: 15, oil: 8};
+const DIG = {cols: 5, rows: 3, cw: 32, ch: 28, x: 10, y: 62, min: 15, oil: 7};
 ZONE.dig = [DIG.x, DIG.y, DIG.cols * DIG.cw, DIG.rows * DIG.ch];
 const RAIDS = {
   field: {ground: ['u', 'G'], mound: ['w', 'W', 'o'], acc: 'l', loot: [['buckle', 5], ['oldblade', 4], ['bones', 4], ['medal', 3], ['oldcoins', 2], ['scrap', 2], ['warhorn', 1]], risk: 0.15,
@@ -3730,7 +3861,7 @@ function makeRaid(id) {
   const cells = Array.from({length: n}, () => ({s: 0}));
   const free = () => { let i; do i = Math.floor(r() * n); while (cells[i].f || cells[i].haz); return i; };
   const tot = R.loot.reduce((s, l) => s + l[1], 0);
-  for (let k = 6 + (r() < 0.5 ? 1 : 0); k > 0; k--) {
+  for (let k = 4 + (r() < 0.5 ? 1 : 0); k > 0; k--) {
     let v = r() * tot, id2 = R.loot[0][0]; for (const [lid, w] of R.loot) { if ((v -= w) < 0) { id2 = lid; break; } }
     const c = cells[free()]; c.f = id2; c.clue = r() < 0.45;
   }
@@ -3918,6 +4049,7 @@ function goPlace(id) {
 function afterEnter(id, wait) {
   if (id === 'shop') unpack();
   if (MARKET[id]) { const N = G.night; N.seen = N.seen || {}; if (!N.seen[id]) { N.seen[id] = 1; N.clock += 30; toast(id === 'fair' ? 'Пока обошёл ряды, прошло полчаса.' : 'В ряд Теней сначала долго смотрят на тебя. Прошло полчаса.', 2400); }
+    setTimeout(() => { if (sceneMode() === 'market') { pickStall(stallSel(id)); } }, wait + 60);
     if (id === 'fair' && !G.lessons.fair && !sandbox) setTimeout(() => { if (!L.id && sceneMode() === 'market') startLesson('fair'); }, wait + 150); }
   if (RAIDS[id]) {
     if (!G.lessons.raid && !sandbox) setTimeout(() => { if (!L.id && sceneMode() === 'dig') startLesson('raid'); }, wait + 150); }
@@ -4256,12 +4388,14 @@ function fillDrawer() {
     b.innerHTML = '<h3>' + PLACES[id].name + '</h3><p class="dim">' + nightClockLine() + '</p>' +
       (id === 'fair' ? '<p>Фонари на сваях, лодки в два ряда, торг вполголоса.</p>' + (st.rumor ? '<div class="news"><b>СЛУХ</b><p>' + esc(st.rumor) + '</p></div>' : '') :
         '<p>Здесь не называют имён и не спрашивают, откуда вещь. Купленное тут тёплое: Стража такие вещи ищет.</p>') +
-      '<div class="shop" id="mkList">' + st.stalls.map((S0, si) => '<div class="ghead"><h3>' + S0.who + '</h3><span>' + S0.d + '</span></div>' +
+      '<div class="btnRow inl stalls">' + st.stalls.map((S0, si) => '<button class="px' + (si === stallSel(id) ? ' on' : '') + '" data-st="' + si + '">' + S0.who + '</button>').join('') + '</div>' +
+      '<div class="shop" id="mkList">' + st.stalls.map((S0, si) => si !== stallSel(id) ? '' : '<div class="ghead"><h3>' + S0.who + '</h3><span>' + S0.d + '</span></div>' +
         (S0.offers.some(o => o.q > 0) ? S0.offers.map((o, oi) => o.q > 0 ? '<div class="sh"><span class="ic" data-ic="' + o.id + '"></span><span class="tx"><b>' + ITEMS[o.id].name + (o.lot ? ', ' + o.q + ' шт.' : '') + '</b><br><span class="dim">' + (o.lot ? 'по мосту ' + ITEMS[o.id].price * o.q : 'по мосту ' + ITEMS[o.id].price + (o.q > 1 ? ', есть ' + o.q : '')) + '</span></span><button class="px" data-mb="' + si + ':' + oi + '"' + (G.coins < o.price ? ' disabled' : '') + '>' + o.price + '</button></div>' : '').join('') : '<p class="dim">Всё раскупили.</p>')).join('') + '</div>' +
-      carryHtml() + '<p class="dim">Купленное ляжет в сумку или карман. Не влезает - не купишь.</p>' +
+      carryHtml() + '<p class="dim">Купленное ляжет в сумку или карман. Не влезает - не купишь. ' + (LAY.pc ? 'Клик по товару на прилавке тоже покупает, стрелки по краям ведут к соседям.' : 'Нажми на товар на прилавке, чтобы купить, стрелки по краям ведут к соседям.') + '</p>' +
       '<div class="btnRow"><button class="px on" id="bOutM">Уйти<kbd>Backspace</kbd></button></div>';
     b.querySelectorAll('[data-ic]').forEach(e => e.appendChild(scaled(itemArt(e.dataset.ic, 0), 2)));
     b.querySelectorAll('[data-mb]').forEach(x => x.onclick = () => act('mbuy', x.dataset.mb));
+    b.querySelectorAll('[data-st]').forEach(x => x.onclick = () => act('stall', x.dataset.st));
     fillCarry(kk); $('bOutM').onclick = () => act('out');
   } else if (k === 'bench') {
     const night = G.phase === 'night', stock = shopStock();
@@ -4547,6 +4681,7 @@ sceneCv.addEventListener('pointerup', e => {
   }
   if (mode === 'home') { const z = HOME_ORDER.find(k => inZone(ZONE['h_' + k], p.x, p.y)); if (z) homeTap(z); return; }
   if (mode === 'dig') { const i = digCellAt(p.x, p.y); if (i >= 0) act('dig', i); return; }
+  if (mode === 'market') { marketTap(p.x, p.y); return; }
   if (inZone(ZONE.bell, p.x, p.y)) return act('bell');
   if (scn.catVis && !L.id && Math.abs(dy) < 12 && inZone([113, 84, 15, 14], p.x, p.y)) { scn.catT = performance.now(); lastAct = scn.catT; tone([55, 82, 110], 0.7, 0.05, 'sawtooth'); return; }
   if (inZone(ZONE.shutter, p.x, p.y)) {
@@ -4653,6 +4788,7 @@ function showMenu() {
     (LAY.pc ? '<button class="px" id="mFull">Весь экран<kbd>F11</kbd></button>' : '') +
     '<button class="px" id="mSound">Звук: ' + (SET.sound ? 'включён' : 'выключен') + '</button>' +
     '<button class="px" id="mHints">Подсказки Наставника: ' + (SET.hints ? 'да' : 'нет') + '</button>' +
+    '<button class="px" id="mTalk">Речь в облачке: ' + TALK_SPEED[SET.talk][0] + '</button>' +
     '<button class="px" id="mNew">Новая игра</button>' +
     (LAY.pc ? '<p class="dim">Клавиши</p><div class="keys">' + keys.map(k => '<div><kbd style="display:inline-block;margin:0 .3rem 0 0">' + k[0] + '</kbd>' + k[1] + '</div>').join('') + '</div>' : '') +
     '<p class="dim" style="font-size:.85rem">Игра сохраняется после каждого действия. Полные настройки звука, экрана и клавиш появятся позже.</p>';
@@ -4662,6 +4798,7 @@ function showMenu() {
   if ($('mFull')) $('mFull').onclick = toggleFull;
   $('mSound').onclick = () => { SET.sound = !SET.sound; saveSet(); showMenu(); };
   $('mHints').onclick = () => { SET.hints = !SET.hints; saveSet(); showMenu(); };
+  $('mTalk').onclick = () => { SET.talk = (SET.talk + 1) % TALK_SPEED.length; saveSet(); showMenu(); };
   $('mNew').onclick = () => {
     $('menuBox').innerHTML = '<h2>Новая игра?</h2><p>Текущая лавка пропадёт.</p><button class="px" id="mYes">Да, начать заново</button><button class="px on" id="mNo">Нет</button>';
     $('mYes').onclick = () => { hideMenu(); newGame(); };
@@ -5049,6 +5186,8 @@ function frame(now) {
   const mode = sceneMode();
   if (mode === 'shop') { renderScene(now); compose(); blit(compCv, sceneCv); }
   else { scn.wx = weatherOf(G.day); if (mode === 'map') renderMap(now); else if (mode === 'dig') renderDig(now); else if (mode === 'market') renderMarket(now); else renderHome(now); blit(nightCv, sceneCv); }
+  updateSay(now, mode, scn.whoX);
+  updateMapTags(mode === 'map' && $('menu').classList.contains('hidden'));
   if (L.id || curHint) { placeLesson(); drawHand(); }
   idleHint(now);
   if (curHint && now - lastAct > 34000) hideHint();
