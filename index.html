@@ -135,7 +135,10 @@ kbd{display:none;font-family:"PT Sans",sans-serif;font-size:.72rem;font-weight:7
 .slot .pr{position:absolute;right:1px;top:0;font-family:"PT Sans",sans-serif;font-weight:700;font-size:.75rem;color:var(--flame);text-shadow:1px 1px 0 #0d0b10}
 #sumBox{display:flex;flex-direction:column;align-items:center;min-width:3.3rem}
 #sumBox small{font-size:.75rem;color:var(--dim)}
-#bDeal{margin-left:auto;min-width:6.5rem}
+#bDeal{min-width:6.5rem}#bHag{margin-left:auto}#bHag.hidden+#bDeal{margin-left:auto}
+#hagBox{flex:1 0 100%;display:flex;gap:.4rem;flex-wrap:wrap}
+#hagBox button{flex:1 1 0;display:flex;flex-direction:column;align-items:center;gap:.1rem;padding:.35rem .3rem;font-size:.95rem}
+#hagBox button small{font-family:'Fira Sans',sans-serif;font-size:.72rem;font-weight:400;opacity:.85}
 
 /* док и выезжающая панель */
 #dock{flex:1 1 auto;min-height:0;padding:.5rem .6rem;color:var(--dim);font-size:.9rem;overflow:hidden}
@@ -341,7 +344,9 @@ kbd{display:none;font-family:"PT Sans",sans-serif;font-size:.72rem;font-weight:7
       <div id="counter">
         <div id="slots"></div>
         <div id="sumBox"><small>Сумма</small><span id="sum" class="num">0</span></div>
+        <button id="bHag" class="px hidden">Торг<kbd>T</kbd></button>
         <button id="bDeal" class="px" disabled>Продать<kbd>Enter</kbd></button>
+        <div id="hagBox" class="hidden"></div>
       </div>
       <div id="dock"></div>
       <div id="actions">
@@ -3435,6 +3440,16 @@ function sellableNow() {
   return out;
 }
 // покупатель у окна: просит то, что у тебя есть, и денег у него хватает хотя бы на одну такую вещь
+// реплика должна просить то же, что покупатель хочет: строки с явной просьбой меняются на строку его категории
+const LINE_CAT = {'Мне соли бы, да нету. Что из еды подешевле?': 'food', 'Сеть порвали. Кто-то ночью резал, будто нарочно. Мне бы чего поесть.': 'food', 'Бинты есть? Не мне. Соседке.': 'med', 'Масло для фонарей бы. Много. Ну нет, так нет, давай что есть.': 'tool'};
+const WANT_LINES = {
+  food: ['С утра не ел. Что есть съестного?', 'Мне бы поесть, да чтоб не отравиться.'],
+  med: ['Снадобье бы. Кашель третью ночь не даёт спать.', 'Есть чем рану промыть? Не спрашивай, откуда.'],
+  arcane: ['Оберег нужен. Под мостом опять вода шепчет.', 'Мне бы что-нибудь от сглаза. Жена велела.'],
+  arms: ['Нож бы покрепче. Ночью по пристаням ходить страшно.', 'Есть чем обороняться? Только не лук, я криворукий.'],
+  tool: ['Инструмент нужен, свой утопил у причала.', 'Мне бы чем починить. Хоть что-нибудь железное.'],
+  lux: ['Покажи что-нибудь красивое. На подарок.', 'Есть вещица подороже? Хочу удивить.']
+};
 function resolveBuyer(c) {
   if (c.kind !== 'buy' || c.tut || c.wants) return;
   const r = rng(c.rs || c.seed || 1), have = sellableNow();
@@ -3449,6 +3464,7 @@ function resolveBuyer(c) {
   const k = c.faction === 'holm' ? 1 - r() * r() : c.faction === 'podmoste' ? r() * r() : r();
   const id = pool[Math.min(pool.length - 1, Math.floor(k * pool.length))], ref = ITEMS[id].price;
   c.wants = [ITEMS[id].cat]; c.target = id;
+  const lc = LINE_CAT[c.line]; if (lc && lc !== c.wants[0] && WANT_LINES[c.wants[0]]) { const L0 = WANT_LINES[c.wants[0]]; c.line = L0[Math.floor(r() * L0.length)]; }
   c.budget = Math.max(ref, Math.round(ref * (1.1 + r() * 0.9) * (c.faction === 'holm' ? 1.35 : 1) * (c.vmul || 1)));
   if (c.faction === 'holm' && perkLive('holm', 30)) { c.budget = Math.round(c.budget * 1.25); c.perk = 'Холм: бюджет +25%'; }
   if (dif().bud) c.budget = Math.max(ref, Math.round(c.budget * (1 + dif().bud)));
@@ -3780,7 +3796,7 @@ function achCheck() {
   if (!G || sandbox) return;
   const st = G.st || {};
   if ((st.sold || 0) >= 1) ach('coin');
-  if ((st.sold || 0) >= 10) ach('honest');
+  if ((st.honest || 0) >= 10) ach('honest');
   if (G.lessons.day1) ach('pupil');
   if (st.home) ach('home');
   if (st.rent) ach('rent');
@@ -3843,6 +3859,8 @@ function perform(type, d) {
     case 'stove': return lightStove();
     case 'kub': return kubyshka(d);
     case 'cat': return feedCat();
+    case 'haggle': return haggle(d);
+    case 'hagmenu': return hagMenu();
     case 'deal': return deal();
     case 'release': return release();
     case 'tab': return openTab(d);
@@ -3893,6 +3911,7 @@ function ringBell() {
   resolveBuyer(G.cust); resolveBarter(G.cust);
   setupCustomer(G.cust);
   if (G.cust.perk) toast(G.cust.perk, 2200);
+  if (hagOpen() && !G.lessons.haggle && G.lessons.day2 && !sandbox) setTimeout(() => { if (!L.id && hagOpen()) startLesson('haggle'); }, 900);
   if (G.cust.barter && !G.lessons.barter && !sandbox) setTimeout(() => { if (!L.id && G.cust && G.cust.barter) startLesson('barter'); }, 700);
   if (G.cust.kind === 'sell') {   // продавец выкладывает товар на прилавок, если там есть место; своё с прилавка уходит на склад
     for (const it of G.counter.items.filter(i => !i.offer)) { detach(it.u); if (!autoStore(it)) G.tray.push(it); }
@@ -4008,7 +4027,7 @@ function dealInfo() {
   if (c.kind === 'sell') {
     const sel = G.counter.items.some(i => i.offer), offers = offersForDeal(), price = offers.reduce((s, i) => s + i.offer, 0);
     const own = G.counter.items.filter(i => !i.offer), val = own.reduce((s, i) => s + barterVal(i), 0);
-    const pay = Math.max(0, price - val), room = offers.length && simulateStore(offers);
+    const pay = Math.max(0, Math.floor(price * (1 - (c.hag || 0))) - val), room = offers.length && simulateStore(offers);
     // в мешок продавца должны влезть мои вещи (его товар оттуда уходит)
     const bag = {w: c.bagGrid.w, h: c.bagGrid.h, items: c.bagGrid.items.filter(i => !offers.includes(i))};
     const bagOk = own.every(o => { const p = firstFit(bag, o); if (!p) return false; bag.items.push(Object.assign({}, o, p)); return true; });
@@ -4018,11 +4037,44 @@ function dealInfo() {
       c.barter && pay ? 'Мало. Добавь ещё вещь, денег он не берёт.' : G.coins < pay ? 'Не хватает монет.' : !bagOk ? 'Твоё не влезет к нему в мешок.' : 'Некуда положить: склад и лоток полны.';
     return {ok: offers.length > 0 && G.coins >= pay && room && bagOk && !wrong && !(c.barter && (!own.length || pay)), label, sum: pay, val, own, why};
   }
-  const own = G.counter.items.filter(i => !i.offer), sum = own.reduce((s, it) => s + ITEMS[it.id].price, 0);
+  const own = G.counter.items.filter(i => !i.offer), sum = Math.ceil(own.reduce((s, it) => s + ITEMS[it.id].price, 0) * (1 + (c.hag || 0)));
   const bad = own.some(it => !c.wants.includes(ITEMS[it.id].cat));
   const room = own.length && fitsBag(own);
   return {ok: own.length > 0 && !bad && sum <= c.budget && room, label: 'Продать', sum, bad, over: sum > c.budget,
     why: !own.length ? 'Выложи товар на прилавок.' : bad ? 'Это ему не интересно.' : sum > c.budget ? 'Дорого. У него столько нет.' : 'Не влезет к нему в мешок.'};
+}
+/* ---------- торг одной попыткой (требования 3.5, этап 7) ---------- */
+const HAG_P = [0.1, 0.25, 0.5], HAG_BASE = {0.1: 0.85, 0.25: 0.6, 0.5: 0.3};
+function hagOpen() { const c = G.cust; return !!(c && G.day >= 4 && !c.tut && !c.barter && c.hag == null && G.phase === 'day'); }
+function hagChance(p) { const c = G.cust; const r = (G.rep[c.faction] || 0); return Math.max(0.05, Math.min(0.95, HAG_BASE[p] + r / 200 + 0.03 * sk('tongue'))); }
+function hagWord(ch) { return ch >= 0.75 ? 'согласится скорее всего' : ch >= 0.5 ? 'может согласиться' : ch >= 0.3 ? 'рискованно' : 'почти наверняка откажет'; }
+function hagBase() { const c = G.cust; if (c.kind === 'sell') return offersForDeal().reduce((t, i) => t + i.offer, 0); return G.counter.items.filter(i => !i.offer).reduce((t, it) => t + ITEMS[it.id].price, 0); }
+function haggle(p) {
+  p = +p; const c = G.cust;
+  if (!hagOpen() || !HAG_P.includes(p)) return false;
+  const base = hagBase(); if (!base) { toast(c.kind === 'sell' ? 'Торговаться не о чем: выбери его товар.' : 'Сначала выложи товар на прилавок.'); return false; }
+  if (c.kind === 'buy' && Math.ceil(base * (1 + p)) > c.budget) { toast('Столько у него нет.'); return false; }
+  const ok = Math.random() < hagChance(p);
+  $('hagBox').classList.add('hidden');
+  if (ok) {
+    c.hag = p; addRep(c.faction, -1);
+    say(c.kind === 'sell' ? HAG_LINES.sellOk[Math.floor(Math.random() * HAG_LINES.sellOk.length)] : HAG_LINES.buyOk[Math.floor(Math.random() * HAG_LINES.buyOk.length)], personOf(c), c.name, 0, true);
+    toast((c.kind === 'sell' ? 'Уступил ' : 'Согласился на наценку ') + Math.round(p * 100) + '%. ' + FACTIONS[c.faction].name + ' минус 1.');
+    return 'hag';
+  }
+  addRep(c.faction, -2); toast('Перегнул. ' + FACTIONS[c.faction].name + ' минус 2.');
+  clearCounterFor(c);
+  leave(HAG_LINES.no[Math.floor(Math.random() * HAG_LINES.no.length)]);
+  return 'hagfail';
+}
+const HAG_LINES = {
+  buyOk: ['Грабёж средь бела дня. Ладно, давай.', 'Ох и цены у вас у моста. Беру.', 'Дорого, но мне надо. Заворачивай.'],
+  sellOk: ['Эх, без ножа режешь. Забирай.', 'Ладно, твоя взяла. Только быстро.', 'Себе в убыток, но по рукам.'],
+  no: ['За такие деньги иди сам себе продавай.', 'Совести у тебя нет. Пойду в другую лавку.', 'Я думал, тут честно торгуют. Прощай.']
+};
+// перед уходом рассерженного: его товар возвращается в мешок, моё со стола на склад
+function clearCounterFor(c) {
+  for (const it of G.counter.items.slice()) { if (it.offer) { detach(it.u); const p = firstFit(c.bagGrid, it); if (p) { Object.assign(it, p); c.bagGrid.items.push(it); } } }
 }
 function addRep(f, v) { if (!G.rep[f] && G.rep[f] !== 0) return; v = Math.round(v * (v > 0 ? dif().up : dif().down)) || Math.sign(v); G.rep[f] = Math.max(-100, Math.min(100, G.rep[f] + v)); G.repDay[f] = (G.repDay[f] || 0) + v; }
 function deal() {
@@ -4040,7 +4092,7 @@ function deal() {
   } else {
     const own = G.counter.items.filter(i => !i.offer);
     for (const o of own) { const it = detach(o.u); const p = firstFit(c.bagGrid, it); Object.assign(it, p, {theirs: true}); c.bagGrid.items.push(it); }
-    const tip = Math.round(info.sum * 0.03 * sk('tongue')) + Math.round(info.sum * (dif().inc - 1)); G.coins += info.sum + tip; G.log.earned += info.sum + tip; G.log.sold += own.length; G.st = G.st || {}; G.st.sold = (G.st.sold || 0) + own.length; G.st.earned = (G.st.earned || 0) + info.sum + tip; G.st.cats = [...new Set([...(G.st.cats || []), ...own.map(i => ITEMS[i.id].cat)])]; if (tip) setTimeout(() => toast('Сверху за разговор: +' + tip + '.'), 500);
+    const tip = Math.round(info.sum * 0.03 * sk('tongue')) + Math.round(info.sum * (dif().inc - 1)); G.coins += info.sum + tip; G.log.earned += info.sum + tip; G.log.sold += own.length; G.st = G.st || {}; G.st.sold = (G.st.sold || 0) + own.length; if (!c.hag) G.st.honest = (G.st.honest || 0) + 1; G.st.earned = (G.st.earned || 0) + info.sum + tip; G.st.cats = [...new Set([...(G.st.cats || []), ...own.map(i => ITEMS[i.id].cat)])]; if (tip) setTimeout(() => toast('Сверху за разговор: +' + tip + '.'), 500);
     addRep(c.faction, 1);
     toast('Продано на ' + info.sum + '. ' + FACTIONS[c.faction].name + ' плюс 1.');
     $('status').classList.remove('flash'); void $('status').offsetWidth; $('status').classList.add('flash');
@@ -4651,6 +4703,9 @@ function renderCounter() {
   $('bDeal').firstChild.textContent = info.label;
   $('bDeal').disabled = !c;
   $('bRelease').disabled = !c;
+  $('bHag').classList.toggle('hidden', !hagOpen());
+  if (!hagOpen()) $('hagBox').classList.add('hidden');
+  if (c && c.hag) $('bDeal').firstChild.textContent = info.label + (c.kind === 'sell' ? ' -' : ' +') + Math.round(c.hag * 100) + '%';
 }
 function renderTabs() {
   const rb = document.querySelector('#tabs [data-tab="rep"]'); if (rb) { let d = rb.querySelector('.fdots'); if (!d) { d = document.createElement('span'); d.className = 'fdots'; rb.appendChild(d); } d.innerHTML = FAC5.map(f => '<i class="' + mood(f) + '" title="' + FACTIONS[f].name + '"></i>').join(''); }
@@ -5192,6 +5247,17 @@ window.addEventListener('deviceorientation', e => {
   scn.tilt = -Math.max(-1, Math.min(1, e.gamma / 25)); scn.tiltT = performance.now();
 });
 $('bDeal').onclick = () => act('deal');
+$('bHag').onclick = () => act('hagmenu');
+function hagMenu() {
+  if (!hagOpen()) return false;
+  const box = $('hagBox');
+  if (!box.classList.contains('hidden')) { box.classList.add('hidden'); return 'hagmenu'; }
+  const c = G.cust, base = hagBase();
+  box.innerHTML = HAG_P.map(p => { const over = c.kind === 'buy' && base && Math.ceil(base * (1 + p)) > c.budget; return '<button class="px" data-hag="' + p + '"' + (over || !base ? ' disabled' : '') + '>' + (c.kind === 'sell' ? '-' : '+') + Math.round(p * 100) + '%<small>' + (!base ? 'нечего' : over ? 'столько нет' : hagWord(hagChance(p))) + '</small></button>'; }).join('');
+  box.querySelectorAll('[data-hag]').forEach(b => b.onclick = () => act('haggle', b.dataset.hag));
+  box.classList.remove('hidden');
+  return 'hagmenu';
+}
 $('bRelease').onclick = () => act('release');
 document.querySelectorAll('#tabs button').forEach(b => b.onclick = () => act('tab', b.dataset.tab));
 $('winX').onclick = () => act('close');
@@ -5224,7 +5290,7 @@ const HOLD = {
 /* горячие клавиши ПК (раздел 3.21), переназначение будет в меню настроек на этапе 14 */
 const KEYS = {Space: 'bell', Enter: 'deal', NumpadEnter: 'deal', Backspace: 'release', KeyS: 'shutter',
   Digit1: 'tab:stock', Digit2: 'tab:book', Digit3: 'tab:notes', Digit4: 'tab:rep', Digit5: 'tab:learn', KeyW: 'bench'};
-const LATER = {KeyT: 'Торг откроется на четвёртый день.', KeyL: 'Лупа откроется на третий день.',
+const LATER = {KeyL: 'Лупа откроется на третий день.',
   KeyZ: 'Зеркальце появится на шестой день.'};
 document.addEventListener('keydown', e => {
   if (e.code === 'F11') { e.preventDefault(); toggleFull(); return; }
@@ -5258,6 +5324,7 @@ document.addEventListener('keydown', e => {
   }
   if (e.code === 'KeyR') { if (drag && drag.moved) { drag.r ^= 1; setGhost(); if (drag.last) showPreview(dragTarget(drag.last[0], drag.last[1])); } else if (hoverU) act('rotate', hoverU); return; }
   if (e.code === 'KeyV') { act('tab', 'stock'); return; }
+  if (e.code === 'KeyT') { if (G.day < 4) toast('Торг откроется на четвёртый день.'); else act('hagmenu'); return; }
   const k = KEYS[e.code];
   if (k) { e.preventDefault(); const [t, d] = k.split(':'); act(t, d); return; }
   if (LATER[e.code]) { toast(LATER[e.code]); return; }
@@ -5466,6 +5533,11 @@ const LESSONS = {
     steps: [
       {say: 'Этот не за деньги пришёл. Меняла. Ему нужна вещь взамен, видишь, что просит?', target: {el: 'cust'}, wait: 'next'},
       {say: () => 'Положи на прилавок своё рядом с его товаром. Твоё идёт по восемь десятых цены. Не хватит - добавь ещё вещь.' + (LAY.pc ? ' Enter меняет.' : ''), target: {el: 'counter'}, wait: 'next', btn: 'Понял'}
+    ]},
+  haggle: {title: 'Торг', note: 'С каждым, кроме менялы, можно поторговаться один раз за сделку: покупателю накинуть 10, 25 или 50%, у продавца столько же скинуть. Под каждой ставкой написано, согласится ли он. Согласился - его сила города любит тебя чуть меньше. Перегнул - уходит без сделки, и любят ещё меньше.',
+    steps: [
+      {say: () => 'С сегодняшнего дня можешь торговаться. Сначала выложи товар, потом жми Торг' + (LAY.pc ? ', клавиша T.' : '.') + ' Попытка одна на сделку.', target: {el: 'bHag'}, wait: 'next'},
+      {say: 'Чем больше просишь, тем меньше шанс. Под ставкой написано, что он скорее всего скажет. Свои по фракции уступают охотнее. Перегнёшь - уйдёт и запомнит.', target: {el: 'bHag'}, wait: 'next'}
     ]},
   rep: {title: 'Репутация', note: 'У каждой из пяти сил города своё отношение к тебе. На +30 и +60 открываются бонусы, на -30 беда, на -100 конец игры, кроме Теней. Цветные квадратики на вкладке Репутация: зелёный - хорошо, красный - плохо. Взятые и потерянные пороги пишет утренний листок.',
     steps: [
@@ -5790,7 +5862,7 @@ try { showTitle(); } catch (e) { console.error(e); }
 try { layout(); scn.shut = scn.shutTarget = G.phase === 'day' ? G.shut : 0; renderUI(); } catch (e) { console.error(e); }
 requestAnimationFrame(frame);
 setTimeout(() => { if (!$('title').classList.contains('hidden') && !$('titleBtns').children.length) try { showTitle(); } catch (e) { console.error(e); } }, 1500);
-window.__game = {DIFF, RENT, BUYOUT, applyDiff, showDiff, ach, ACH, showAch, makeQueue, perkMorning, PERKS, learnSkill, catchChance, TEACHERS, get G() { return G; }, act, scn, nightStart, mkItem, openDrawer, RAIDS, raidHere, carryItems, nightGrids, homeState, sellableNow, sceneMode, PLACES, travelMin, fallAsleep, renderMap, renderHome, nightCv, L, LESSONS, layout, startLesson, dealInfo, LAY, scene: sceneLogical, scn, ITEMS, setWeather: w => { scn.wxForce = w || null; }};
+window.__game = {dealInfo, DIFF, RENT, BUYOUT, applyDiff, showDiff, ach, ACH, showAch, makeQueue, perkMorning, PERKS, learnSkill, catchChance, TEACHERS, get G() { return G; }, act, scn, nightStart, mkItem, openDrawer, RAIDS, raidHere, carryItems, nightGrids, homeState, sellableNow, sceneMode, PLACES, travelMin, fallAsleep, renderMap, renderHome, nightCv, L, LESSONS, layout, startLesson, dealInfo, LAY, scene: sceneLogical, scn, ITEMS, setWeather: w => { scn.wxForce = w || null; }};
 </script>
 </body>
 </html>
