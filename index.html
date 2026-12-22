@@ -268,6 +268,7 @@ kbd{display:none;font-family:"PT Sans",sans-serif;font-size:.72rem;font-weight:7
 #mapTags span.here{border-color:#f0c060}
 #achPop{position:fixed;z-index:26;display:flex;gap:.6rem;align-items:center;padding:.5rem .8rem;background:linear-gradient(#e6c47a,#b8893e);color:#2a1a12;border:3px solid #5a3a1e;box-shadow:0 4px 0 rgba(0,0,0,.4);transition:transform .3s,opacity .3s;opacity:0;left:50%;top:3.2rem;transform:translate(-50%,-140%);max-width:92vw}
 #achPop.on{opacity:1;transform:translate(-50%,0)}
+body:not(.pc) #achPop{transform:translate(-50%,30%)}body:not(.pc) #achPop.on{transform:translate(-50%,0)}
 .pc #achPop{left:auto;right:1.2rem;top:auto;bottom:1.2rem;transform:translateY(140%)}.pc #achPop.on{transform:none}
 #achPop small{display:block;font-size:.7rem;opacity:.8}#achPop b{font-family:"Pixelify Sans",monospace;font-size:1.05rem}
 #achPop .ic canvas,.achRow .ic canvas{display:block;image-rendering:pixelated;max-width:30px;max-height:30px;object-fit:contain}
@@ -3827,7 +3828,9 @@ function achNext() {
   const a = achQ.shift(), el = $('achPop'); if (!a) { achBusy = false; return; }
   achBusy = true; el.innerHTML = ''; const ic = document.createElement('span'); ic.className = 'ic'; ic.appendChild(achIcon(a, 2)); el.appendChild(ic);
   const t = document.createElement('span'); t.innerHTML = '<small>Достижение, ' + ACH_GROUPS[a.g].toLowerCase() + '</small><b>' + esc(a.n) + '</b>'; el.appendChild(t);
-  el.classList.remove('hidden'); requestAnimationFrame(() => el.classList.add('on'));
+  el.classList.remove('hidden');
+  if (!LAY.pc) { const r = $('stageBox').getBoundingClientRect(); el.style.top = Math.max(48, r.bottom - el.offsetHeight - 6) + 'px'; } else el.style.top = '';   // на телефоне у нижнего края сцены, не поверх клиента и его реплики
+  requestAnimationFrame(() => el.classList.add('on'));
   tone([1568, 2093, 2637], 0.6, 0.05, 'triangle'); buzz(40);
   setTimeout(() => { el.classList.remove('on'); setTimeout(() => { el.classList.add('hidden'); achNext(); }, 350); }, LAY.pc ? 4000 : 3000);
 }
@@ -5505,7 +5508,7 @@ function showEnding() {
 const L = {id: null, i: 0, confirm: false, wrongMsg: ''};
 const T = {
   shutter: {scene: 'shutter'}, bell: {scene: 'bell'}, cust: {el: 'cust'}, deal: {el: 'bDeal'}, release: {el: 'bRelease'},
-  coins: {el: 'stCoinsBox'}, bread: {el: () => document.querySelector('.tile[data-id="bread"]'), also: 'counter'}, sum: {el: 'counter'}
+  coins: {el: 'stCoinsBox'}, bread: {el: () => document.querySelector('.tile[data-id="bread"]'), also: 'sceneCounter'}, sum: {el: 'counter'}
 };
 const LESSONS = {
   day1: {title: 'Первая торговля', note: 'Лавка твоя, пока платишь. Звони в колокольчик, к окну подойдёт следующий. Смотри, что человек хочет и сколько у него в кошеле, лишнего не продашь. Аренду берут каждые три дня, деньги не трать на глупости.',
