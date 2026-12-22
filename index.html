@@ -217,6 +217,7 @@ kbd{display:none;font-family:"PT Sans",sans-serif;font-size:.72rem;font-weight:7
 #titleBtns{display:flex;flex-direction:column;gap:.55rem;width:min(20rem,86vw)}
 .tBtn{position:relative;padding:.75rem 1rem;font-family:"Pixelify Sans",monospace;font-weight:600;font-size:1.25rem;color:#f3d9a0;background:rgba(26,18,22,.88);border:3px solid #9a6a3c;cursor:pointer;
   clip-path:polygon(12px 0,100% 0,100% calc(100% - 12px),calc(100% - 12px) 100%,0 100%,0 12px);box-shadow:inset 0 0 0 2px #2e1d17}
+.tBtn.dimB{opacity:.6}
 .tBtn:hover,.tBtn:focus-visible{background:#4a2e20;color:#fff1b8;outline:none}.tBtn.on{border-color:#f4c25a}
 .tVer{position:absolute;left:1rem;bottom:calc(var(--sab,0px) + .6rem);z-index:2;font-family:"Pixelify Sans",monospace;font-size:.9rem;color:rgba(232,214,168,.55)}
 .pc .tWrap{flex-direction:row;justify-content:space-around;align-items:center;padding:3rem 6vw}
@@ -254,6 +255,16 @@ kbd{display:none;font-family:"PT Sans",sans-serif;font-size:.72rem;font-weight:7
 #mapTags span.lock{color:#8d8290;border-color:#4a3c46}
 #mapTags span.sel{background:#f0c060;color:#2a1810;border-color:#fff0c0}
 #mapTags span.here{border-color:#f0c060}
+#achPop{position:fixed;z-index:26;display:flex;gap:.6rem;align-items:center;padding:.5rem .8rem;background:linear-gradient(#e6c47a,#b8893e);color:#2a1a12;border:3px solid #5a3a1e;box-shadow:0 4px 0 rgba(0,0,0,.4);transition:transform .3s,opacity .3s;opacity:0;left:50%;top:3.2rem;transform:translate(-50%,-140%);max-width:92vw}
+#achPop.on{opacity:1;transform:translate(-50%,0)}
+.pc #achPop{left:auto;right:1.2rem;top:auto;bottom:1.2rem;transform:translateY(140%)}.pc #achPop.on{transform:none}
+#achPop small{display:block;font-size:.7rem;opacity:.8}#achPop b{font-family:"Pixelify Sans",monospace;font-size:1.05rem}
+#achPop .ic canvas,.achRow .ic canvas{display:block;image-rendering:pixelated;max-width:30px;max-height:30px;object-fit:contain}
+.achList{max-height:56vh;overflow:auto;text-align:left}.achG{margin:.6rem 0 .2rem}
+.achRow{display:flex;gap:.6rem;align-items:center;padding:.3rem .2rem;opacity:.5}.achRow.got{opacity:1}
+.achRow .ic{width:34px;height:34px;flex:0 0 34px;display:flex;align-items:center;justify-content:center;background:#1a1422;border:2px solid #4a3a5a}
+.achRow.got .ic{border-color:#c8963e}.achRow .tx{display:flex;flex-direction:column;font-size:.85rem}.achRow .tx b{font-size:.95rem}
+.achRow .lock{width:10px;height:12px;border:2px solid #8a7a9a;border-top-width:5px;border-radius:2px}
 #toast{position:fixed;left:50%;bottom:120px;transform:translateX(-50%);z-index:25;max-width:92vw;
   background:#1a1622;border:2px solid #9a6a3c;padding:.4rem .7rem;font-size:.95rem;pointer-events:none;text-align:center}
 #ghost{position:fixed;z-index:40;pointer-events:none;opacity:.9}
@@ -358,7 +369,7 @@ kbd{display:none;font-family:"PT Sans",sans-serif;font-size:.72rem;font-weight:7
 </div><div class="tVer">Кривомост, ночь</div></div>
 <div id="menu" class="over hidden"><div class="box" id="menuBox"></div></div>
 <div id="ending" class="over hidden"><div class="box" id="endBox"></div></div>
-<div id="toast" class="hidden"></div>
+<div id="toast" class="hidden"></div><div id="achPop" class="hidden"></div>
 <div id="say" class="hidden"><b id="sayWho"></b><span id="sayTxt"></span></div>
 <canvas id="ghost" class="hidden"></canvas>
 
@@ -3696,6 +3707,76 @@ function layout() {
 
 /* ---------- слой ввода: каждое касание, клик и клавиша превращаются в действие ---------- */
 let lastAct = performance.now(), hintShown = false;
+/* ---------- достижения (требования 3.27, этап 4г) ---------- */
+// общие для всех сохранений; достижения механик, которых ещё нет, добавляет этап своей механики
+const ACH_KEY = 'lavka_ach_v1';
+const ACH_GROUPS = ['Начинающий', 'Лёгкие', 'Средние', 'Сложные', 'Скрытые'];
+const ACH = [
+  {id: 'bell', g: 0, ic: 'charm', n: 'Первый звон', d: 'Позвонить в колокольчик'},
+  {id: 'coin', g: 0, ic: 'bread', n: 'Первая монета', d: 'Продать первую вещь'},
+  {id: 'pupil', g: 0, ic: 'wax', n: 'Ученик', d: 'Пройти урок первого дня'},
+  {id: 'home', g: 0, ic: 'lantern', n: 'Домой', d: 'Первый раз лечь спать дома'},
+  {id: 'tidy', g: 0, ic: 'sack', n: 'Порядок на складе', d: 'Открыть день, когда склад занят на три четверти, а лоток пуст'},
+  {id: 'honest', g: 1, ic: 'roach', n: 'Честная цена', d: 'Сделать 10 продаж без торга'},
+  {id: 'gordey', g: 1, ic: 'chest', n: 'Знакомый Гордея', d: 'Купить у Гордея хранилище или полку'},
+  {id: 'cat', g: 1, ic: 'roach', n: 'Сытый кот', d: 'Приютить кошку из-под моста'},
+  {id: 'early', g: 1, ic: 'mint', n: 'Ранняя пташка', d: 'Выспаться дома три ночи подряд'},
+  {id: 'rent', g: 1, ic: 'charm', n: 'Аренда в срок', d: 'Заплатить первую аренду'},
+  {id: 'friend', g: 2, ic: 'medal', n: 'Свой среди своих', d: 'Дойти до +60 у любой силы города'},
+  {id: 'master', g: 2, ic: 'handcharm', n: 'Мастер', d: 'Сделать 10 вещей на верстаке'},
+  {id: 'digger', g: 2, ic: 'bones', n: 'Землекоп', d: 'Сходить на 10 вылазок'},
+  {id: 'assort', g: 2, ic: 'crate', n: 'Полный ассортимент', d: 'Продать товары всех типов'},
+  {id: 'owned', g: 3, ic: 'oldcoins', n: 'Лавка твоя', d: 'Выкупить лавку'},
+  {id: 'by6', g: 3, ic: 'pearl', n: 'Выкуп к шестому дню', d: 'Выкупить лавку не позже шестого дня'},
+  {id: 'catshop', g: 4, ic: 'roach', n: 'Кошачья лавка', d: 'Кошка дожила с тобой до десятого дня'},
+  {id: 'fish', g: 4, ic: 'roach', n: 'Рыбья голова', d: 'Найти рыбью голову на изломе моста'},
+  {id: 'keeper', g: 4, ic: 'compass', n: 'Смотритель', d: 'Вернуть Печать в замковый камень'},
+  {id: 'whisper', g: 4, ic: 'charm', n: 'Друг Шёпота', d: 'Отпустить всех нашёптанных и дожить до десятого дня'},
+  {id: 'guest', g: 4, ic: 'chest', n: 'Ночной гость', d: 'Открыть ларец Наставника'}
+];
+let ACHS = {}; try { ACHS = JSON.parse(localStorage.getItem(ACH_KEY)) || {}; } catch (_) { ACHS = {}; }
+const achQ = []; let achBusy = false;
+function ach(id) {
+  if (ACHS[id] || sandbox) return;
+  const a = ACH.find(x => x.id === id); if (!a) return;
+  ACHS[id] = Date.now(); try { localStorage.setItem(ACH_KEY, JSON.stringify(ACHS)); } catch (_) {}
+  achQ.push(a); if (!achBusy) achNext();
+}
+function achIcon(a, k) { const ic = ITEMS[a.ic] ? a.ic : 'charm'; return scaled(itemArt(ITEMS[ic] ? ic : Object.keys(ITEMS)[0], 0), k); }
+function achNext() {
+  const a = achQ.shift(), el = $('achPop'); if (!a) { achBusy = false; return; }
+  achBusy = true; el.innerHTML = ''; const ic = document.createElement('span'); ic.className = 'ic'; ic.appendChild(achIcon(a, 2)); el.appendChild(ic);
+  const t = document.createElement('span'); t.innerHTML = '<small>Достижение, ' + ACH_GROUPS[a.g].toLowerCase() + '</small><b>' + esc(a.n) + '</b>'; el.appendChild(t);
+  el.classList.remove('hidden'); requestAnimationFrame(() => el.classList.add('on'));
+  tone([1568, 2093, 2637], 0.6, 0.05, 'triangle'); buzz(40);
+  setTimeout(() => { el.classList.remove('on'); setTimeout(() => { el.classList.add('hidden'); achNext(); }, 350); }, LAY.pc ? 4000 : 3000);
+}
+// условия, которые видны по состоянию игры: проверяются после каждого действия
+function achCheck() {
+  if (!G || sandbox) return;
+  const st = G.st || {};
+  if ((st.sold || 0) >= 1) ach('coin');
+  if ((st.sold || 0) >= 10) ach('honest');
+  if (G.lessons.day1) ach('pupil');
+  if (st.home) ach('home');
+  if (st.rent) ach('rent');
+  if ((st.rest || 0) >= 3) ach('early');
+  if (FAC5.some(f => (G.rep[f] || 0) >= 60)) ach('friend');
+  if ((st.craft || 0) >= 10) ach('master');
+  if ((st.raids || 0) >= 10) ach('digger');
+  if (Object.keys(CATS).every(c => (st.cats || []).includes(c))) ach('assort');
+  if (G.bought) { ach('owned'); if (G.day <= 6) ach('by6'); }
+  const H = G.home; if (H && H.cat) { ach('cat'); if (G.day >= 10) ach('catshop'); }
+}
+function showAch(back) {
+  const box = $('menuBox'), got = ACH.filter(a => ACHS[a.id]).length;
+  box.innerHTML = '<h2>Достижения</h2><p class="dim">Получено ' + got + ' из ' + ACH.length + '. Общие для всех сохранений.</p><div class="achList">' +
+    ACH_GROUPS.map((g, gi) => { const L0 = ACH.filter(a => a.g === gi); return '<p class="dim achG">' + g + ' - ' + L0.filter(a => ACHS[a.id]).length + ' из ' + L0.length + '</p>' +
+      L0.map(a => { const has = ACHS[a.id], hid = gi === 4 && !has; return '<div class="achRow' + (has ? ' got' : '') + '"><span class="ic" data-ach="' + (hid ? '' : a.id) + '">' + (hid ? '<i class="lock"></i>' : '') + '</span><span class="tx"><b>' + (hid ? '???' : esc(a.n)) + '</b><span>' + (hid ? '???' : esc(a.d)) + (has ? ' - ' + slotWhen(has) : '') + '</span></span></div>'; }).join(''); }).join('') +
+    '</div><button class="px" id="achBack">Назад</button>';
+  box.querySelectorAll('[data-ach]').forEach(e => { if (e.dataset.ach) e.appendChild(achIcon(ACH.find(a => a.id === e.dataset.ach), 2)); });
+  $('menu').classList.remove('hidden'); $('achBack').onclick = back;
+}
 function act(type, data) {
   lastAct = performance.now(); hideHint();
   if (G.ended) return false;
@@ -3703,6 +3784,8 @@ function act(type, data) {
   const ok = perform(type, data);
   if (ok !== false) {
     if (L.id) lessonAfter(type, data, ok);
+    if (type === 'bell') ach('bell');
+    try { achCheck(); } catch (e) { console.error(e); }
     save(); renderUI();
   }
   return ok;
@@ -3755,6 +3838,7 @@ function startDay() {
   G.vitrDay = vitrineEffect(); G.rumorDay = G.rumor || null; G.rumor = null;
   G.phase = 'day'; G.clock = G.wake === 'rested' ? 8 * 60 + 30 : G.wake === 'cold' ? 9 * 60 + 30 : 9 * 60; G.queue = makeQueue(G.day);
   G.log = {earned: 0, spent: 0, sold: 0, bought: 0, served: 0}; G.repDay = {};
+  if (G.day >= 2 && !G.tray.length && usedCells(G.grids.main) >= G.grids.main.w * G.grids.main.h * 0.75) ach('tidy');
   for (const k in (G.watch || {})) if (G.day % 2 === 0) G.watch[k] = Math.max(0, G.watch[k] - 1);   // сторож забывает за пару дней
   closeDrawer();
   if (G.day === 1 && !G.lessons.day1) setTimeout(() => startLesson('day1'), 50);
@@ -3931,7 +4015,7 @@ function deal() {
   } else {
     const own = G.counter.items.filter(i => !i.offer);
     for (const o of own) { const it = detach(o.u); const p = firstFit(c.bagGrid, it); Object.assign(it, p, {theirs: true}); c.bagGrid.items.push(it); }
-    const tip = Math.round(info.sum * 0.03 * sk('tongue')); G.coins += info.sum + tip; G.log.earned += info.sum + tip; G.log.sold += own.length; if (tip) setTimeout(() => toast('Сверху за разговор: +' + tip + '.'), 500);
+    const tip = Math.round(info.sum * 0.03 * sk('tongue')); G.coins += info.sum + tip; G.log.earned += info.sum + tip; G.log.sold += own.length; G.st = G.st || {}; G.st.sold = (G.st.sold || 0) + own.length; G.st.cats = [...new Set([...(G.st.cats || []), ...own.map(i => ITEMS[i.id].cat)])]; if (tip) setTimeout(() => toast('Сверху за разговор: +' + tip + '.'), 500);
     addRep(c.faction, 1);
     toast('Продано на ' + info.sum + '. ' + FACTIONS[c.faction].name + ' плюс 1.');
     $('status').classList.remove('flash'); void $('status').offsetWidth; $('status').classList.add('flash');
@@ -3965,14 +4049,14 @@ function shopBuy(id) {
   if (id === 'shelf') {
     const s = SHELVES[G.shelves || 0]; if (!s) return false;
     if (G.coins < s.price) { toast('Не хватает монет.'); return false; }
-    G.coins -= s.price; G.log.spent += s.price; G.shelves = (G.shelves || 0) + 1; G.grids.main.w = s.w; G.grids.main.h = s.h;
+    G.coins -= s.price; G.log.spent += s.price; G.shelves = (G.shelves || 0) + 1; ach('gordey'); G.grids.main.w = s.w; G.grids.main.h = s.h;
     toast(s.name + ': склад теперь ' + s.w + 'x' + s.h + '.'); sndCoin(); return true;
   }
   const def = ITEMS[id]; if (!def || !def.shop) return false;
   if (G.coins < def.price) { toast('Не хватает монет.'); return false; }
   if (!canStore(id)) { toast('Некуда поставить: склад и лоток полны.'); return false; }
   G.coins -= def.price; G.log.spent += def.price;
-  const where = autoStore(mkItem(id));
+  const where = autoStore(mkItem(id)); if (def.box) ach('gordey');
   toast(def.name + (where === 'tray' ? ' лежит в лотке.' : ' стоит на складе.')); sndCoin();
   return true;
 }
@@ -4301,7 +4385,7 @@ function stoveWork(rid) {
 // во сне: работа верстака ложится на склад лавки, горшок с печи в погреб
 function finishCrafts() {
   const made = [];
-  if (G.bench) { const R = RECIPES[G.bench.id]; let tray = 0; for (let k = 0; k < R.out[1]; k++) { const it = mkItem(R.out[0]); const w = autoStore(it); if (w === 'tray') tray++; if (!w) G.tray.push(it); } made.push('верстак: ' + R.name.toLowerCase() + ', ' + R.out[1] + ' шт.' + (tray ? ' (в лотке ' + tray + ')' : '')); G.bench = null; }
+  if (G.bench) { const R = RECIPES[G.bench.id]; G.st = G.st || {}; G.st.craft = (G.st.craft || 0) + R.out[1]; let tray = 0; for (let k = 0; k < R.out[1]; k++) { const it = mkItem(R.out[0]); const w = autoStore(it); if (w === 'tray') tray++; if (!w) G.tray.push(it); } made.push('верстак: ' + R.name.toLowerCase() + ', ' + R.out[1] + ' шт.' + (tray ? ' (в лотке ' + tray + ')' : '')); G.bench = null; }
   const h = homeState();
   if (h.cook) { const R = STOVE[h.cook]; for (let k = 0; k < R.out[1]; k++) { const it = mkItem(R.out[0]); const p = firstFit(h.cellar, it); if (p) { Object.assign(it, p); h.cellar.items.push(it); } else if (!autoStore(it)) G.tray.push(it); } made.push('печь: ' + R.name.toLowerCase() + ', ' + R.out[1] + ' шт.'); h.cook = null; }
   G.made = made;
@@ -4410,7 +4494,7 @@ function sleep(kind) {
   if (rent) {
     if (G.coins < rent && G.coins + H.kub >= rent) { const take = rent - G.coins; H.kub -= take; G.coins += take; G.lost.push('на аренду взято из кубышки ' + take); }
     if (G.coins < rent) { G.coins -= rent; return endGame('lost'); }
-    G.coins -= rent;
+    G.coins -= rent; G.st = G.st || {}; G.st.rent = (G.st.rent || 0) + 1;
   }
   if (G.day >= 10) return endGame(G.bought ? 'owned' : 'lost');
   G.minus = 0;
@@ -4422,6 +4506,7 @@ function sleep(kind) {
   }
   finishCrafts();
   G.wake = kind === 'street' ? 'street' : (frostAhead() && !H.lit) ? 'cold' : (N && N.clock <= 25 * 60 ? 'rested' : 'bed');
+  G.st = G.st || {}; if (kind !== 'street') G.st.home = (G.st.home || 0) + 1; G.st.rest = G.wake === 'rested' ? (G.st.rest || 0) + 1 : 0; if (N && N.raided) G.st.raids = (G.st.raids || 0) + 1;
   G.stolen = []; G.night = null; scn.walk = null;
   // без кошки крысы грызут еду на складе (в сундуке и ящике не достают)
   if (!H.cat && Math.random() < 0.2) { const f = G.grids.main.items.filter(i => ITEMS[i.id].cat === 'food'); if (f.length) { const it = f[Math.floor(Math.random() * f.length)]; detach(it.u); G.lost.push('крысы сгрызли: ' + ITEMS[it.id].name.toLowerCase()); } }
@@ -5163,6 +5248,7 @@ function showMenu() {
   $('menuBox').innerHTML = '<h2>Меню</h2>' +
     '<button class="px on" id="mBack">Продолжить</button>' +
     '<button class="px" id="mSave">Сохранить и загрузить</button>' +
+    '<button class="px" id="mAch">Достижения</button>' +
     (LAY.pc ? '<button class="px" id="mFull">Весь экран<kbd>F11</kbd></button>' : '') +
     '<button class="px" id="mSound">Звук: ' + (SET.sound ? 'включён' : 'выключен') + '</button>' +
     '<button class="px" id="mHints">Подсказки Наставника: ' + (SET.hints ? 'да' : 'нет') + '</button>' +
@@ -5173,6 +5259,7 @@ function showMenu() {
   $('menu').classList.remove('hidden');
   $('mBack').onclick = hideMenu;
   $('mSave').onclick = () => showSlots(showMenu, true);
+  $('mAch').onclick = () => showAch(showMenu);
   if ($('mFull')) $('mFull').onclick = toggleFull;
   $('mSound').onclick = () => { SET.sound = !SET.sound; saveSet(); showMenu(); };
   $('mHints').onclick = () => { SET.hints = !SET.hints; saveSet(); showMenu(); };
@@ -5190,7 +5277,7 @@ function showTitle() {
   $('titleBtns').innerHTML = (has ? '<button class="tBtn on" id="tCont">Продолжить, день ' + s.day + '</button>' : '') +
     '<button class="tBtn' + (has ? '' : ' on') + '" id="tNew">Новая игра</button>' +
     (slots ? '<button class="tBtn" id="tLoad">Загрузить игру</button>' : '') +
-    '<button class="tBtn" id="tSet">Настройки</button><button class="tBtn" id="tAuth">Авторы</button>' +
+    '<button class="tBtn dimB" id="tEnd">Бесконечный режим</button><button class="tBtn" id="tSet">Настройки</button><button class="tBtn" id="tAch">Достижения</button><button class="tBtn" id="tAuth">Авторы</button>' +
     (desk ? '<button class="tBtn" id="tQuit">Выйти из игры</button>' : '');
   $('title').classList.remove('hidden');
   if ($('tCont')) $('tCont').onclick = () => { audio(); G = s; G.uid = G.uid || 999; $('title').classList.add('hidden'); afterLoad(); };
@@ -5201,6 +5288,8 @@ function showTitle() {
   };
   if ($('tLoad')) $('tLoad').onclick = () => { audio(); showSlots(hideMenu, false); };
   $('tSet').onclick = () => { audio(); showSettings(hideMenu); };
+  $('tAch').onclick = () => showAch(hideMenu);
+  $('tEnd').onclick = () => toast('Бесконечный режим откроется позже, когда будет готова кампания.', 2600);
   $('tAuth').onclick = () => {
     $('menuBox').innerHTML = '<h2>Авторы</h2><p>Замысел, мир и руководство: Константин Ларичев.</p><p>Код, пиксель-арт и звук написаны кодом с помощью Claude.</p><p class="dim" style="font-size:.85rem">Игра в жанре лавочника, мир и все герои свои.</p><button class="px on" id="aBack">Назад</button>';
     $('menu').classList.remove('hidden'); $('aBack').onclick = hideMenu;
@@ -5658,7 +5747,7 @@ try { showTitle(); } catch (e) { console.error(e); }
 try { layout(); scn.shut = scn.shutTarget = G.phase === 'day' ? G.shut : 0; renderUI(); } catch (e) { console.error(e); }
 requestAnimationFrame(frame);
 setTimeout(() => { if (!$('title').classList.contains('hidden') && !$('titleBtns').children.length) try { showTitle(); } catch (e) { console.error(e); } }, 1500);
-window.__game = {makeQueue, perkMorning, PERKS, learnSkill, catchChance, TEACHERS, get G() { return G; }, act, scn, nightStart, mkItem, openDrawer, RAIDS, raidHere, carryItems, nightGrids, homeState, sellableNow, sceneMode, PLACES, travelMin, fallAsleep, renderMap, renderHome, nightCv, L, LESSONS, layout, startLesson, dealInfo, LAY, scene: sceneLogical, scn, ITEMS, setWeather: w => { scn.wxForce = w || null; }};
+window.__game = {ach, ACH, showAch, makeQueue, perkMorning, PERKS, learnSkill, catchChance, TEACHERS, get G() { return G; }, act, scn, nightStart, mkItem, openDrawer, RAIDS, raidHere, carryItems, nightGrids, homeState, sellableNow, sceneMode, PLACES, travelMin, fallAsleep, renderMap, renderHome, nightCv, L, LESSONS, layout, startLesson, dealInfo, LAY, scene: sceneLogical, scn, ITEMS, setWeather: w => { scn.wxForce = w || null; }};
 </script>
 </body>
 </html>
