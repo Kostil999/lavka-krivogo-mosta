@@ -244,6 +244,10 @@ kbd{display:none;font-family:"PT Sans",sans-serif;font-size:.72rem;font-weight:7
 .svRow{display:flex;align-items:center;gap:.4rem;padding:.35rem .5rem;margin:.25rem 0;border:2px solid var(--line);border-radius:4px;background:var(--panel2)}.svRow button{width:auto!important;margin:0!important;padding:.3rem .6rem}
 .svT{flex:1;min-width:0;display:flex;flex-direction:column}.svT b{font-size:.95rem}.svT span{font-size:.78rem;opacity:.75}
 .svNew{display:flex;gap:.4rem;margin:.3rem 0 .6rem}.svNew input{flex:1;min-width:0;padding:.45rem .5rem;background:#120e14;color:var(--text);border:2px solid var(--line);font:inherit}.svNew button{width:auto!important;margin:0!important}
+.appr{display:flex;gap:.8rem;align-items:center;width:100%}.aBig{flex:0 0 auto;padding:.4rem;background:#1a1422;border:2px solid #6a4a2c}
+.aBig canvas{display:block;image-rendering:pixelated}.aTx{display:flex;flex-direction:column;gap:.3rem;min-width:0}
+.aRow{display:flex;gap:.3rem;align-items:center;flex-wrap:wrap}.aRow button{padding:.25rem .5rem;min-width:2.6rem}
+.aRow input{width:4.5rem;padding:.3rem;font:inherit;font-size:1.05rem;background:#120e18;color:#f3d9a0;border:2px solid #6a4a2c;text-align:center}
 .perk{display:flex;gap:.5rem;font-size:.85rem;opacity:.45;margin:.1rem 0}
 .perk b{min-width:2.4rem;font-family:'Press Start 2P',monospace;font-size:.6rem;padding-top:.2rem}
 .perk.on{opacity:1;color:#8fc46a}.perk.bad{opacity:1;color:#d9543f}.perk i{color:var(--dim)}
@@ -3402,8 +3406,44 @@ function makeQueue(day) {
     } else makeSeller(c, r);
     q.push(c);
   }
+  // подработка оценщиком (требования 3.33): с 4-го дня 1-2 человека в день, чаще после верных оценок
+  if (day >= 4) { const na = (r() < 0.7 ? 1 : 0) + ((G.st || {}).apprOk >= 2 && r() < 0.5 ? 1 : 0);
+    for (let k = 0; k < na; k++) { const c = townsfolkRec(Math.floor(r() * 1e6) + 3000); makeAppr(c, r); q.splice(1 + Math.floor(r() * Math.max(1, q.length - 1)), 0, c); } }
   if (day === 1) q.unshift(Object.assign({}, TUT.ryapa), Object.assign({}, TUT.savva), Object.assign({}, TUT.drunk));
   return q;
+}
+const APPR_Q = [{k: 0.6, n: 'потёртая'}, {k: 1, n: 'обычная'}, {k: 1.45, n: 'добротная'}];
+const APPR_LINES = ['Не продаю. Скажи только, сколько это стоит.', 'От деда осталось. Хочу знать цену, а то обманут.', 'Сосед говорит, это дорого. Врёт или нет?', 'Оцени, а? Мне в заклад нести, хочу знать, сколько просить.'];
+function makeAppr(c, r) {
+  const ids = Object.keys(ITEMS).filter(k => !ITEMS[k].shop && !ITEMS[k].box && CATS[ITEMS[k].cat] && ITEMS[k].price >= 8);
+  c.kind = 'appr'; c.item = ids[Math.floor(r() * ids.length)]; c.q = Math.floor(r() * 3);
+  c.truth = Math.max(1, Math.round(ITEMS[c.item].price * APPR_Q[c.q].k)); c.guess = ITEMS[c.item].price;
+  c.line = APPR_LINES[Math.floor(r() * APPR_LINES.length)];
+}
+// как вещь выглядит: потёртая в царапинах и тусклая, добротная с бликами
+function apprArt(c, k) {
+  const src = itemArt(c.item, 0), cv = document.createElement('canvas'); cv.width = src.width; cv.height = src.height;
+  const x = cv.getContext('2d'); x.drawImage(src, 0, 0);
+  const d = x.getImageData(0, 0, cv.width, cv.height), a = d.data, rr = rng(c.seed * 7 + 1);
+  for (let i = 0; i < a.length; i += 4) { if (!a[i + 3]) continue;
+    if (c.q === 0) { const g = (a[i] + a[i + 1] + a[i + 2]) / 3; a[i] = a[i] * 0.55 + g * 0.3; a[i + 1] = a[i + 1] * 0.55 + g * 0.3; a[i + 2] = a[i + 2] * 0.55 + g * 0.3; }
+    if (c.q === 2) { a[i] = Math.min(255, a[i] * 1.12 + 8); a[i + 1] = Math.min(255, a[i + 1] * 1.1 + 6); a[i + 2] = Math.min(255, a[i + 2] * 1.04); } }
+  const solid = []; for (let y = 0; y < cv.height; y++) for (let xx = 0; xx < cv.width; xx++) if (a[(y * cv.width + xx) * 4 + 3] > 200) solid.push([xx, y]);
+  const put = (p, col) => { const j = (p[1] * cv.width + p[0]) * 4; a[j] = col[0]; a[j + 1] = col[1]; a[j + 2] = col[2]; };
+  if (c.q === 0) for (let n = 0; n < Math.max(4, solid.length / 9); n++) { const p = solid[Math.floor(rr() * solid.length)]; if (p) put(p, rr() < 0.5 ? [40, 30, 28] : [92, 72, 60]); }
+  if (c.q === 2) for (let n = 0; n < Math.max(3, solid.length / 22); n++) { const p = solid[Math.floor(rr() * solid.length)]; if (p) put(p, [255, 244, 200]); }
+  x.putImageData(d, 0, 0); return scaled(cv, k);
+}
+function appraise() {
+  const c = G.cust; if (!c || c.kind !== 'appr') return false;
+  const g = Math.max(1, Math.round(+c.guess || 0)), err = Math.abs(g - c.truth) / c.truth, Q = APPR_Q[c.q];
+  G.st = G.st || {}; let line, msg;
+  if (err <= 0.05) { const pay = Math.round(20 + c.truth * 0.15); G.coins += pay; G.log.earned += pay; G.st.apprOk = (G.st.apprOk || 0) + 1; addRep(c.faction, 1); sndCoin(); msg = 'В точку. Плата ' + pay + '.'; line = 'Вот это глаз. Держи за труды.'; }
+  else if (err <= 0.15) { G.coins += 5; G.log.earned += 5; msg = 'Почти. Малая плата 5.'; line = 'Ну, где-то так. Пятак за совет.'; }
+  else { addRep(c.faction, -1); msg = 'Мимо. ' + FACTIONS[c.faction].name + ' минус 1.'; line = 'Да ты в вещах не смыслишь. Зря зашёл.'; }
+  toast(msg + ' Настоящая цена ' + c.truth + ', вещь ' + Q.n + '.', 3600);
+  leave(line);
+  return 'appr';
 }
 function makeSeller(c, r) {
   const lines = LINES[c.faction];
@@ -3911,6 +3951,7 @@ function ringBell() {
   resolveBuyer(G.cust); resolveBarter(G.cust);
   setupCustomer(G.cust);
   if (G.cust.perk) toast(G.cust.perk, 2200);
+  if (G.cust.kind === 'appr' && !G.lessons.appr && !sandbox) setTimeout(() => { if (!L.id && G.cust && G.cust.kind === 'appr') startLesson('appr'); }, 700);
   if (hagOpen() && !G.lessons.haggle && G.lessons.day2 && !sandbox) setTimeout(() => { if (!L.id && hagOpen()) startLesson('haggle'); }, 900);
   if (G.cust.barter && !G.lessons.barter && !sandbox) setTimeout(() => { if (!L.id && G.cust && G.cust.barter) startLesson('barter'); }, 700);
   if (G.cust.kind === 'sell') {   // продавец выкладывает товар на прилавок, если там есть место; своё с прилавка уходит на склад
@@ -4024,6 +4065,7 @@ function offersForDeal() { const on = G.counter.items.filter(i => i.offer); retu
 function dealInfo() {
   const c = G.cust;
   if (!c) return {ok: false, label: 'Продать'};
+  if (c.kind === 'appr') return {ok: true, label: 'Назвать цену', sum: Math.round(+c.guess || 0)};
   if (c.kind === 'sell') {
     const sel = G.counter.items.some(i => i.offer), offers = offersForDeal(), price = offers.reduce((s, i) => s + i.offer, 0);
     const own = G.counter.items.filter(i => !i.offer), val = own.reduce((s, i) => s + barterVal(i), 0);
@@ -4045,7 +4087,7 @@ function dealInfo() {
 }
 /* ---------- торг одной попыткой (требования 3.5, этап 7) ---------- */
 const HAG_P = [0.1, 0.25, 0.5], HAG_BASE = {0.1: 0.85, 0.25: 0.6, 0.5: 0.3};
-function hagOpen() { const c = G.cust; return !!(c && G.day >= 4 && !c.tut && !c.barter && c.hag == null && G.phase === 'day'); }
+function hagOpen() { const c = G.cust; return !!(c && G.day >= 4 && !c.tut && !c.barter && c.kind !== 'appr' && c.hag == null && G.phase === 'day'); }
 function hagChance(p) { const c = G.cust; const r = (G.rep[c.faction] || 0); return Math.max(0.05, Math.min(0.95, HAG_BASE[p] + r / 200 + 0.03 * sk('tongue'))); }
 function hagWord(ch) { return ch >= 0.75 ? 'согласится скорее всего' : ch >= 0.5 ? 'может согласиться' : ch >= 0.3 ? 'рискованно' : 'почти наверняка откажет'; }
 function hagBase() { const c = G.cust; if (c.kind === 'sell') return offersForDeal().reduce((t, i) => t + i.offer, 0); return G.counter.items.filter(i => !i.offer).reduce((t, it) => t + ITEMS[it.id].price, 0); }
@@ -4080,6 +4122,7 @@ function addRep(f, v) { if (!G.rep[f] && G.rep[f] !== 0) return; v = Math.round(
 function deal() {
   const c = G.cust, info = dealInfo();
   if (!c) return false;
+  if (c.kind === 'appr') return appraise();
   if (!info.ok) { toast(info.why); return false; }
   if (c.kind === 'sell') {
     const offers = offersForDeal();
@@ -4661,9 +4704,21 @@ function renderCustomer() {
   const f = FACTIONS[c.faction];
   $('cName').textContent = c.name;
   $('cFac').textContent = f.name; $('cFac').style.color = f.css;
-  $('cType').textContent = c.barter ? 'БАРТЕР' : c.kind === 'sell' ? 'ПРОДАЁТ' : 'ПОКУПАЕТ';
+  $('cType').textContent = c.kind === 'appr' ? 'ОЦЕНКА' : c.barter ? 'БАРТЕР' : c.kind === 'sell' ? 'ПРОДАЁТ' : 'ПОКУПАЕТ';
   $('cType').classList.toggle('sell', c.kind === 'sell');
   $('cLine').textContent = c.line;
+  if (c.kind === 'appr') {
+    if ($('aIn') && $('cInfo').dataset.ap === String(c.seed)) return;
+    $('cInfo').dataset.ap = c.seed;
+    $('cInfo').innerHTML = '<div class="appr"><span class="aBig" id="aArt"></span><span class="aTx"><b>' + esc(ITEMS[c.item].name) + '</b><span class="dim">По мосту обычная такая идёт за ' + ITEMS[c.item].price + '. Смотри, какая эта: потёртая дешевле, добротная дороже.</span>' +
+      '<span class="aRow"><button class="px" data-ag="-10">-10</button><button class="px" data-ag="-1">-1</button><input id="aIn" type="number" min="1" value="' + Math.round(c.guess) + '"><button class="px" data-ag="1">+1</button><button class="px" data-ag="10">+10</button></span></span></div>';
+    $('aArt').appendChild(apprArt(c, LAY.pc ? 4 : 3));
+    $('aIn').oninput = () => { c.guess = Math.max(1, Math.round(+$('aIn').value || 1)); $('sum').textContent = c.guess; };
+    $('cInfo').querySelectorAll('[data-ag]').forEach(b => b.onclick = () => { c.guess = Math.max(1, Math.round(c.guess) + +b.dataset.ag); $('aIn').value = c.guess; $('sum').textContent = c.guess; });
+    $('cBag').innerHTML = ''; $('sceneBag').innerHTML = '';
+    return;
+  }
+  $('cInfo').dataset.ap = '';
   if (c.kind === 'sell') {
     const all = G.counter.items.filter(i => i.offer).concat(c.bagGrid.items.filter(i => i.offer)), usual = all.reduce((t, i) => t + ITEMS[i.id].price, 0), ask = all.reduce((t, i) => t + (i.offer || 0), 0);
     const di = dealInfo();
@@ -4711,7 +4766,7 @@ function renderTabs() {
   const rb = document.querySelector('#tabs [data-tab="rep"]'); if (rb) { let d = rb.querySelector('.fdots'); if (!d) { d = document.createElement('span'); d.className = 'fdots'; rb.appendChild(d); } d.innerHTML = FAC5.map(f => '<i class="' + mood(f) + '" title="' + FACTIONS[f].name + '"></i>').join(''); }
   document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', drawerKind === b.dataset.tab));
   let dock = '';
-  if (G.phase === 'day' && !drawerKind) dock = G.cust ? (G.cust.kind === 'buy' ? 'Открой склад и перетащи товар на прилавок.' : (G.cust.barter ? 'Меняла. Положи на прилавок свою вещь, какую он просит, и жми Обменять.' : 'Его товар на прилавке. Лишнее верни ему в мешок, нужное тащи на склад или жми Купить. Своё рядом положишь - пойдёт в обмен.')) : (G.tray.length ? 'В лотке ' + G.tray.length + ' вещ. Разложи по складу, ночью из лотка воруют.' : '');
+  if (G.phase === 'day' && !drawerKind) dock = G.cust ? (G.cust.kind === 'appr' ? 'Посмотри на вещь и назови цену.' : G.cust.kind === 'buy' ? 'Открой склад и перетащи товар на прилавок.' : (G.cust.barter ? 'Меняла. Положи на прилавок свою вещь, какую он просит, и жми Обменять.' : 'Его товар на прилавке. Лишнее верни ему в мешок, нужное тащи на склад или жми Купить. Своё рядом положишь - пойдёт в обмен.')) : (G.tray.length ? 'В лотке ' + G.tray.length + ' вещ. Разложи по складу, ночью из лотка воруют.' : '');
   $('dock').textContent = dock;
 }
 // торговля в сцене, как в оригинале: мешок посетителя за окном на подоконнике, прилавок на столешнице
@@ -4723,7 +4778,7 @@ function placeSceneGrids() {
   const ce = $('sceneCounter'), be = $('sceneBag');
   ce.classList.toggle('hidden', !shop);
   if (shop) { ce.style.left = (cv.left - b0.left + (SILL.x + LAY.ext) * s) + 'px'; ce.style.top = (cv.top - b0.top + SILL.y * s) + 'px'; }
-  const bagOn = shop && G.cust && G.cust.bagGrid && scn.shutTarget > 0.5 && !scn.leave;
+  const bagOn = shop && G.cust && G.cust.kind !== 'appr' && G.cust.bagGrid && scn.shutTarget > 0.5 && !scn.leave;
   be.classList.toggle('hidden', !bagOn);
   if (bagOn) { const g = G.cust.bagGrid, k = bagK(), w = g.w * 16 * k, h = g.h * 16 * k; be.style.left = (cv.left - b0.left + (WIN.cx + LAY.ext) * s - w / 2) + 'px'; be.style.top = (cv.top - b0.top + SILL.bagBottom * s - h) + 'px'; }
 }
@@ -5295,6 +5350,7 @@ const LATER = {KeyL: 'Лупа откроется на третий день.',
 document.addEventListener('keydown', e => {
   if (e.code === 'F11') { e.preventDefault(); toggleFull(); return; }
   if (e.code === 'F5') { e.preventDefault(); save(); toast('Сохранено.'); return; }
+  if (e.target && e.target.tagName === 'INPUT' && e.code !== 'Escape') { if ((e.code === 'Enter' || e.code === 'NumpadEnter') && e.target.id === 'aIn') { e.preventDefault(); act('deal'); } return; }
   if (e.code === 'Escape') {
     e.preventDefault();
     if (!$('menu').classList.contains('hidden')) return hideMenu();
@@ -5533,6 +5589,11 @@ const LESSONS = {
     steps: [
       {say: 'Этот не за деньги пришёл. Меняла. Ему нужна вещь взамен, видишь, что просит?', target: {el: 'cust'}, wait: 'next'},
       {say: () => 'Положи на прилавок своё рядом с его товаром. Твоё идёт по восемь десятых цены. Не хватит - добавь ещё вещь.' + (LAY.pc ? ' Enter меняет.' : ''), target: {el: 'counter'}, wait: 'next', btn: 'Понял'}
+    ]},
+  appr: {title: 'Оценка', note: 'Иногда приходят не продать, а узнать цену. Смотришь на вещь и называешь цену сам. Справочник знает цену обычной вещи, а эта может быть потёртой (тусклая, в царапинах, дешевле) или добротной (с бликами, дороже). Попал в пять долей из ста - плата 20 и ещё 15% цены. В пятнадцать - пятак. Дальше - ничего, и тебя запомнят.',
+    steps: [
+      {say: 'Этот не продаёт и не покупает. Хочет знать цену. Посмотри на вещь крупно.', target: {el: () => document.getElementById('aArt')}, wait: 'next'},
+      {say: 'Справочник знает цену обычной. Тусклая, в царапинах - дешевле. С бликами, добротная - дороже. Подгони число и жми Назвать цену. Угадаешь почти точно - заплатит хорошо.', target: {el: () => document.getElementById('aIn')}, wait: 'next'}
     ]},
   haggle: {title: 'Торг', note: 'С каждым, кроме менялы, можно поторговаться один раз за сделку: покупателю накинуть 10, 25 или 50%, у продавца столько же скинуть. Под каждой ставкой написано, согласится ли он. Согласился - его сила города любит тебя чуть меньше. Перегнул - уходит без сделки, и любят ещё меньше.',
     steps: [
