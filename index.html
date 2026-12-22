@@ -3720,11 +3720,13 @@ function scale2xRegion(h, ox) {
 }
 // полное разрешение: координаты в пикселях 360x320, ox - сдвиг широкой сцены
 function hiDetail(h, ox) {
-  const P = (x, y, ch) => { h.fillStyle = PAL[ch][0]; h.fillRect(ox + x, y, 1, 1); };
-  // столешница: тонкие волокна в полпикселя старой сетки, по две линии на доску
+  const src = sceneLogical.getContext('2d').getImageData(0, 0, W, H).data;
+  // тень на ступень темнее того, что уже лежит под точкой со светом старой сетки: слой не спорит с освещением
+  const D = (x, y) => { const i = ((y >> 1) * W + (x >> 1)) * 4, k = RGB2KEY.get((src[i] << 16) | (src[i + 1] << 8) | src[i + 2]); if (!k || !DARKER[k]) return; h.fillStyle = PAL[DARKER[k]][0]; h.fillRect(ox + x, y, 1, 1); };
+  // столешница: тонкие волокна в полпикселя старой сетки
   if (sceneMode() === 'shop') for (let x = 0; x < W * HI; x++) {
-    if (hash(x >> 4, 1, 31) < 0.5) P(x, 211 + (hash(x >> 5, 2, 32) < 0.5 ? 0 : 1), 'o');
-    if (hash(x >> 4, 3, 33) < 0.35) P(x, 221, 'o');
+    if (hash(x >> 4, 1, 31) < 0.5) D(x, 211 + (hash(x >> 5, 2, 32) < 0.5 ? 0 : 1));
+    if (hash(x >> 4, 3, 33) < 0.35) D(x, 221);
   }
 }
 // титул: сцена лавки на весь экран, целым шагом, с обрезкой по краям
