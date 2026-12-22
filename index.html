@@ -3432,7 +3432,8 @@ function sayChars(now) {
 function sayTalking(person, now) { const S0 = scn.say; return !!(S0 && S0.person === person && now >= S0.t0 && sayChars(now) < S0.text.length); }
 function updateSay(now, mode, wx) {
   const el = $('say'), S0 = scn.say;
-  if (!S0 || !(mode === 'shop' && scn.shut >= 0.6 || mode === 'market') || now < S0.t0) { if (!el.classList.contains('hidden')) el.classList.add('hidden'); return; }
+  const covered = LAY.pc && drawerKind && WIN_TABS[drawerKind];   // окно вкладки закрывает сцену - облачко прячется
+  if (!S0 || covered || !(mode === 'shop' && scn.shut >= 0.6 || mode === 'market') || now < S0.t0) { if (!el.classList.contains('hidden')) el.classList.add('hidden'); return; }
   const n = sayChars(now);
   if (n >= S0.text.length && !S0.done) S0.done = now;
   const life = S0.leaving ? 1600 : 0;
@@ -4425,7 +4426,7 @@ function placeDrawer() {
   const dr = $('drawer'), win = LAY.pc && !!WIN_TABS[drawerKind], bg = $('winBg');
   dr.classList.toggle('win', win);
   if (win) {
-    const W0 = WIN_TABS[drawerKind]; $('winTitle').textContent = W0[0]; $('winSub').textContent = W0[1]; winIcon(W0[2]);
+    const W0 = WIN_TABS[drawerKind]; $('winTitle').textContent = W0[0]; $('winSub').textContent = drawerKind === 'stock' && G.cust && G.cust.line ? G.cust.name + ': ' + G.cust.line : W0[1]; winIcon(W0[2]);
     // склад днём встаёт поверх сцены, чтобы прилавок справа оставался под рукой
     const side = drawerKind === 'stock' && G.phase === 'day';
     dr.classList.toggle('side', side); bg.classList.toggle('side', side); bg.classList.remove('hidden');
