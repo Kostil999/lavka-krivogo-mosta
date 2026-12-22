@@ -2368,7 +2368,7 @@ function digCell(c, ox, i, cell, R, t, hover) {
     else if (R === RAIDS.zavod) { for (let x = 10; x < 18; x++) P(cx + x, cy + 18, x % 3 ? 'j' : 'b'); P(cx + 21, cy + 9, 't'); P(cx + 22, cy + 9, 'Q'); P(cx + 21, cy + 10, 'q'); for (let y = 2; y < 8; y++) P(cx + 25, cy + y, 'u'); }
     else { for (const gx of [8, 13, 19, 24]) { P(cx + gx, cy + 5, 'L'); P(cx + gx + 1, cy + 6, 'l'); } P(cx + 16, cy + 10, 'x'); P(cx + 17, cy + 10, 't'); P(cx + 16, cy + 11, 'Q'); }
     if (cell.f && cell.clue && Math.floor(t / 180 + i * 3) % 9 === 0) { const gx = cx + 7 + Math.floor(hash(i, 1, 5) * 8), gy = cy + 6 + Math.floor(hash(i, 2, 5) * 5); P(gx, gy, 'Y'); P(gx - 1, gy, 'y'); P(gx + 1, gy, 'y'); P(gx, gy - 1, 'y'); P(gx, gy + 1, 'y'); }
-    if (hover) for (let x = 2; x < DIG.cw - 2; x++) { P(cx + x, cy + 1, 'h'); P(cx + x, cy + DIG.ch - 1, 'h'); }
+    if (hover) { for (let x = 1; x < DIG.cw - 1; x++) { P(cx + x, cy, 'y'); P(cx + x, cy + DIG.ch - 1, 'y'); } for (let y = 0; y < DIG.ch; y++) { P(cx, cy + y, 'y'); P(cx + DIG.cw - 1, cy + y, 'y'); } }
     return;
   }
   // ямка: тёмное нутро, светлая кромка, отвал земли сбоку
@@ -2383,7 +2383,8 @@ function digCell(c, ox, i, cell, R, t, hover) {
     else { for (let x = 6; x < 16; x++) P(cx + x, cy + 9, 'Q'); for (let x = 6; x < 16; x += 2) { P(cx + x, cy + 8, 't'); P(cx + x + 1, cy + 10, 'q'); } }
   }
   const st = raidHere(), it = st && cell.found && st.loot.items.find(o => o.u === cell.found);
-  if (it) { const D = ITEMS[it.id], art = itemArt(it.id, D.h > D.w ? 1 : 0); c.drawImage(art, cx + Math.floor((DIG.cw - art.width) / 2), cy + Math.max(2, Math.floor((DIG.ch - art.height) / 2) + 2)); }
+  if (it) { const pulse = Math.floor(t / 400) % 2 ? 'y' : 'k'; for (let x = 3; x < DIG.cw - 3; x++) { P(cx + x, cy + 1, pulse); P(cx + x, cy + DIG.ch - 1, pulse); } for (let y = 1; y < DIG.ch; y++) { P(cx + 2, cy + y, pulse); P(cx + DIG.cw - 3, cy + y, pulse); }
+    const D = ITEMS[it.id], art = itemArt(it.id, D.h > D.w ? 1 : 0); c.drawImage(art, cx + Math.floor((DIG.cw - art.width) / 2), cy + Math.max(2, Math.floor((DIG.ch - art.height) / 2) + 2)); }
 }
 // герой с лопатой у края участка: два кадра, копает после каждого удара
 SP.digger = [S('digger0', [
@@ -2445,15 +2446,14 @@ function renderDig(t) {
   if (busy) { const bi = scn.digCell, bx = DIG.x + ox + (bi % DIG.cols) * DIG.cw + 16, by = DIG.y + Math.floor(bi / DIG.cols) * DIG.ch + 8; for (let k = 0; k < 6; k++) { const ph = (t - scn.digT) / 450, a = k * 1.05; px(c, bx + Math.round(Math.cos(a) * ph * 12), by - Math.round(Math.sin(a) * ph * 9 - ph * ph * 8), R.mound[2]); } }
   // огонёк над болотом и капли, снег, туман
   if (id === 'boloto') { const wxp = ox + 90 + Math.round(Math.sin(t / 1300) * 50), wyp = 48 + Math.round(Math.sin(t / 700) * 3); px(c, wxp, wyp, 'L'); px(c, wxp + 1, wyp, 'l'); }
-  if (wx === 'rain') for (let i = 0; i < 40; i++) { const x = (i * 37 + Math.floor(t / 30)) % LW, y = (i * 23 + Math.floor(t / 14)) % H; px(c, x, y, 'b'); }
+  if (wx === 'rain') for (let i = 0; i < 18; i++) { const x = (i * 37 + Math.floor(t / 30)) % LW, y = (i * 23 + Math.floor(t / 14)) % 60; px(c, x, y, 'b'); px(c, x, y + 1, 'b'); }
   if (wx === 'snow') for (let i = 0; i < 34; i++) { const x = Math.round((i * 41 + Math.sin(t / 900 + i) * 4) % LW), y = Math.floor((i * 29 + t / 90) % H); px(c, x, y, 'x'); }
   const lights = [];
   if (st.last >= 0 && lit) lights.push({x: lx + 3, y: ly + 3, r: 66, i: 0.85 + fl});
   else if (lit) lights.push({x: 5 + ox, y: 151, r: 70, i: 0.9 + fl});
   if (id === 'boloto') lights.push({x: ox + 90 + Math.sin(t / 1300) * 50, y: 48, r: 22, i: 0.45});
-  const amb = wx === 'fog' ? 0.12 : wx === 'rain' ? 0.16 : 0.22;
+  const amb = wx === 'fog' || wx === 'rain' ? 0.5 : 0.56;   // участок виден весь, фонарь только подсвечивает
   lightPass(c, LW, H, lights, (x, y) => y < 60 ? 10.66 : amb, null, true);
-  if (wx === 'fog') for (let y = 40; y < H; y += 1) for (let x = (y + Math.floor(t / 400)) % 4; x < LW; x += 4) if ((x * 7 + y * 3) % 11 < 2) px(c, x, y, 'q');
   if (lit && st.last >= 0) { px(c, lx + 2, ly + 4, Math.sin(t / 130) > 0 ? 'Y' : 'y'); px(c, lx + 3, ly + 4, 'y'); }
 }
 function digCellAt(x, y) {   // логические координаты сцены без сдвига
@@ -2530,6 +2530,57 @@ function drawMarketBase(c, LW, ox, id) {
   for (let x = 0; x < 26; x++) P(X(150) + x, 123, 'z');
   if (!teni) { for (let y = 130; y < H; y++) for (let x = 0; x < 30; x++) { const xx = X(6) + x; P(xx, y, y === 130 ? 'O' : ((x + y) % 4 < 2 ? 'h' : 'u')); } for (let k = 0; k < 5; k++) { const fx = X(9) + k * 5; for (let j = 0; j < 4; j++) P(fx + (j > 1 ? 1 : 0), 127 + j, j === 0 ? 'Q' : 't'); } }
   else for (const [cx0, cy0, cw] of [[X(4), 128, 28], [X(10), 116, 20]]) for (let y = cy0; y < Math.min(H, cy0 + 20); y++) for (let x = 0; x < cw; x++) P(cx0 + x, y, y === cy0 ? 'O' : x === 0 || x === cw - 1 || (y - cy0) % 7 === 0 ? 'w' : 'W');
+  marketDetails(c, LW, ox, teni);
+}
+// мелкие вещи прилавка крупными пикселями: связки, полки, вывеска, весы, мешки (просьба владельца 22.12: подробнее)
+function marketDetails(c, LW, ox, teni) {
+  const P = (x, y, ch) => px(c, x, y, ch), X = x => x + ox;
+  const box = (x, y, w, h, f, top, side) => { for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) P(x + i, y + j, j === 0 ? top : i === w - 1 ? side : f); for (let i = 0; i <= w; i++) P(x + i, y + h, '1'); for (let j = 0; j < h; j++) P(x + w, y + j, '1'); };
+  const cord = (x, y0, y1) => { for (let y = y0; y < y1; y++) P(x, y, 'u'); };
+  // перекладина под навесом
+  for (let x = X(14); x < X(166); x++) { P(x, 27, 'w'); P(x, 28, 'z'); }
+  if (!teni) {
+    // гирлянда фонариков между лодками
+    for (let x = 0; x < LW; x++) { const y = 31 + Math.round(Math.abs(Math.sin((x - ox) / 30)) * -0) + Math.round(4 * Math.sin(((x - ox + 300) % 60) / 60 * Math.PI)); if ((x - ox) % 60 > 4 && (x - ox) % 60 < 56) P(x, y + 14, '1'); if ((x - ox + 300) % 12 === 6) { P(x, y + 15, 'k'); P(x, y + 16, 'y'); } }
+    // связка чеснока, вяленая рыба, пучки трав, медный котелок слева
+    cord(X(24), 29, 34); for (let k = 0; k < 6; k++) { const yy = 34 + k * 4; P(X(23), yy, 'x'); P(X(24), yy, 't'); P(X(25), yy, 'x'); P(X(23), yy + 1, 't'); P(X(24), yy + 1, 'Q'); P(X(25), yy + 1, 't'); P(X(24), yy + 2, 'u'); }
+    cord(X(32), 29, 32); for (let x = X(29); x < X(36); x++) P(x, 32, 'u'); for (const [fx, l] of [[X(29), 12], [X(32), 14], [X(35), 11]]) { for (let y = 33; y < 33 + l; y++) { P(fx, y, y < 35 ? 'u' : 'q'); P(fx + 1, y, y < 35 ? 'u' : 'b'); } P(fx, 33 + l, 'b'); P(fx + 1, 33 + l, 'q'); P(fx - 1, 33 + l + 1, 'q'); P(fx + 2, 33 + l + 1, 'q'); }
+    cord(X(42), 29, 33); for (let y = 33; y < 46; y++) { const w = y < 36 ? 1 : y < 40 ? 2 : 3; for (let i = -w; i <= w; i++) P(X(42) + i, y, (i + y) % 3 === 0 ? 'L' : i < 0 ? 'G' : 'l'); } for (let i = -1; i <= 1; i++) P(X(42) + i, 34, 'h');
+    cord(X(52), 29, 36); for (let y = 36; y < 44; y++) { const w = y === 36 ? 3 : 4; for (let i = -w; i <= w; i++) P(X(52) + i, y, y === 36 ? 'c' : i < -2 ? 'C' : i > 2 ? 'c' : y < 39 ? 'k' : 'C'); } P(X(47), 38, 'c'); P(X(57), 38, 'c'); for (let i = -2; i <= 2; i++) P(X(52) + i, 44, '1');
+    // справа: моток верёвки, вывеска со свечой, лук косичкой
+    cord(X(128), 29, 33); for (let a = 0; a < 40; a++) { const an = a / 40 * Math.PI * 2; P(Math.round(X(128) + Math.cos(an) * 5), Math.round(39 + Math.sin(an) * 5), a % 4 ? 'h' : 'u'); P(Math.round(X(128) + Math.cos(an) * 3), Math.round(39 + Math.sin(an) * 3), 'u'); }
+    cord(X(140), 29, 33); cord(X(151), 29, 33); box(X(138), 33, 16, 11, 'o', 'O', 'W'); for (let y = 35; y < 42; y++) P(X(145), y, y < 37 ? 'y' : 'H'); P(X(146), 36, 'k'); for (let y = 37; y < 42; y++) P(X(146), y, 'h'); P(X(144), 42, 'w'); P(X(147), 42, 'w');
+    cord(X(158), 44, 48); for (let k = 0; k < 5; k++) { const yy = 48 + k * 4; for (let i = -2; i <= 2; i++) { P(X(158) + i, yy, Math.abs(i) === 2 ? 'C' : 'k'); P(X(158) + i, yy + 1, Math.abs(i) === 2 ? 'c' : 'C'); } P(X(158), yy + 2, 'u'); }
+    // полка на левом столбе: горшки и кувшины
+    for (let x = X(20); x < X(44); x++) { P(x, 66, 'O'); P(x, 67, 'w'); } P(X(21), 68, 'w'); P(X(42), 68, 'w');
+    box(X(22), 58, 6, 8, 'C', 'k', 'c'); P(X(24), 57, 'c'); P(X(25), 57, 'c');
+    box(X(30), 60, 5, 6, 'b', 'B', 'N'); P(X(31), 59, 'q'); P(X(32), 59, 'q');
+    box(X(37), 57, 5, 9, 'H', 'x', 'h'); P(X(38), 56, 'r'); P(X(39), 56, 'r'); P(X(40), 56, 'r');
+    // на столешнице: полотняная дорожка, весы и плошка с монетами
+    for (let x = X(16); x < X(164); x++) { P(x, 99, (x - ox) % 6 < 3 ? 'H' : 'h'); P(x, 100, 'h'); P(x, 101, (x - ox) % 4 === 0 ? 'R' : 'h'); }
+    for (let y = 86; y < 98; y++) P(X(158), y, 'c'); for (let x = X(151); x < X(166); x++) P(x, 86, 'C'); for (const bx of [X(150), X(164)]) { for (let i = -3; i <= 3; i++) P(bx + i, 93, 'k'); for (let i = -2; i <= 2; i++) P(bx + i, 94, 'C'); for (let y = 87; y < 93; y++) P(bx + (y - 87 < 3 ? -1 : 0), y, 'q'); } for (let i = -3; i <= 3; i++) P(X(158) + i, 98, 'c');
+    for (let i = -4; i <= 4; i++) { P(X(10) + i, 96, 'W'); P(X(10) + i, 97, 'w'); } for (const [mx, my] of [[-2, 95], [0, 94], [2, 95], [-1, 95], [1, 95]]) P(X(10) + mx, my, my === 94 ? 'y' : 'k');
+    // мешки с зерном и ящик яблок перед прилавком
+    for (const [sx, sy, w] of [[X(40), 130, 18], [X(56), 136, 16]]) for (let y = 0; y < H - sy; y++) { const ww = Math.round(w / 2 - (y < 4 ? 4 - y : 0)); for (let i = -ww; i <= ww; i++) P(sx + i, sy + y, y === 0 ? 'h' : i < -ww + 2 ? 'H' : i > ww - 2 ? 'u' : (i + y) % 7 === 0 ? 'u' : 'h'); }
+    for (let i = -3; i <= 3; i++) { P(X(40) + i, 129, 'H'); P(X(40) + i + 1, 128, i % 2 ? 'h' : 'H'); }
+    box(X(110), 136, 26, 24, 'o', 'O', 'W'); for (let k = 0; k < 7; k++) { const ax = X(113) + k * 3.4, ay = 132 + (k % 2); P(Math.round(ax), ay, 'R'); P(Math.round(ax) + 1, ay, 'p'); P(Math.round(ax), ay + 1, 'r'); P(Math.round(ax) + 1, ay + 1, 'R'); P(Math.round(ax) + 1, ay - 1, 'l'); } for (let x = X(110); x < X(136); x++) P(x, 146, 'W');
+  } else {
+    // ряд Теней: цепи, связка ключей, кинжалы на гвоздях, обрывки розыскных листков
+    for (const cx0 of [X(24), X(150)]) for (let y = 29; y < 52; y++) if (y % 3 !== 2) { P(cx0, y, y % 3 ? 'Q' : 'q'); P(cx0 + 1, y, y % 3 ? 'q' : 't'); }
+    for (let a = 0; a < 24; a++) { const an = a / 24 * Math.PI * 2; P(Math.round(X(36) + Math.cos(an) * 4), Math.round(38 + Math.sin(an) * 4), 'h'); } cord(X(36), 29, 34);
+    for (const [kx, ky] of [[X(33), 42], [X(36), 43], [X(39), 42]]) { for (let y = 0; y < 6; y++) P(kx, ky + y, y < 2 ? 'h' : 'u'); P(kx + 1, ky + 4, 'u'); P(kx + 1, ky + 5, 'h'); }
+    for (const [dx0, dy0] of [[X(46), 32], [X(52), 34]]) { P(dx0, dy0 - 1, 'q'); for (let y = 0; y < 4; y++) { P(dx0 - 1, dy0 + y, 'w'); P(dx0, dy0 + y, 'W'); } for (let i = -2; i <= 2; i++) P(dx0 + i, dy0 + 4, 'h'); for (let y = 5; y < 14; y++) { P(dx0, dy0 + y, 't'); P(dx0 + 1, dy0 + y, y < 12 ? 'Q' : 'q'); } }
+    for (const [lx0, ly0] of [[X(124), 34], [X(134), 40]]) { box(lx0, ly0, 10, 13, 'H', 'H', 'h'); for (let j = 0; j < 3; j++) for (let i = 2; i < 8; i++) P(lx0 + i, ly0 + 2 + j, j === 1 && (i === 3 || i === 6) ? 'w' : 's'); for (let i = 1; i < 9; i++) { P(lx0 + i, ly0 + 7, i % 3 ? 'q' : 'H'); P(lx0 + i, ly0 + 9, i % 2 ? 'q' : 'H'); } P(lx0 + 9, ly0 + 12, '2'); P(lx0 + 8, ly0 + 12, '2'); P(lx0 + 5, ly0 - 1, 'q'); }
+    // зарешёченное окошко с лиловым светом и водосток
+    for (let y = 58; y < 72; y++) for (let x = X(26); x < X(42); x++) P(x, y, y === 58 || y === 71 || x === X(26) || x === X(41) ? 'q' : (x - X(26)) % 5 === 0 ? 'Q' : y < 64 ? 'V' : 'v');
+    for (let y = 0; y < 96; y++) { P(X(170), y, 'q'); P(X(171), y, 'Q'); P(X(172), y, '2'); if (y % 18 === 0) for (let i = -1; i <= 3; i++) P(X(170) + i, y, 't'); }
+    // на столешнице: тёмное сукно с бахромой, свеча, карты, весы
+    for (let x = X(16); x < X(164); x++) { P(x, 99, 'i'); P(x, 100, 'i'); P(x, 101, 'r'); if ((x - ox) % 3 === 0) P(x, 102, 'r'); }
+    for (let y = 88; y < 98; y++) { P(X(10), y, y < 90 ? 'Y' : 'x'); P(X(11), y, y < 90 ? 'y' : 't'); } P(X(10), 87, 'y'); for (let i = -3; i <= 4; i++) P(X(10) + i, 98, 'c');
+    for (const [cx1, cy1] of [[X(150), 94], [X(155), 95]]) { for (let j = 0; j < 4; j++) for (let i = 0; i < 4; i++) P(cx1 + i, cy1 + j, j === 0 ? 'x' : i === 3 ? 't' : (i + j) % 2 ? 'x' : 'p'); }
+    // ящики с соломой перед прилавком
+    for (let k = 0; k < 9; k++) P(X(6) + k * 3, 127 - (k % 2), 'h');
+  }
 }
 const STALL_SPOTS = [[24, 82], [56, 84], [112, 84], [140, 82]];
 function renderMarket(t) {
@@ -2567,7 +2618,7 @@ function renderMarket(t) {
   // стрелки к соседним прилавкам
   const arrow = (ax, dir) => { for (let k2 = 0; k2 < 6; k2++) for (let j = -k2; j <= k2; j++) px(c, ax + dir * (6 - k2), 66 + j, k2 === 5 || Math.abs(j) === k2 ? '1' : 'h'); };
   if (st.stalls.length > 1) { arrow(X(4), -1); arrow(X(176), 1); }
-  lightPass(c, LW, H, lights, (x, y) => (!teni && y < 46) ? 10.66 : teni ? 0.18 : 0.24, null, true);
+  lightPass(c, LW, H, lights, (x, y) => (!teni && y < 46) ? 10.66 : y >= 98 ? (teni ? 0.36 : 0.44) : teni ? 0.24 : 0.3, null, true);
   if (teni) for (const L of lights) { const g = 7; for (let y = -g; y <= g; y++) for (let x = -g; x <= g; x++) { const d = Math.hypot(x, y); if (d > 2 && d < g && (1 - d / g) * 0.2 > bayer(L.x + x, L.y + y)) px(c, L.x + x, L.y + y, 'V'); } }
 }
 function marketTap(x, y) {
@@ -3395,6 +3446,24 @@ function updateMapTags(on) {
   const bw = box.clientWidth;   // плашка у края не вылезает за сцену
   for (const el of box.children) { const w = el.offsetWidth, l = parseFloat(el.style.left); el.style.left = Math.round(Math.max(w / 2 + 2, Math.min(bw - w / 2 - 2, l))) + 'px'; }
 }
+function updateDigTags(on) {   // подписи на участке: куча, пусто, находка, масло
+  const box = $('mapTags'), st = on && raidHere();
+  if (!st) return false;
+  const r = sceneCv.getBoundingClientRect(), b0 = $('stageBox').getBoundingClientRect(), k = r.width / LAY.LW;
+  const key = ['dig', r.left, r.top, r.width, st.oil, st.cells.map(c => c.s ? (c.found && st.loot.items.some(o => o.u === c.found) ? 2 : 1) : 0).join('')].join('|');
+  if (key === mapTagKey) return true;
+  mapTagKey = key; box.classList.remove('hidden');
+  box.style.setProperty('--mt', Math.max(9, Math.min(14, Math.round(k * 3.2))) + 'px');
+  const tag = (x, y, txt, cls) => { const q = sceneToScreen(x, y, 0, 0); return '<span class="' + cls + '" style="transform:translate(-50%,-50%);left:' + Math.round(q.left - b0.left) + 'px;top:' + Math.round(q.top - b0.top) + 'px">' + txt + '</span>'; };
+  let html = tag(DIG.x + DIG.cols * DIG.cw / 2, DIG.y - 6, st.cells.some(c => !c.s) ? (st.oil > 0 ? 'Нажми на кучу - копать. Масла на ' + st.oil + ' ям' : 'Масло кончилось') : 'Участок перекопан', st.oil > 0 ? 'here' : 'lock');
+  st.cells.forEach((c, i) => {
+    if (!c.s) return;
+    const x = DIG.x + (i % DIG.cols) * DIG.cw + DIG.cw / 2, y = DIG.y + Math.floor(i / DIG.cols) * DIG.ch + DIG.ch - 3, got = c.found && st.loot.items.find(o => o.u === c.found);
+    html += got ? tag(x, y, 'взять', 'sel') : tag(x, y - 10, c.found ? 'взято' : c.haz ? 'ловушка' : 'пусто', 'lock');
+  });
+  box.innerHTML = html;
+  return true;
+}
 function sceneToScreen(x, y, w, h) {
   const r = sceneCv.getBoundingClientRect(), k = r.width / LAY.LW;
   return {left: r.left + (x + LAY.ext) * k, top: r.top + y * k, width: w * k, height: h * k};
@@ -3874,7 +3943,12 @@ function raidHere() {
 function dig(i) {
   const N = G.night, R = N && RAIDS[N.at], st = raidHere();
   if (G.phase !== 'night' || !st || scn.walk) return false;
-  const c = st.cells[i]; if (!c || c.s) return false;
+  const c = st.cells[i]; if (!c) return false;
+  if (c.s) {   // ямка с находкой: забрать эту вещь в сумку
+    const it = c.found && st.loot.items.find(o => o.u === c.found); if (!it) return false;
+    detach(it.u); if (carryPut(it)) { toast('Забрал: ' + ITEMS[it.id].name + '.'); tone([520, 780], 0.12, 0.04, 'triangle'); return 'take'; }
+    st.loot.items.push(it); toast('Некуда класть: сумка и карманы полны.'); return false;
+  }
   if (st.oil <= 0) { const jar = carryItems().find(x => x.id === 'oil'); if (jar) { detach(jar.u); st.oil += 6; toast('Долил в фонарь масла.'); } else { toast('Фонарь погас. Копать в темноте - только ноги ломать.'); return false; } }
   st.oil--; N.clock += DIG.min; c.s = 1; st.last = i; N.raided = true;
   scn.digT = performance.now(); scn.digCell = i;
@@ -5184,7 +5258,7 @@ function frame(now) {
   if (mode === 'shop') { renderScene(now); compose(); blit(compCv, sceneCv); }
   else { scn.wx = weatherOf(G.day); if (mode === 'map') renderMap(now); else if (mode === 'dig') renderDig(now); else if (mode === 'market') renderMarket(now); else renderHome(now); blit(nightCv, sceneCv); }
   updateSay(now, mode, scn.whoX);
-  updateMapTags(mode === 'map' && $('menu').classList.contains('hidden'));
+  if (!updateDigTags(mode === 'dig' && $('menu').classList.contains('hidden'))) updateMapTags(mode === 'map' && $('menu').classList.contains('hidden'));
   if (L.id || curHint) { placeLesson(); drawHand(); }
   idleHint(now);
   if (curHint && now - lastAct > 34000) hideHint();
