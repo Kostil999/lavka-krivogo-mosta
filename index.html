@@ -3745,6 +3745,12 @@ function hiPortrait(h, ox, X, Y, who, fac) {
   // нос и губы
   for (let y = cy + 3; y < cy + 11; y++) P(cx + 1, y, skin[1]); P(cx, cy + 11, skin[1]); P(cx + 2, cy + 11, skin[1]); P(cx - 1, cy + 10, skin[4]);
   for (let x = -5; x <= 5; x++) { P(cx + x, cy + 15, '#7a3a34'); P(cx + x, cy + 16, Math.abs(x) < 4 ? '#a0564a' : skin[2]); }
+  const bd = who && who.beard;   // борода и усы прядями цвета волос
+  if (bd === 'full') for (let y = cy + 9; y <= cy + ry + 4; y++) for (let x = cx - rx + 2; x <= cx + rx - 2; x++) { const nx = (x - cx) / rx, ny = (y - cy) / (ry + 4); if (nx * nx + ny * ny > 1 || (y > cy + 13 && y < cy + 17 && Math.abs(x - cx) < 5)) continue; P(x, y, HC[nx < -0.2 ? (hash(x, 1, 7) < 0.3 ? 3 : 2) : (hash(x, 1, 7) < 0.3 ? 2 : 1)]); }
+  if (bd === 'moust' || bd === 'full') for (let x = -7; x <= 7; x++) { P(cx + x, cy + 13, HC[x < 0 ? 2 : 1]); if (Math.abs(x) > 2) P(cx + x, cy + 14, HC[x < 0 ? 2 : 1]); }
+  if (bd === 'stub') for (let y = cy + 12; y <= cy + ry - 1; y++) for (let x = cx - rx + 4; x <= cx + rx - 4; x++) if (hash(x, y, 9) < 0.25) P(x, y, skin[1]);
+  // платок женщин Подмостья поверх волос
+  if (who && who.headwear && who.headwear.type === 'kerchief') { const K = HP_CLOTH.podmoste; for (let y = cy - ry - 4; y < cy - 2; y++) for (let x = cx - rx - 3; x <= cx + rx + 3; x++) { const nx = (x - cx) / (rx + 3), ny = (y - cy + 2) / (ry + 2); if (nx * nx + ny * ny > 1) continue; P(x, y, K[Math.max(0, Math.min(3, Math.round(2 - nx * 1.4 - ny * 0.6 + (hash(x >> 2, y, 3) < 0.2 ? -1 : 0))))]); } }
 }
 // посетитель в полном разрешении: Scale2x сглаживает лесенки на контурах лица, плеч и волос, не добавляя новых цветов
 function scale2xRegion(h, ox) {
