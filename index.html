@@ -1823,16 +1823,24 @@ function drawCabinet(ctx) {
   const x0 = 5, x1 = 43, y0 = 30, y1 = 104;
   for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) {
     const post = x < x0 + 3 || x >= x1 - 3;
-    px(ctx, x, y, post ? (x === x0 ? 'O' : x === x1 - 1 ? 'z' : x === x0 + 1 ? 'o' : 'W') : ((y + (x >> 3)) % 9 === 0 ? 'z' : (x < x0 + 6 ? 'W' : 'w')));
+    if (post) { px(ctx, x, y, x === x0 ? 'O' : x === x1 - 1 ? 'z' : x === x0 + 1 ? 'o' : x === x1 - 2 ? 'w' : 'W'); continue; }
+    // задняя стенка из вертикальных досок: шов тёмный, у левого края доски блик, редкие сучки
+    const lx = x - x0 - 3, pl = Math.floor(lx / 6), bx = lx - pl * 6;
+    let ch = bx === 0 ? 'z' : bx === 1 ? 'W' : 'w';
+    if (bx > 1 && hash(pl, y >> 2, 11) < 0.04) ch = 'z';
+    if (x >= x1 - 6) ch = ch === 'W' ? 'w' : ch === 'w' ? 'z' : ch;   // в глубине у правой стойки темнее
+    px(ctx, x, y, ch);
   }
+  // тень под каждой полкой на задней стенке
+  [52, 76].forEach(y => { for (let x = x0 + 3; x < x1 - 3; x++) { px(ctx, x, y + 3, 'z'); if ((x & 1) === 0) px(ctx, x, y + 4, 'z'); } });
   // резной гребень
   for (let y = 22; y < y0; y++) for (let x = x0 - 1; x < x1 + 1; x++) {
     const u = (x + 0.5 - 24) / 20, crest = 22 + Math.round(6 * u * u) - (Math.abs(x - 24) < 2 ? 2 : 0);
     if (y < crest) continue;
-    px(ctx, x, y, y === crest ? 'O' : y === y0 - 1 ? 'z' : ((x + y) % 5 === 0 ? 'W' : 'o'));
+    px(ctx, x, y, y === crest ? 'O' : y === y0 - 1 ? 'z' : y === y0 - 2 ? 'W' : (hash(x >> 3, y, 12) < 0.25 ? 'W' : 'o'));
   }
   px(ctx, 24, 21, 'k'); px(ctx, 23, 22, 'C'); px(ctx, 25, 22, 'c');
-  [52, 76, 100].forEach(y => { for (let x = x0 + 3; x < x1 - 3; x++) { px(ctx, x, y, 'O'); px(ctx, x, y + 1, 'o'); px(ctx, x, y + 2, 'z'); } });
+  [52, 76, 100].forEach(y => { for (let x = x0 + 3; x < x1 - 3; x++) { px(ctx, x, y - 1, 'o'); px(ctx, x, y, 'O'); px(ctx, x, y + 1, x % 7 === 3 ? 'W' : 'o'); px(ctx, x, y + 2, 'z'); } px(ctx, x0 + 3, y, 'k'); });
 }
 
 function drawBellAndPoster(ctx, t) {
