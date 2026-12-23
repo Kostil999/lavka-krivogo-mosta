@@ -327,6 +327,24 @@ body:not(.pc) #achPop{transform:translate(-50%,30%)}body:not(.pc) #achPop.on{tra
 .pc #drawer.win.side #gMain{grid-column:2;grid-row:1/span 6;margin-top:0}
 .pc #drawer.win.side #winTitle{font-size:1rem}
 .pc #drawer.win.side #winX{padding:.2rem .6rem}
+/* ПК днём (просьба владельца 23.12): игра на весь экран, правой панели нет. Посетитель говорит облачком, сделка в углу справа внизу,
+   склад на пол-экрана под прилавком, подсказки и горячие клавиши мелко в левом нижнем углу */
+.pcday #main{display:block;position:relative}
+.pcday #stageBox{width:100%!important;border:0;align-items:center}
+.pcday #side{position:absolute;right:.8rem;bottom:.8rem;width:var(--sideW,22rem);max-height:var(--sideH,50vh);border:2px solid #9a6a3c;background:rgba(26,22,34,.94);box-shadow:4px 4px 0 rgba(13,11,16,.5);z-index:14;overflow:auto;flex:none}
+.pcday #cust{min-height:0;padding:.5rem .8rem}
+.pcday #cLine,.pcday #cEmpty,.pcday #dock,.pcday #tabs [data-tab="stock"]{display:none}
+.pcday #counter,.pcday #actions{padding:.4rem .8rem}
+.pcday #counter{flex-wrap:wrap}
+.pcday #tabs{position:fixed;left:.8rem;bottom:.8rem;z-index:14;display:flex;flex-direction:column;width:auto;border:0;background:none;gap:.15rem}
+.pcday #tabs button{flex:none;padding:.15rem .5rem;font-size:.8rem;background:rgba(26,22,34,.82);border:1px solid #4a2e20;text-align:left;justify-content:flex-start;min-height:0}
+.pcday #tabs button.on{border-color:#9a6a3c}
+.pcday #drawer.win.side .winHead{display:none}
+.pcday #drawer.win.side #gMain{justify-self:center}
+.pcday #drawer.win.side #drawerBody{padding:.5rem .8rem}
+#pcHints{display:none}
+.pcday #pcHints{display:block;position:fixed;z-index:14;font-size:.75rem;line-height:1.35;color:#c9a65a;background:rgba(26,22,34,.82);border:1px solid #4a2e20;padding:.3rem .5rem;pointer-events:none}
+.pcday #pcHints kbd{font-size:.7rem}
 .pc #drawer.win.side .ghead{margin:.1rem 0 .2rem}
 </style>
 </head>
@@ -391,6 +409,7 @@ body:not(.pc) #achPop{transform:translate(-50%,30%)}body:not(.pc) #achPop.on{tra
 <div id="toast" class="hidden"></div><div id="achPop" class="hidden"></div>
 <div id="say" class="hidden"><b id="sayWho"></b><span id="sayTxt"></span></div>
 <canvas id="ghost" class="hidden"></canvas>
+<div id="pcHints"><kbd>Enter</kbd> сделка <kbd>Backspace</kbd> отпустить<br><kbd>T</kbd> торг <kbd>R</kbd> поворот вещи<br><kbd>Пробел</kbd> колокольчик <kbd>S</kbd> ставня<br><kbd>W</kbd> верстак <kbd>F5</kbd> сохранить <kbd>Esc</kbd> меню</div>
 
 <script>
 'use strict';
@@ -4283,7 +4302,7 @@ function sayChars(now) {
 function sayTalking(person, now) { const S0 = scn.say; return !!(S0 && S0.person === person && now >= S0.t0 && sayChars(now) < S0.text.length); }
 function updateSay(now, mode, wx) {
   const el = $('say'), S0 = scn.say;
-  const covered = LAY.pc && drawerKind && WIN_TABS[drawerKind];   // окно вкладки закрывает сцену - облачко прячется
+  const covered = LAY.pc && drawerKind && WIN_TABS[drawerKind] && !(drawerKind === 'stock' && document.body.classList.contains('pcday'));   // окно вкладки закрывает сцену - облачко прячется
   if (!S0 || covered || !(mode === 'shop' && scn.shut >= 0.6 || mode === 'market') || now < S0.t0) { if (!el.classList.contains('hidden')) el.classList.add('hidden'); return; }
   const n = sayChars(now);
   if (n >= S0.text.length && !S0.done) S0.done = now;
@@ -4359,6 +4378,7 @@ HOME_ORDER.forEach(k => ZONE['h_' + k] = HOME_ZONES[k]);
 function inZone(z, x, y) { return x >= z[0] && x < z[0] + z[2] && y >= z[1] && y < z[1] + z[3]; }
 
 /* ---------- раскладка: телефон в портрете, ПК в альбоме ---------- */
+function pcDayMode() { return !!(G && !G.ended && (G.phase === 'day' || G.phase === 'evening') && sceneMode() === 'shop'); }
 function layout() {
   const vw = window.innerWidth, vh = window.innerHeight;
   const forced = /[?&]layout=(pc|phone)/.exec(location.search);
@@ -4367,7 +4387,12 @@ function layout() {
   document.documentElement.style.fontSize = LAY.pc ? Math.max(14, Math.min(34, vh / 720 * 16)) + 'px' : '16px';
   const st = $('status').getBoundingClientRect().height;
   const safeV = vh - st;
-  if (LAY.pc) {
+  const pcday = LAY.pc && pcDayMode();
+  document.body.classList.toggle('pcday', pcday);
+  if (pcday) {   // сцена во всю ширину: стена и прилавок тянутся за край, по высоте целый шаг
+    LAY.scale = Math.max(1, Math.floor((safeV - 2) / H));
+    LAY.LW = Math.max(W, Math.ceil(vw / LAY.scale)); LAY.ext = Math.floor((LAY.LW - W) / 2);
+  } else if (LAY.pc) {
     LAY.scale = Math.max(1, Math.min(Math.floor((safeV - 8) / H), Math.floor(vw * 0.6 / W)));
     LAY.LW = W; LAY.ext = 0;
   } else {
@@ -5395,6 +5420,7 @@ function placeSceneGrids() {
   if (bagOn) { const g = G.cust.bagGrid, k = bagK(), w = g.w * 16 * k, h = g.h * 16 * k; be.style.left = (cv.left - b0.left + (WIN.cx + LAY.ext) * s - w / 2) + 'px'; be.style.top = (cv.top - b0.top + SILL.bagBottom * s - h) + 'px'; }
 }
 function renderUI() {
+  if (LAY.pc && pcDayMode() !== document.body.classList.contains('pcday')) try { layout(); } catch (e) { console.error(e); }
   if (G && LAY.pc && !drawerKind && G.phase === 'day' && sceneMode() === 'shop' && !G.ended) try { openDrawer('stock'); } catch (e) { console.error(e); }   // на ПК склад всегда на виду, как в оригинале
   dockTrade(false);
   fixCustomer();
@@ -5440,9 +5466,16 @@ function placeDrawer() {
     dr.classList.toggle('side', side); bg.classList.toggle('side', side); bg.classList.remove('hidden');
     if (side) {   // как в оригинале: склад снизу, прилавок посередине, мешок посетителя сверху за окном
       placeSceneGrids();
-      const r = $('stageBox').getBoundingClientRect(), c = $('sceneCounter').getBoundingClientRect();
-      const top = Math.min(c.bottom + 8, r.bottom - 240);
-      dr.style.setProperty('--wl', (r.left + 16) + 'px'); dr.style.setProperty('--wt', top + 'px'); dr.style.setProperty('--ww', (r.width - 32) + 'px'); dr.style.setProperty('--wh', (r.bottom - top - 8) + 'px');
+      const r = sceneCv.getBoundingClientRect(), c = $('sceneCounter').getBoundingClientRect();
+      const top = Math.min(c.bottom + 8, r.bottom - 200), wide = document.body.classList.contains('pcday');
+      const wl = wide ? c.left - 8 : r.left + 16, ww = wide ? c.width + 16 : r.width - 32;
+      dr.style.setProperty('--wl', wl + 'px'); dr.style.setProperty('--wt', top + 'px'); dr.style.setProperty('--ww', ww + 'px'); dr.style.setProperty('--wh', ((wide ? innerHeight : Math.min(r.bottom, innerHeight)) - top - 8) + 'px');
+      if (wide) {   // сделка справа от склада, подсказки слева
+        const sw = Math.max(260, Math.min(innerWidth - (wl + ww) - 24, 480));
+        $('side').style.setProperty('--sideW', sw + 'px'); $('side').style.setProperty('--sideH', (innerHeight - top - 12) + 'px');
+        const tb = $('tabs').getBoundingClientRect(), hn = $('pcHints');
+        hn.style.left = '0.8rem'; hn.style.bottom = (innerHeight - tb.top + 6) + 'px'; hn.style.maxWidth = Math.max(160, wl - 24) + 'px';
+      }
     }
     dr.style.top = ''; dr.style.maxHeight = '';
     return;
@@ -5725,7 +5758,11 @@ function gridBg(gw, gh, look) {
   return c;
 }
 function cellK(kind) {   // целый масштаб клетки: склад крупнее, прилавок и мешок клиента мельче
-  if (kind !== 'small' && LAY.pc && G && drawerKind === 'stock' && G.phase === 'day' && sceneMode() === 'shop') return Math.max(2, Math.floor(LAY.scale * 0.4));   // склад снизу под прилавком
+  if (kind !== 'small' && LAY.pc && G && drawerKind === 'stock' && G.phase === 'day' && sceneMode() === 'shop') {   // склад снизу под прилавком
+    if (!document.body.classList.contains('pcday')) return Math.max(2, Math.floor(LAY.scale * 0.4));
+    const r = sceneCv.getBoundingClientRect(), top = r.top + (SILL.y + 32) * LAY.scale + 8, room = innerHeight - top - 24;
+    return Math.max(2, Math.min(LAY.scale, Math.floor(room / (G.grids.main.h * 16))));
+  }
   const big = LAY.pc ? Math.max(3, Math.min(6, Math.floor(parseFloat(document.documentElement.style.fontSize) / 16 * 3))) : 3;
   return kind === 'small' ? Math.max(2, big - 1) : big;
 }
