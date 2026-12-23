@@ -529,9 +529,10 @@ function dither(ctx, x0, y0, w, h, a, b, tFn) {
 function rng(seed) { return function () { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
 
 /* Проход света: перекраска ступенями палитры, с дизерингом Байера */
-function lightPass(ctx, W, H, lights, ambientFn, shadow, smooth) {
+function lightPass(ctx, W, H, lights, ambientFn, shadow, smooth, box) {
   const img = ctx.getImageData(0, 0, W, H); const d = img.data;
-  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+  const bx0 = box ? box[0] : 0, by0 = box ? box[1] : 0, bx1 = box ? box[2] : W, by1 = box ? box[3] : H;
+  for (let y = by0; y < by1; y++) for (let x = bx0; x < bx1; x++) {
     const i = (y * W + x) * 4;
     const key = RGB2KEY.get((d[i] << 16) | (d[i + 1] << 8) | d[i + 2]);
     if (!key || EMISSIVE.has(key)) continue;
@@ -3630,11 +3631,10 @@ function renderScene(t) {
   scn.catVis = showWin && !whisper && scn.wx !== 'rain' && (!who || wx < 70);
   if (scn.catVis) draw(ctx, t - scn.catT < 1600 ? SP.cat[2] : SP.cat[Math.floor(t / 900) % 2], 115, 87, scn.wx === 'snow' ? {map: {'q': 'Q'}} : undefined);
   drawShutter(ctx, scn.shut);
-  drawWall(ctx, t);
-  drawArch(ctx, whisper, t);
+  const hr = window.HI_ROOM !== false;   // комната нарисована заново в 360x320 и закрывает всё, кроме проёма окна
+  if (!hr) { drawWall(ctx, t); drawArch(ctx, whisper, t); }
   drawSillWeather(ctx, t, scn.shut > 0.02);
-  drawPulley(ctx, scn.shut);
-  drawCabinet(ctx);
+  if (!hr) { drawPulley(ctx, scn.shut); drawCabinet(ctx); }
   // витрина: что лежит в её сетке 2x3, то и стоит на трёх полках шкафа, с ценником
   const shelfY = [52, 76, 100];
   for (const it of (G.flags.vitr ? G.grids.vitr.items : [])) {
@@ -3647,10 +3647,7 @@ function renderScene(t) {
     for (let yy = y + 1; yy < y + 8; yy++) for (let xx = 30; xx < 39; xx++) px(ctx, xx, yy, yy === y + 1 ? 'o' : (xx === 30 || yy === y + 7 ? 'h' : 'H'));
     microText(ctx, pr.slice(0, 2), 32, y + 2, 'r');
   });
-  drawHerbs(ctx);
-  drawBellAndPoster(ctx, t);
-  drawCounter(ctx, t);
-  drawCounterItems(ctx, t);
+  if (!hr) { drawHerbs(ctx); drawBellAndPoster(ctx, t); drawCounter(ctx, t); drawCounterItems(ctx, t); }
   // товар сделки лежит на подоконнике
   if (false) {
     const onSill = G.counter.items.map(it => it.id);
@@ -3662,9 +3659,7 @@ function renderScene(t) {
       draw(ctx, sp, spots[i][0], spots[i][1]);
     });
   }
-  for (let y = 0; y < 8; y++) px(ctx, 46, y + 1, y % 2 ? 'q' : 'Q');
-  draw(ctx, SP.lantern, 38, 8);
-  if (scn.lamp) draw(ctx, SP.flame[Math.floor(t / 130 + 1) % 3], 44, 17);
+  if (!hr) { for (let y = 0; y < 8; y++) px(ctx, 46, y + 1, y % 2 ? 'q' : 'Q'); draw(ctx, SP.lantern, 38, 8); if (scn.lamp) draw(ctx, SP.flame[Math.floor(t / 130 + 1) % 3], 44, 17); }
   if (scn.light) {
     const fl = Math.sin(t / 97) * 0.03 + Math.sin(t / 233) * 0.04 + (whisper ? Math.sin(t / 61) * 0.05 : 0);
     const lights = [{x: 46, y: 20, r: 128, i: scn.lamp ? 1.0 + fl : 0}, {x: 155, y: 94, r: 70, i: 0.85 + fl * 1.5}];
@@ -3675,7 +3670,7 @@ function renderScene(t) {
       if (custMask[y * W + x] && scn.shut > 0.6) return SKYP.custA;
       if (openNow && inOpen(x, y) && y >= liftEdge) return SKYP.lamps && y >= 86 ? SKYP.outA : 10 + SKYP.outA;   // фонарь лавки достаёт только до подоконника, даль живёт своим светом
       return SKYP.inA;
-    }, shadowMask, custMask);
+    }, shadowMask, custMask, hr ? [WIN.x0 - 1, 20, WIN.x1 + 1, WIN.bottom + 2] : null);
     const glow = (gx, gy, r0, r1, ch) => { for (let y = -r1; y <= r1; y++) for (let x = -r1; x <= r1; x++) { const d = Math.hypot(x, y); if (d >= r0 && d <= r1 && (1 - (d - r0) / (r1 - r0)) * 0.16 > bayer(gx + x, gy + y)) px(ctx, gx + x, gy + y, ch); } };
     if (scn.lamp) {
       glow(46, 20, 7, 11, 'k');
@@ -3687,6 +3682,361 @@ function renderScene(t) {
     glow(155, 94, 4, 7, 'k');
   }
   drawDust(ctx, t);
+}
+/* ---------- этап 4е: лавка, нарисованная заново в 360x320 (требования 3.37) ----------
+   Комната (стена, балки, арка окна, шкаф, прилавок, фонарь, травы, колокольчик, плакат) рисуется один раз
+   в полном разрешении своими рампами, без палитры старой сетки. Свет поверх: тёмный общий тон по времени суток
+   и тёплые пятна фонаря и свечи (умножение). В проёме окна видна старая улица и посетитель. Расстановка прежняя. */
+const HR = {cache: null, key: '', room: document.createElement('canvas'), mask: document.createElement('canvas'), lm: document.createElement('canvas'), fg: document.createElement('canvas'), bell: null};
+const hx = s => [parseInt(s.slice(1, 3), 16), parseInt(s.slice(3, 5), 16), parseInt(s.slice(5, 7), 16)];
+const HRP = {};
+Object.entries({
+  stone: ['#1f1b22', '#2b262d', '#38323a', '#463f45', '#554d51', '#665c5e', '#796d6c', '#8c807b'],
+  moss: ['#1a1d16', '#252a1c', '#323a24', '#414b2c'],
+  mortar: ['#120f15', '#19161c', '#211d24'],
+  wood: ['#150d0a', '#20140e', '#2d1c13', '#3c2619', '#4d3220', '#614028', '#775032', '#8e623e'],
+  top: ['#1e130c', '#2e1d12', '#40291a', '#543622', '#6a452b', '#825634', '#9a6a40', '#b48050'],
+  brass: ['#2a1a0a', '#4e3214', '#7a5222', '#a8782e', '#d2a24a', '#f0d088'],
+  iron: ['#0f0f13', '#1c1c22', '#2b2b33', '#3d3d47', '#53535e', '#6c6c78'],
+  parch: ['#4a3c28', '#6c5a3e', '#8e7a56', '#ad976c', '#c8b282', '#dcc898'],
+  leaf: ['#121a0d', '#1d2a14', '#2b3d1c', '#3d5226', '#516832', '#68803e'],
+  olive: ['#1e1c0e', '#302d16', '#46411f', '#5d5629', '#776e34'],
+  dry: ['#22180c', '#382a14', '#52401e', '#6e5828', '#8a7034'],
+  garlic: ['#5a4e40', '#8a7e68', '#b4a88e', '#d6ccb2', '#eee6d2'],
+  glass: ['#2a1a10', '#4a2e14', '#7a4a1a', '#b07028', '#e0a040', '#ffd27a', '#fff0c4'],
+  red: ['#3a0e0c', '#5e1a14', '#86281e', '#a8402c']
+}).forEach(([k, a]) => { HRP[k] = a.map(hx); });
+function vnoise(x, y, s) {   // гладкий шум по решётке: пятна и волокна без зерна
+  const xi = Math.floor(x), yi = Math.floor(y), fx = x - xi, fy = y - yi, u = fx * fx * (3 - 2 * fx), v = fy * fy * (3 - 2 * fy);
+  const a = hash(xi, yi, s), b = hash(xi + 1, yi, s), c = hash(xi, yi + 1, s), d = hash(xi + 1, yi + 1, s);
+  return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v;
+}
+function hrHoleTop(X) {   // верх проёма в 360x320: не ниже старой арки, чтобы она не выглядывала
+  const u = (X / 2 + 0.25 - WIN.cx) / 38;
+  return Math.max(Math.floor(2 * (23 + 11 * u * u)) + 1, 2 * archTop(X >> 1));
+}
+function hrPaint(RW, RH, ox) {
+  const img = new ImageData(RW, RH), d = img.data;
+  const P = (X, Y, c) => { const x = X + ox; if (x < 0 || Y < 0 || x >= RW || Y >= RH) return; const i = (Y * RW + x) * 4; d[i] = c[0]; d[i + 1] = c[1]; d[i + 2] = c[2]; d[i + 3] = 255; };
+  const R = (ramp, v) => ramp[Math.max(0, Math.min(ramp.length - 1, Math.round(v * (ramp.length - 1))))];
+  const X0 = -ox, X1 = RW - ox;
+  const WX0 = WIN.x0 * 2, WX1 = WIN.x1 * 2, WB = WIN.bottom * 2;
+  // камень с фаской: свет сверху и слева, тень снизу и справа, скруглённые углы, редкие выбоины
+  const stonePx = (X, Y, sx0, sx1, sy0, sy1, sid, base, ramp) => {
+    const l = X - sx0, r = sx1 - 1 - X, t = Y - sy0, b = sy1 - 1 - Y;
+    if (l < 1 || r < 1 || t < 1 || b < 1) return P(X, Y, HRP.mortar[t < 1 || l < 1 ? 1 : 0]);
+    const cr = (a, c) => a < 3 && c < 3 && (3 - a) * (3 - a) + (3 - c) * (3 - c) > 5;
+    if (cr(l, t) || cr(r, t) || cr(l, b) || cr(r, b)) return P(X, Y, HRP.mortar[1]);
+    let v = base + (vnoise(X / 6, Y / 5, sid) - 0.5) * 0.16 + (vnoise(X / 2.5, Y / 2.5, sid + 7) - 0.5) * 0.06;
+    if (t < 2) v += t < 1.5 ? 0.24 : 0.14; else if (t < 4) v += 0.06;
+    if (l < 2) v += 0.1;
+    if (b < 2) v -= b < 1.5 ? 0.24 : 0.14; else if (b < 4) v -= 0.05;
+    if (r < 2) v -= 0.12;
+    if (hash(X >> 1, Y >> 1, sid) < 0.012 && t > 2 && b > 2) v -= 0.22;
+    P(X, Y, R(ramp || HRP.stone, v));
+  };
+  // стена: ряды камня разной высоты, швы вразбежку
+  const rows = []; { let y = 16, k = 0; while (y < 208) { const h = [16, 14, 18, 15, 17, 14, 16, 15, 18, 16, 14, 17][k % 12]; rows.push([y, Math.min(208, y + h), k]); y += h; k++; } }
+  for (const [ry0, ry1, rk] of rows) {
+    let x = X0 - 60 - Math.floor(hash(rk, 1, 51) * 40);
+    while (x < X1) {
+      const w = 26 + Math.floor(hash(x, rk, 52) * 28), sid = (x * 31 + rk * 7) & 1023, base = 0.36 + hash(sid, 3, 53) * 0.16;
+      for (let Y = ry0; Y < ry1; Y++) for (let X = Math.max(x, X0); X < Math.min(x + w, X1); X++) {
+        let b = base - (Y < 32 ? (32 - Y) * 0.012 : 0) - (Y > 170 ? (Y - 170) * 0.003 : 0);
+        const moss = Y > 160 && vnoise(X / 7, Y / 5, 61) > 0.66 - (Y - 160) * 0.003;
+        stonePx(X, Y, x, x + w, ry0, ry1, sid, b, moss ? HRP.moss : null);
+      }
+      x += w;
+    }
+  }
+  // трещина справа
+  { let cx = 318, cy = 118; for (let i = 0; i < 26; i++) { P(cx, cy, HRP.mortar[0]); P(cx + 1, cy, HRP.stone[1]); cy++; if (hash(i, 2, 71) < 0.45) cx++; } }
+  // потолок: доски и балки
+  for (let Y = 0; Y < 16; Y++) for (let X = X0; X < X1; X++) {
+    let v = Y < 2 ? 0.05 : Y < 4 ? 0.3 : Y > 13 ? 0.12 : 0.36 + (vnoise(X / 26, Y / 1.4, 81) - 0.5) * 0.3;
+    if (Y === 4) v = 0.5;
+    P(X, Y, R(HRP.wood, v));
+  }
+  for (let bx = 16 - 84 * 6; bx < X1; bx += 84) for (let Y = 2; Y < 16; Y++) for (let X = bx; X < bx + 12; X++) {
+    if (X < X0) continue;
+    const lx = X - bx; let v = 0.42 + (vnoise(X / 1.6, Y / 9, 82) - 0.5) * 0.24;
+    if (lx < 2) v += 0.2; if (lx > 9) v -= 0.22; if (Y < 4) v += 0.12; if (Y > 13) v -= 0.25;
+    P(X, Y, R(HRP.wood, v));
+  }
+  // клинчатые камни арки и замковый камень
+  for (let X = WX0 - 12; X < WX1 + 12; X++) {
+    const at = hrHoleTop(Math.min(Math.max(X, WX0), WX1 - 1)), seg = Math.floor((X - WX0 + 12) / 16), sl = (X - WX0 + 12) % 16;
+    for (let k = 1; k <= 12; k++) {
+      const Y = at - k; if (Y < 16) continue;
+      if (sl === 0 || k === 12) { P(X, Y, HRP.mortar[1]); continue; }
+      let v = 0.46 + hash(seg, 5, 54) * 0.12 + (vnoise(X / 5, Y / 5, 55) - 0.5) * 0.12;
+      if (k === 11 || k === 10) v += 0.2; if (k <= 2) v -= 0.26; if (sl < 3) v += 0.1; if (sl > 13) v -= 0.12;
+      P(X, Y, R(HRP.stone, v));
+    }
+  }
+  for (let Y = 18; Y < 48; Y++) for (let X = 166; X < 194; X++) {
+    const w = 12 - (Y - 18) * 0.12, dx = Math.abs(X + 0.5 - 180); if (dx > w) continue;
+    const edge = dx > w - 1.5 || Y < 20;
+    let v = edge ? (X < 180 ? 0.72 : 0.12) : 0.55 + (X < 178 ? 0.1 : -0.04) + (vnoise(X / 4, Y / 4, 56) - 0.5) * 0.1;
+    if (Y > 45) v = 0.12;
+    P(X, Y, R(HRP.stone, v));
+  }
+  // знак моста на замковом камне: высечен, тень сверху слева, свет снизу справа
+  [[88, 13], [89, 14], [90, 15], [91, 14], [92, 13], [90, 16], [90, 17], [89, 18], [91, 18], [88, 19], [92, 19]].forEach(([x, y]) => {
+    for (let a = 0; a < 2; a++) for (let b = 0; b < 2; b++) P(x * 2 + a, y * 2 + b, HRP.stone[a + b === 0 ? 1 : 2]);
+    P(x * 2 + 2, y * 2 + 1, HRP.stone[6]); P(x * 2 + 1, y * 2 + 2, HRP.stone[6]);
+  });
+  // косяки окна
+  for (let Y = 60; Y < WB; Y++) {
+    const blk = Math.floor((Y - 60) / 14), long = blk % 2 === 0, y0 = 60 + blk * 14;
+    for (let X = WX0 - (long ? 14 : 8); X < WX0; X++) stonePx(X, Y, WX0 - (long ? 14 : 8), WX0 + 1, y0, Math.min(WB, y0 + 14), 900 + blk, 0.5);
+    for (let X = WX1; X < WX1 + (long ? 14 : 8); X++) stonePx(X, Y, WX1 - 1, WX1 + (long ? 14 : 8), y0, Math.min(WB, y0 + 14), 940 + blk, 0.4);
+  }
+  // каменный подоконник: светлая верхняя грань, лицевая с выщербинами, тень под ним
+  for (let Y = WB; Y < 208; Y++) for (let X = WX0 - 18; X < WX1 + 18; X++) {
+    const ly = Y - WB; let v;
+    if (ly < 4) v = 0.72 - ly * 0.04 + (vnoise(X / 6, 1, 57) - 0.5) * 0.1 + (X < WX0 - 14 ? 0.06 : 0);
+    else if (ly < 11) v = 0.42 + (vnoise(X / 5, Y / 3, 58) - 0.5) * 0.18 - (ly - 4) * 0.02 - (hash(X >> 1, Y >> 1, 59) < 0.03 ? 0.2 : 0);
+    else v = 0.05;
+    if (X === WX0 - 18 || X === WX1 + 17) v -= 0.25;
+    P(X, Y, R(HRP.stone, v));
+  }
+  // шкаф: стойки, задняя стенка из досок, полки, резной гребень
+  const cX0 = 10, cX1 = 86, cY0 = 60, cY1 = 208, SH = [104, 152, 200];
+  for (let Y = cY0; Y < cY1; Y++) for (let X = cX0; X < cX1; X++) {
+    const post = X < cX0 + 6 || X >= cX1 - 6;
+    if (post) {
+      const lx = X < cX0 + 6 ? X - cX0 : X - (cX1 - 6);
+      let v = 0.5 + (vnoise(X / 1.3, Y / 22, 91) - 0.5) * 0.26;
+      if (lx === 0) v = 0.1; else if (lx === 1) v += 0.26; else if (lx === 2) v += 0.12; else if (lx === 5) v -= 0.3; else if (lx === 4) v -= 0.12;
+      if (X >= cX1 - 6) v -= 0.08;
+      P(X, Y, R(HRP.wood, v)); continue;
+    }
+    const lx = X - cX0 - 6, pl = Math.floor(lx / 12), bx = lx - pl * 12;
+    let v = 0.26 + (vnoise(X / 1.2, Y / 26, 92 + pl) - 0.5) * 0.18 - (X > cX1 - 18 ? (X - cX1 + 18) * 0.008 : 0);
+    if (bx === 0) v = 0.04; else if (bx === 1) v += 0.1; else if (bx === 11) v -= 0.08;
+    if (hash(pl, Y >> 3, 93) < 0.03 && bx > 3 && bx < 9) v -= 0.1;
+    if (Y < cY0 + 10) v -= (cY0 + 10 - Y) * 0.015;
+    for (const s of SH) { if (Y >= s + 5 && Y < s + 14) v -= 0.18 * (1 - (Y - s - 5) / 9); if (Y < s - 2 && Y > s - 8) v += 0.03; }
+    P(X, Y, R(HRP.wood, v));
+  }
+  for (const s of SH) for (let X = cX0 + 6; X < cX1 - 6; X++) for (let Y = s - 2; Y < s + 5; Y++) {
+    const ly = Y - s; let v = ly < 0 ? 0.62 : ly < 4 ? 0.5 + (vnoise(X / 18, Y, 94) - 0.5) * 0.2 : 0.06;
+    if (ly === -2) v = 0.72; if (ly === 0) v = 0.66;
+    P(X, Y, R(HRP.wood, v));
+  }
+  for (let X = cX0 - 2; X < cX1 + 2; X++) {
+    const u = (X / 2 + 0.25 - 24) / 20, crest = 44 + Math.round(12 * u * u) - (Math.abs(X - 48) < 4 ? 4 : 0);
+    for (let Y = crest; Y < cY0; Y++) {
+      const ly = Y - crest; let v = 0.46 + (vnoise(X / 10, Y / 1.5, 95) - 0.5) * 0.2;
+      if (ly === 0) v = 0.12; else if (ly === 1) v = 0.78; else if (ly === 2) v = 0.6; else if (ly === 5) v = 0.2; else if (ly === 6) v = 0.62;
+      if (Y === cY0 - 4) v = 0.66; if (Y === cY0 - 3) v = 0.5; if (Y >= cY0 - 2) v = 0.1;
+      if (X === cX0 - 2) v -= 0.1; if (X === cX1 + 1) v = 0.08;
+      P(X, Y, R(HRP.wood, v));
+    }
+  }
+  for (let y = -4; y <= 4; y++) for (let x = -4; x <= 4; x++) { const r = Math.hypot(x + 0.5, y + 0.5); if (r > 4) continue; P(48 + x, 40 + y, R(HRP.brass, r > 3.2 ? 0.15 : 0.6 - (x + y) * 0.08)); }
+  // травы под балкой: стебли, листья кучками, красная нитка
+  [[22, 36, 'leaf'], [40, 42, 'olive'], [68, 34, 'dry']].forEach(([cx, len, k], i) => {
+    for (let Y = 16; Y < 22; Y++) P(cx, Y, HRP.dry[1]);
+    for (let X = cx - 3; X <= cx + 3; X++) { P(X, 22, HRP.red[X < cx ? 3 : 2]); P(X, 23, HRP.red[1]); }
+    for (let Y = 24; Y < 22 + len; Y++) {
+      const sp = Math.min(9, (Y - 22) * 0.45 + (Y > 22 + len - 8 ? -(Y - (22 + len - 8)) * 0.6 : 0));
+      for (let X = Math.round(cx - sp); X <= Math.round(cx + sp); X++) {
+        const cell = hash((X + 40) >> 1, Y >> 1, 100 + i);
+        if (cell < 0.28 && Math.abs(X - cx) > 1) continue;
+        let v = 0.5 - (X - cx) / (sp + 1) * 0.32 + (cell - 0.5) * 0.4 - (Y - 24) / len * 0.15;
+        if (Math.abs(X - cx) <= 1 && Y < 30) v = 0.3;
+        P(X, Y, R(HRP[k], v));
+      }
+    }
+  });
+  for (let Y = 16; Y < 52; Y++) P(340, Y, HRP.dry[2]);
+  [24, 32, 40, 48].forEach((y, i) => { const cx = 340 + (i % 2 ? 3 : -3);
+    for (let yy = -3; yy <= 4; yy++) for (let xx = -4; xx <= 4; xx++) { const r = (xx / 4.2) ** 2 + (yy / (yy < 0 ? 3.4 : 4.3)) ** 2; if (r > 1) continue;
+      P(cx + xx, y + yy, R(HRP.garlic, r > 0.75 ? 0.15 : 0.65 - xx * 0.07 - yy * 0.05 + (Math.abs(xx) === 2 ? -0.15 : 0))); }
+    P(cx, y - 4, HRP.garlic[1]); });
+  // кованый кронштейн колокольчика с завитками
+  for (let X = 292; X < 352; X++) for (let Y = 60; Y < 65; Y++) P(X, Y, R(HRP.iron, Y === 60 ? 0.85 : Y === 61 ? 0.6 : Y === 64 ? 0.05 : 0.35));
+  for (let Y = 52; Y < 76; Y++) for (let X = 346; X < 351; X++) P(X, Y, R(HRP.iron, X === 346 ? 0.75 : X === 350 ? 0.05 : 0.4));
+  const scroll = (cx, cy, r0) => { for (let a = 0; a < 5.5; a += 0.05) { const r = r0 * (1 - a / 7), x = Math.round(cx + Math.cos(a + 1.6) * r), y = Math.round(cy + Math.sin(a + 1.6) * r); P(x, y, HRP.iron[3]); P(x + 1, y, HRP.iron[1]); P(x, y + 1, HRP.iron[0]); } };
+  scroll(298, 70, 6); scroll(334, 69, 4.5);
+  // медный круг счётчика гостей
+  { const cx = 322, cy = 32, R0 = 20;
+    for (let Y = 52; Y < 60; Y++) { P(cx, Y, HRP.iron[3]); P(cx + 1, Y, HRP.iron[1]); }
+    for (let y = -R0 - 2; y <= R0 + 2; y++) for (let x = -R0 - 2; x <= R0 + 2; x++) {
+      const r = Math.hypot(x + 0.5, y + 0.5); if (r > R0 + 1.5) continue;
+      let c;
+      if (r > R0 + 0.5) c = HRP.brass[0];
+      else if (r > R0 - 3) c = R(HRP.brass, 0.55 - (x + y) / R0 * 0.35 + (r > R0 - 1 ? 0.1 : 0));
+      else if (r > R0 - 4) c = HRP.brass[1];
+      else c = R(HRP.parch, 0.78 - (x + y) / R0 * 0.12 - r / R0 * 0.25);
+      P(cx + x, cy + y, c);
+    }
+    for (let k = 0; k < 12; k++) { const a = k / 12 * Math.PI * 2, x = Math.round(cx + Math.cos(a) * (R0 - 6.5)), y = Math.round(cy + Math.sin(a) * (R0 - 6.5)); P(x, y, HRP.brass[k % 3 ? 2 : 1]); if (k % 3 === 0) { P(x + 1, y, HRP.brass[1]); P(x, y + 1, HRP.brass[1]); } }
+    P(cx, cy - R0 - 3, HRP.brass[4]); P(cx + 1, cy - R0 - 3, HRP.brass[2]); }
+  // плакат розыска: бумага с потёртыми краями, гвоздь, три наброска углём
+  { const x0 = 272, y0 = 116, w = 80, h = 72;
+    for (let Y = y0; Y < y0 + h; Y++) for (let X = x0; X < x0 + w; X++) {
+      const torn = (Y >= y0 + h - 3 && hash(X >> 1, 1, 102) < 0.35 + (Y - y0 - h + 3) * 0.2) || (X >= x0 + w - 2 && hash(Y >> 1, 2, 103) < 0.3);
+      if (torn) continue;
+      const e = Math.min(X - x0, x0 + w - 1 - X, Y - y0, y0 + h - 1 - Y);
+      let v = 0.72 + (vnoise(X / 9, Y / 9, 104) - 0.5) * 0.22 - (e < 4 ? (4 - e) * 0.06 : 0) - (Y - y0) / h * 0.08;
+      if (hash(X >> 2, Y >> 2, 105) < 0.02) v -= 0.18;
+      P(X, Y, R(HRP.parch, v));
+    }
+    for (let X = x0 + 2; X < x0 + w + 2; X++) P(X, y0 + h, HRP.mortar[1]);   // тень плаката на стене
+    for (let Y = y0 + 2; Y < y0 + h; Y++) { P(x0 + w, Y, HRP.mortar[1]); P(x0 + w + 1, Y, HRP.mortar[2]); }
+    for (let i = 0; i < 3; i++) {
+      const fx = x0 + 6 + i * 24;
+      for (let Y = y0 + 22; Y < y0 + 44; Y++) for (let X = fx; X < fx + 18; X++) {
+        const edge = X === fx || X === fx + 17 || Y === y0 + 22 || Y === y0 + 43;
+        let c = edge ? HRP.parch[1] : HRP.parch[4];
+        const hx0 = X - (fx + 9), hy0 = Y - (y0 + 31), head = (hx0 / 4.6) ** 2 + (hy0 / 5.6) ** 2 < 1, sh = Y > y0 + 37 && Math.abs(hx0) < 2 + (Y - y0 - 37) * 1.6;
+        if (!edge && (head || sh)) c = (head && hx0 < -1 && hy0 < 0) ? HRP.parch[1] : HRP.parch[0];
+        if (!edge && head && hy0 === -1 && (hx0 === -2 || hx0 === 2) && i !== 1) c = HRP.parch[3];
+        if (!edge && i === 2 && head && hy0 > 2 && Math.abs(hx0) < 3) c = HRP.parch[2];
+        P(X, Y, c);
+      }
+    }
+    for (let y = 0; y < 3; y++) for (let x = 0; x < 3; x++) P(x0 + w / 2 - 1 + x, y0 + 1 + y, HRP.iron[y === 0 && x === 0 ? 5 : y === 2 || x === 2 ? 0 : 3]); }
+  // блок противовеса ставни
+  { for (let Y = 40; Y < 48; Y++) { P(264, Y, HRP.iron[4]); P(265, Y, HRP.iron[2]); }
+    for (let y = -6; y <= 6; y++) for (let x = -6; x <= 6; x++) { const r = Math.hypot(x, y); if (r > 6) continue; P(265 + x, 54 + y, r < 2 ? HRP.brass[4] : r > 5 ? HRP.iron[0] : R(HRP.iron, 0.5 - (x + y) * 0.05)); }
+    for (let X = 248; X < 259; X++) { P(X, 48, HRP.dry[(X >> 1) % 2 ? 3 : 2]); P(X, 49, HRP.dry[1]); } }
+  // фонарь: цепь, колпак, стёкла в медной оправе
+  { for (let Y = 2; Y < 18; Y++) { const link = (Y >> 2) % 2; P(92, Y, HRP.iron[link ? 4 : 2]); P(93, Y, HRP.iron[link ? 2 : 1]); if (link) { P(91, Y, HRP.iron[1]); P(94, Y, HRP.iron[0]); } }
+    for (let Y = 18; Y < 24; Y++) for (let X = 88; X < 98; X++) { const ring = Math.abs(Math.hypot(X - 92.5, Y - 21) - 2.6) < 1; if (ring) P(X, Y, HRP.brass[X < 92 ? 4 : 2]); }
+    for (let Y = 24; Y < 32; Y++) { const hw = 3 + (Y - 24) * 1.3; for (let X = Math.round(92.5 - hw); X <= Math.round(92.5 + hw); X++) P(X, Y, R(HRP.brass, 0.5 - (X - 92.5) / hw * 0.35 + (Y === 31 ? -0.3 : 0))); }
+    for (let X = 80; X < 106; X++) { P(X, 32, HRP.brass[X < 92 ? 4 : 3]); P(X, 33, HRP.brass[1]); }
+    for (let Y = 34; Y < 52; Y++) for (let X = 82; X < 104; X++) {
+      const fr = X < 84 || X > 101 || X === 92 || X === 93;
+      if (fr) { P(X, Y, HRP.brass[X === 82 || X === 92 ? 4 : X === 83 ? 3 : 1]); continue; }
+      const r = Math.hypot(X - 92.5, (Y - 43) * 0.8);
+      P(X, Y, R(HRP.glass, 0.38 - r * 0.02 + (X < 88 && Y < 40 ? 0.08 : 0)));
+    }
+    for (let X = 80; X < 106; X++) { P(X, 52, HRP.brass[X < 92 ? 4 : 3]); P(X, 53, HRP.brass[2]); P(X, 54, HRP.brass[0]); }
+    for (let Y = 55; Y < 60; Y++) for (let X = 90; X < 96; X++) if (Math.abs(X - 92.5) < 3 - (Y - 55) * 0.5) P(X, Y, HRP.brass[X < 92 ? 3 : 1]); }
+  // прилавок: столешница из двух досок вдоль, кромка со светом, филёнки спереди
+  for (let Y = 208; Y < 232; Y++) for (let X = X0; X < X1; X++) {
+    const ly = Y - 208; let v;
+    if (ly < 2) v = 0.06;
+    else if (ly < 18) {
+      const plank = ly < 10 ? 0 : 1, pl0 = plank ? 10 : 2, jx = ((X + (plank ? 46 : 0)) % 104 + 104) % 104;
+      v = 0.5 + (vnoise(X / 34, Y / 1.1, 110 + plank) - 0.5) * 0.36 + (vnoise(X / 6, Y / 3, 112) - 0.5) * 0.06;
+      if (ly === pl0) v += 0.16; if (ly === pl0 + 7) v -= 0.22;
+      if (jx === 0) v = 0.12; if (jx === 1) v += 0.12;
+      const kx = ((X + 37 * plank) % 160 + 160) % 160 - 80, kn = (kx / 4) ** 2 + ((ly - pl0 - 4) / 1.6) ** 2;
+      if (kn < 1) v -= 0.25; else if (kn < 2.2) v -= 0.1;
+    } else if (ly < 20) v = 0.92;
+    else if (ly < 22) v = 0.62;
+    else v = 0.12;
+    P(X, Y, R(HRP.top, v));
+  }
+  for (let Y = 232; Y < RH; Y++) for (let X = X0; X < X1; X++) {
+    const p = Math.floor(X / 90), lx = X - p * 90, ly = Y - 232;
+    let v;
+    if (lx < 8 || lx > 81 || ly < 8 || ly > 77) {
+      const stile = lx < 8 || lx > 81;
+      v = 0.44 + (stile ? vnoise(X / 1.4, Y / 20, 120) : vnoise(X / 20, Y / 1.4, 121)) * 0.2 - 0.1;
+      if (stile && (lx === 0 || lx === 82)) v += 0.2; if (stile && (lx === 7 || lx === 89)) v -= 0.24;
+      if (!stile && ly === 0) v += 0.18; if (!stile && ly === 78) v += 0.14;
+    } else {
+      const ix = lx - 8, iy = ly - 8, iw = 74, ih = 70, bx = Math.min(ix, iw - 1 - ix), by = Math.min(iy, ih - 1 - iy), bev = Math.min(bx, by);
+      if (bev < 1) v = (ix === 0 || iy === 0) ? 0.08 : 0.6;
+      else if (bev < 7) {
+        const top = by <= bx && iy < ih / 2, left = bx < by && ix < iw / 2, bot = by <= bx && iy >= ih / 2;
+        v = top ? 0.66 : left ? 0.52 : bot ? 0.2 : 0.28;
+        v += (vnoise(X / 3, Y / 3, 122) - 0.5) * 0.06;
+      } else {
+        v = 0.4 + (vnoise(X / 1.6, Y / 26, 123 + p) - 0.5) * 0.22;
+        if (bev === 7) v += 0.12;
+        if (bev === 14) v = (by <= bx ? iy < ih / 2 : ix < iw / 2) ? 0.18 : 0.56;
+        if (bev === 15 && (by <= bx ? iy < ih / 2 : ix < iw / 2)) v -= 0.14;
+      }
+    }
+    if (ly < 6) v -= (6 - ly) * 0.05;   // тень от кромки столешницы
+    P(X, Y, R(HRP.wood, v));
+  }
+  // проём окна прозрачный: там старая улица и посетитель
+  for (let X = WX0; X < WX1; X++) { const tp = hrHoleTop(X); for (let Y = tp; Y < WB; Y++) { const x = X + ox; if (x >= 0 && x < RW) d[(Y * RW + x) * 4 + 3] = 0; } }
+  const c = document.createElement('canvas'); c.width = RW; c.height = RH; c.getContext('2d').putImageData(img, 0, 0);
+  return c;
+}
+function hrBell() {   // колокольчик 28x30, качается целиком вокруг ушка
+  const c = document.createElement('canvas'); c.width = 28; c.height = 30; const x = c.getContext('2d');
+  const P = (X, Y, col) => { x.fillStyle = 'rgb(' + col.join(',') + ')'; x.fillRect(X, Y, 1, 1); };
+  for (let Y = 0; Y < 5; Y++) for (let X = 10; X < 18; X++) if (Math.abs(Math.hypot(X - 13.5, Y - 2.5) - 2.6) < 1) P(X, Y, HRP.brass[X < 14 ? 4 : 2]);
+  for (let Y = 5; Y < 26; Y++) {
+    const t = (Y - 5) / 20, hw = 4 + 5 * t + 4 * t * t * t;
+    for (let X = Math.round(14 - hw); X < Math.round(14 + hw); X++) {
+      const n = (X + 0.5 - 14) / hw; let v = 0.52 - n * 0.42 + (Math.abs(n + 0.45) < 0.12 ? 0.3 : 0);
+      if (Math.abs(n) > 0.9) v -= 0.25; if (Y > 22) v -= 0.18;
+      P(X, Y, R2(HRP.brass, v));
+    }
+  }
+  for (let X = 1; X < 27; X++) P(X, 26, HRP.brass[1]);
+  for (let Y = 27; Y < 30; Y++) for (let X = 12; X < 16; X++) P(X, Y, HRP.iron[X < 14 ? 4 : 2]);
+  return c;
+}
+function R2(ramp, v) { return ramp[Math.max(0, Math.min(ramp.length - 1, Math.round(v * (ramp.length - 1))))]; }
+// передний план в 180x160: вещи на полках, на прилавке, цифры счётчика и надписи плаката, поверх комнаты
+function hrForeground(fx, t) {
+  for (const it of (G.flags.vitr ? G.grids.vitr.items : [])) { const art = itemArt(it.id, it.r), shelfY = [52, 76, 100]; fx.drawImage(art, 8 + it.x * 16, shelfY[it.y] - art.height); }
+  if (G.flags.vitr) [52, 76, 100].forEach((y, row) => {
+    const items = G.grids.vitr.items.filter(i => i.y === row); if (!items.length) return;
+    const pr = String(items.reduce((s, i) => s + ITEMS[i.id].price, 0));
+    for (let yy = y + 1; yy < y + 8; yy++) for (let xx = 30; xx < 39; xx++) px(fx, xx, yy, yy === y + 1 ? 'o' : (xx === 30 || yy === y + 7 ? 'h' : 'H'));
+    microText(fx, pr.slice(0, 2), 32, y + 2, 'r');
+  });
+  drawCounterItems(fx, t);
+  const day = G && (G.phase === 'day' || G.phase === 'evening');
+  const n = day ? G.queue.length + (G.cust ? 1 : 0) : null, txt = n === null ? '-' : String(Math.min(99, n));
+  drawText(fx, txt, 161 - Math.floor(textWidth(txt) / 2), 13, n === 0 ? 'w' : 'r');
+  drawText(fx, 'РОЗЫСК', 138, 60, 'r');
+  for (let i = 0; i < 3; i++) microText(fx, ['150', '300', '120'][i], 137 + i * 13, 82, 'r');
+  for (let x = 139; x < 173; x++) if (x % 3) px(fx, x, 89, 'O');
+  drawDust(fx, t);
+}
+function hrCompose(h, t) {
+  const RW = hiCv.width, RH = hiCv.height, ox = LAY.ext * HI, key = RW + '|' + ox;
+  if (HR.key !== key) { HR.cache = hrPaint(RW, RH, ox); HR.key = key; HR.bell = HR.bell || hrBell(); }
+  for (const c of [HR.room, HR.mask, HR.lm]) if (c.width !== RW || c.height !== RH) { c.width = RW; c.height = RH; }
+  if (HR.fg.width !== compCv.width || HR.fg.height !== H) { HR.fg.width = compCv.width; HR.fg.height = H; }
+  const f = HR.fg.getContext('2d'); f.clearRect(0, 0, HR.fg.width, H); f.save(); f.translate(LAY.ext, 0); hrForeground(f, t); f.restore();
+  const r = HR.room.getContext('2d'); r.imageSmoothingEnabled = false; r.globalCompositeOperation = 'source-over'; r.clearRect(0, 0, RW, RH);
+  r.drawImage(HR.cache, 0, 0);
+  // противовес на верёвке опускается, когда ставня идёт вверх
+  const wy = (36 + Math.round(scn.shut * 46)) * 2;
+  r.fillStyle = 'rgb(' + HRP.dry[2].join(',') + ')'; r.fillRect(ox + 269, 58, 1, wy - 58); r.fillStyle = 'rgb(' + HRP.dry[1].join(',') + ')'; r.fillRect(ox + 270, 58, 1, wy - 58);
+  for (let y = 0; y < 16; y++) for (let x = 0; x < 10; x++) { const e = x === 0 || x === 9 || y === 0 || y === 15; r.fillStyle = 'rgb(' + (e ? HRP.iron[0] : R2(HRP.iron, 0.55 - x * 0.05 - y * 0.012)).join(',') + ')'; r.fillRect(ox + 265 + x, wy + 6 + y, 1, 1); }
+  // колокольчик качается после звонка
+  const bt = t - scn.bellT; let k = 0;
+  if (bt < 1100) k = Math.exp(-bt / 380) * Math.sin(bt / 1100 * Math.PI * 7) * 0.35;
+  r.save(); r.translate(ox + 320, 66); r.rotate(k); r.drawImage(HR.bell, -14, 0); r.restore();
+  r.drawImage(HR.fg, 0, 0, RW, RH);
+  // свет: общий тон по времени суток, тёплые пятна фонаря и свечи, днём свет из окна
+  const AMB = {morning: [150, 150, 172], day: [184, 178, 168], evening: [84, 80, 104], night: [62, 64, 92]}[G.phase] || [62, 64, 92];
+  const l = HR.lm.getContext('2d'); l.globalCompositeOperation = 'source-over'; l.fillStyle = 'rgb(' + AMB.join(',') + ')'; l.fillRect(0, 0, RW, RH);
+  l.globalCompositeOperation = 'lighter';
+  const fl = Math.sin(t / 97) * 0.03 + Math.sin(t / 233) * 0.04;
+  const spot = (x, y, rad, col, a) => { const g = l.createRadialGradient(x, y, 0, x, y, rad); g.addColorStop(0, 'rgba(' + col + ',' + a + ')'); g.addColorStop(0.4, 'rgba(' + col + ',' + a * 0.45 + ')'); g.addColorStop(1, 'rgba(' + col + ',0)'); l.fillStyle = g; l.fillRect(x - rad, y - rad, rad * 2, rad * 2); };
+  if (scn.lamp && scn.light) spot(ox + 92, 44, 250, '255,176,100', 0.95 + fl);
+  if (scn.light) spot(ox + 310, 188, 140, '255,168,90', 0.6 + fl * 1.5);
+  if (!SKYP.win && scn.shut > 0.02) spot(ox + 180, 150, 200, '190,200,220', (G.phase === 'morning' ? 0.3 : 0.4) * (scn.wx === 'clear' ? 1 : 0.6) * Math.min(1, scn.shut * 1.3));
+  r.globalCompositeOperation = 'multiply'; r.drawImage(HR.lm, 0, 0);
+  const m = HR.mask.getContext('2d'); m.imageSmoothingEnabled = false; m.clearRect(0, 0, RW, RH); m.drawImage(HR.cache, 0, 0); m.drawImage(HR.fg, 0, 0, RW, RH);
+  r.globalCompositeOperation = 'destination-in'; r.drawImage(HR.mask, 0, 0); r.globalCompositeOperation = 'source-over';
+  h.drawImage(HR.room, 0, 0);
+  // огонь фонаря и тёплый ореол поверх: не темнеют от общего тона
+  if (scn.lamp) {
+    h.globalCompositeOperation = 'lighter';
+    const g = h.createRadialGradient(ox + 92, 43, 0, ox + 92, 43, 30); g.addColorStop(0, 'rgba(255,190,110,' + (0.35 + fl) + ')'); g.addColorStop(1, 'rgba(255,150,60,0)');
+    h.fillStyle = g; h.fillRect(ox + 60, 12, 64, 64); h.globalCompositeOperation = 'source-over';
+    for (let Y = 34; Y < 52; Y++) for (let X = 84; X < 102; X++) { if (X === 92 || X === 93) continue; const rr = Math.hypot(X - 92.5, (Y - 44) * 0.8); if (rr > 9) continue; h.fillStyle = 'rgb(' + R2(HRP.glass, 0.95 - rr * 0.05 + fl).join(',') + ')'; h.fillRect(ox + X, Y, 1, 1); }
+    const ph = Math.floor(t / 130) % 3, fh = 7 + ph;
+    for (let Y = 0; Y < fh; Y++) { const w = Math.max(0, Math.round((1 - Y / fh) * 2.2)); for (let X = -w; X <= w; X++) { h.fillStyle = Y < 3 && Math.abs(X) < 2 ? '#fff6d8' : '#ffc860'; h.fillRect(ox + 92 + X + (ph === 1 && Y > 4 ? 1 : 0), 47 - Y, 1, 1); } }
+  }
 }
 // этап 4е: лавка в двойном разрешении (360x320). Старая сцена 180x160 растягивается вдвое,
 // поверх неё hiDetail рисует то, что уже перерисовано в полном разрешении. Перерисованное по частям
@@ -3700,57 +4050,188 @@ function compose() {
   if (hiCv.width !== compCv.width * HI || hiCv.height !== compCv.height * HI) { hiCv.width = compCv.width * HI; hiCv.height = compCv.height * HI; }
   const h = hiCv.getContext('2d'); h.imageSmoothingEnabled = false;
   h.drawImage(compCv, 0, 0, hiCv.width, hiCv.height);
-  try { scale2xRegion(h, LAY.ext * HI); hiDetail(h, LAY.ext * HI); } catch (e) { console.error(e); }
+  try { scale2xRegion(h, LAY.ext * HI); hiDetail(h, LAY.ext * HI); if (sceneMode() === 'shop' && window.HI_ROOM !== false) hrCompose(h, performance.now()); } catch (e) { console.error(e); }
 }
-// этап 4е, рисунок заново (3.37): посетитель в полном разрешении, объёмный свет слева сверху от лампы.
-// Черновик, включается window.HI_PORTRAIT = true. Пока один общий облик; дальше: облики по фракциям, волосы, одежда, мимика.
+// этап 4е, рисунок заново (3.37): посетитель в полном разрешении. Голова лепится светом слева сверху (фонарь лавки),
+// глазницы, скулы, нос и подбородок дают объём, контур темнее со стороны тени. Черты берутся из описания посетителя.
+if (window.HI_PORTRAIT === undefined) window.HI_PORTRAIT = true;
 const DUMMY_CTX = document.createElement('canvas').getContext('2d');
-const HP_SKIN = {fair: ['#5a3328', '#8a5440', '#b8785c', '#d89a78', '#efc0a0'], tan: ['#3e2418', '#64392a', '#8c573c', '#ad7552', '#c99470']};
-const HP_HAIR = {brown: ['#2a1a10', '#3e2818', '#5a3a26', '#7a5638'], black: ['#0e0c10', '#1a161e', '#2a2430', '#3e3646'], red: ['#3a1408', '#6a2410', '#9a3e1c', '#c0602e'], blond: ['#6a4a1e', '#9a7430', '#c49c48', '#e6c472'],
-  auburn: ['#2e120c', '#4e2216', '#743626', '#965038'], greyblack: ['#1e1c22', '#3a3840', '#5a5860', '#7a7880'], grey: ['#4a4850', '#706e76', '#9a98a0', '#c4c2c8']};
-const HP_CLOTH = {podmoste: ['#1a2216', '#2c3a24', '#425434', '#5e7248'], holm: ['#2a1a0c', '#5a3416', '#8a5a22', '#b88a3a'], strazha: ['#141c28', '#243446', '#3a5068', '#587090'], teni: ['#16101c', '#2a1e34', '#40304e', '#5a4668'], volnye: ['#2a0e0c', '#4e1a16', '#742a22', '#9a4234']};
-function hiPortrait(h, ox, X, Y, who, fac) {
-  const P = (x, y, c) => { h.fillStyle = c; h.fillRect(ox + X + x, Y + y, 1, 1); };
-  const skin = HP_SKIN[(who && who.skin) || 'fair'] || HP_SKIN.fair, cloth = HP_CLOTH[fac] || ['#1e1a24', '#352c3c', '#4d4054', '#6a5a70'];
-  const HC = HP_HAIR[(who && who.hair && who.hair.color) || 'brown'] || HP_HAIR.brown, fem = !!(who && (who.female || who.lash)), longH = who && who.hair && who.hair.style === 'long';
-  const cx = 48, cy = 40, rx = 17, ry = 22;
-  // плечи и одежда со складками
-  for (let y = 66; y < 130; y++) for (let x = 0; x < 96; x++) {
-    const w = Math.min(46, 12 + (y - 66) * 1.4), dx = x - cx; if (Math.abs(dx) > w) continue;
-    let v = 2 - dx / w * 1.2 - (y - 66) / 70 + Math.sin((x + y * 0.3) / 5) * 0.35;
-    P(x, y, cloth[Math.max(0, Math.min(3, Math.round(v)))]);
+const HPR = {};
+Object.entries({
+  fair: ['#3e2219', '#68392a', '#94573f', '#b97a5a', '#d69c7a', '#ecbe9c'], tan: ['#2c180f', '#4c2c1c', '#6e442a', '#8e5e3c', '#ab7a52', '#c4966a'],
+  blushfair: ['#4a2018', '#7a3628', '#a65242', '#c66e5a', '#de8e76', '#eeb098'], blushtan: ['#3a1810', '#5a2a1c', '#7e3e2a', '#9c563c', '#b47050', '#c88c68'],
+  brown: ['#140c08', '#24160e', '#3a2416', '#523420', '#6c4830'], black: ['#08070a', '#121016', '#1e1a22', '#2c2632', '#3e3646'], red: ['#2a0e06', '#4e1a0c', '#7a2e14', '#a44a22', '#c86a34'],
+  blond: ['#4a3414', '#7a5a24', '#a68034', '#cca44e', '#e8c878'], auburn: ['#200c08', '#3a1810', '#5a2a1a', '#7a3e26', '#985434'], greyblack: ['#141418', '#26262c', '#3c3c44', '#56565e', '#74747c'],
+  grey: ['#3a3a40', '#5a5a62', '#7e7e86', '#a2a2a8', '#c6c6ca'],
+  c_darkgreen: ['#121a12', '#1c2a1c', '#2a3c28', '#3a5034', '#4c6642', '#607c52'], c_green: ['#162210', '#223418', '#324a22', '#46622e', '#5a7a3a', '#709248'],
+  c_olive: ['#1e1c10', '#2e2c18', '#423e22', '#58542e', '#6e6a3a', '#868248'], c_linen: ['#4a4438', '#6a6252', '#8a8270', '#a8a08c', '#c2baa4', '#d8d0ba'],
+  c_brown: ['#1c120c', '#2c1e14', '#40301e', '#56402a', '#6c5236', '#846644'], c_gold: ['#2a1a08', '#4a3010', '#70501c', '#98722a', '#bc9440', '#dab45c'],
+  c_cherry: ['#1e0a0e', '#360f16', '#521a22', '#702630', '#8c3640', '#a84a52'], c_steel: ['#16181e', '#262a32', '#3a404a', '#525a66', '#6e7884', '#909aa6'],
+  c_purple: ['#160e1c', '#241830', '#342444', '#46345a', '#5a4670', '#705a88'], c_rust: ['#200e08', '#381a10', '#542818', '#703822', '#8c4a2e', '#a86040'],
+  c_leather: ['#1a100a', '#2a1a10', '#3e2818', '#523622', '#68462e', '#80583a'], c_darkfur: ['#120c08', '#20160e', '#302216', '#423020', '#56402c', '#6a5038'],
+  i_o: ['#3a200e', '#6e4220'], i_b: ['#1a2a40', '#3a5e80'], i_G: ['#1e3018', '#46663a'], i_Q: ['#2a2c32', '#5a5e66'], i_2: ['#160f0c', '#36261c']
+}).forEach(([k, a]) => { HPR[k] = a.map(hx); });
+const HP_CACHE = new Map();
+function hpRender(who, fac, blink) {
+  const PW = 112, PH = 150, img = new ImageData(PW, PH), d = img.data;
+  const P = (x, y, c) => { x = Math.round(x); y = Math.round(y); if (x < 0 || y < 0 || x >= PW || y >= PH) return; const i = (y * PW + x) * 4; d[i] = c[0]; d[i + 1] = c[1]; d[i + 2] = c[2]; d[i + 3] = 255; };
+  const has = (x, y) => x >= 0 && y >= 0 && x < PW && y < PH && d[(y * PW + x) * 4 + 3] > 0;
+  const Rm = (ramp, v) => ramp[Math.max(0, Math.min(ramp.length - 1, Math.round(v * (ramp.length - 1))))];
+  const w = who || {}, hd = w.head || {}, hr = w.hair || {}, seed = (w.seed | 0) + 3;
+  const S = HPR[w.skin === 'tan' ? 'tan' : 'fair'], BL = HPR[w.skin === 'tan' ? 'blushtan' : 'blushfair'], HC = HPR[hr.color] || HPR.brown;
+  const fem = !!(w.female || w.lash), cl = w.cloth || {}, C1 = HPR['c_' + cl.ramp] || HPR['c_' + ({podmoste: 'darkgreen', holm: 'gold', strazha: 'steel', teni: 'purple', volnye: 'rust'}[fac] || 'brown')], C2 = HPR['c_' + cl.ramp2] || HPR.c_linen;
+  const cx = 56, cy = 50, rx = Math.round((hd.rx || 9.5) * 2.05), ry = Math.round((hd.ry || 12.5) * 1.95), jaw = hd.jaw == null ? 0.25 : hd.jaw;
+  const hw = y => {   // полуширина головы на строке y: свод, скулы, челюсть к подбородку
+    const t = (y - cy) / ry;
+    if (t < -1 || t > 1) return 0;
+    if (t < -0.25) return rx * Math.sqrt(Math.max(0, 1 - ((t + 0.25) / 0.75) ** 2));
+    if (t < 0.25) return rx;
+    const k = (t - 0.25) / 0.75; return rx * (1 - k * k * (0.55 + (0.35 - jaw * 0.5))) - (k > 0.85 ? (k - 0.85) * 18 : 0);
+  };
+  const Lx = -0.5, Ly = -0.55, Lz = 0.67;
+  const dome = (y, pad) => y < cy - ry * 0.25 ? (rx + pad) * Math.sqrt(Math.max(0, 1 - ((y - cy + ry * 0.25) / (ry * 0.75 + pad)) ** 2)) : hw(Math.min(y, cy)) + pad;
+  // одежда: плечи, складки, ворот по фасону
+  const y0 = cy + ry - 4, broad = (w.broad || 20) * 1.65, style = cl.style || 'shirt';
+  for (let y = y0; y < PH; y++) for (let x = 0; x < PW; x++) {
+    const dy = y - y0, k = Math.min(1, dy / 13), half = 9 + (broad - 9) * Math.sqrt(1 - (1 - k) * (1 - k)) + Math.max(0, dy - 13) * 0.1, dx = x - cx;
+    if (Math.abs(dx) > half) continue;
+    const nx = dx / (half + 1);
+    let v = 0.6 - nx * 0.34 - dy / 140 + (dy < 12 && Math.abs(nx) > 0.35 ? 0.1 : 0) + (dy > 20 ? (vnoise(x / 4, y / 22, seed + 5) - 0.5) * 0.08 : 0);
+    if (Math.abs(nx) > 0.9) v -= 0.18;
+    let ramp = C1;
+    if (style === 'shirt' || style === 'rags') { if (Math.abs(dx) < 7 - dy * 0.25 && dy < 22) { ramp = S; v = 0.55 - nx * 0.3 - (dy < 4 ? 0.25 : 0); } else if (Math.abs(Math.abs(dx) - (7 - dy * 0.25)) < 1.2 && dy < 22) v -= 0.2; }
+    if (style === 'vest' || style === 'apron') { const inner = Math.abs(dx) < 13 - (style === 'apron' ? 4 : 0); if (inner) { ramp = style === 'apron' ? C2 : C1; } else ramp = style === 'apron' ? C1 : C2; if (Math.abs(dx) < 5 && dy < 10) { ramp = S; v = 0.5 - (dy < 3 ? 0.25 : 0); } }
+    if (style === 'shawl') { if (dy < 16 + Math.abs(dx) * 0.2) ramp = C2; if (Math.abs(dx) < 5 && dy < 7) { ramp = S; v = 0.5; } }
+    if (style === 'coat' || style === 'velvet') { const lap = Math.abs(Math.abs(dx) - (4 + dy * 0.45)) < 2.2 && dy < 30; if (lap) v += 0.18; if (Math.abs(dx) < 4 + dy * 0.45 - 2 && dy < 30) { ramp = HPR.c_linen; v = 0.6 - nx * 0.2; } if (style === 'velvet' && Math.abs(Math.abs(dx) - (4 + dy * 0.45)) < 0.8 && dy < 30) { ramp = HPR.c_gold; v = 0.85; } }
+    if (style === 'guard') { if (dy < 6) { ramp = C2 === HPR.c_linen ? HPR.c_leather : C2; v = 0.5 - nx * 0.3; } else { v += (dy % 9 === 0 ? -0.3 : dy % 9 === 1 ? 0.25 : 0) + (Math.abs(nx) < 0.15 && dy % 9 > 2 ? 0.15 : 0); if (dy % 9 === 4 && Math.abs(Math.abs(dx) - half * 0.6) < 1) { ramp = HPR.c_linen; v = 0.9; } } }
+    if (style === 'rags' && hash(x >> 3, y >> 3, seed) < 0.12) ramp = C2;
+    P(x, y, Rm(ramp, v));
+  }
+  // длинные волосы за плечами
+  const longH = hr.style === 'long' && !(w.headwear && w.headwear.type === 'kerchief');
+  if (longH) for (let y = cy - 6; y < cy + ry + 26; y++) for (const sd of [-1, 1]) {
+    const inner = hw(Math.min(y, cy + ry * 0.3)) - 4, outer = inner + 10 - Math.max(0, y - cy - ry) * 0.25;
+    for (let x = inner; x < outer; x++) { const X = cx + sd * x; const v = 0.45 - sd * 0.25 + (vnoise(X / 1.4, y / 9, seed) - 0.5) * 0.5 - (x > outer - 2 ? 0.2 : 0); P(X, y, Rm(HC, v)); }
   }
   // шея
-  for (let y = 56; y < 72; y++) for (let x = cx - 7; x <= cx + 7; x++) { const v = 2 - (x - cx) / 7 - (y < 62 ? 1 : 0); P(x, y, skin[Math.max(0, Math.min(4, Math.round(v)))]); }
-  // голова: эллипс со светом слева сверху
-  for (let y = cy - ry; y <= cy + ry; y++) for (let x = cx - rx; x <= cx + rx; x++) {
-    const nx = (x - cx) / rx, ny = (y - cy) / ry, jaw = ny > 0 ? 1 - ny * 0.35 : 1; if (nx * nx / (jaw * jaw) + ny * ny > 1) continue;
-    const nz = Math.sqrt(Math.max(0, 1 - nx * nx - ny * ny)), l = -nx * 0.55 - ny * 0.45 + nz * 0.7;
-    P(x, y, skin[Math.max(0, Math.min(4, Math.round(1.2 + l * 2.6)))]);
+  for (let y = cy + Math.round(ry * 0.55); y < y0 + 6; y++) for (let x = cx - 8; x <= cx + 8; x++) {
+    const nx = (x - cx) / 8; let v = 0.5 - nx * 0.35 - (y < cy + ry + 3 ? 0.32 : 0);
+    if (Math.abs(nx) > 0.85) v -= 0.15; P(x, y, Rm(S, v));
   }
-  // волосы шапкой
-  for (let y = cy - ry - 3; y < cy - 6; y++) for (let x = cx - rx - 2; x <= cx + rx + 2; x++) {
-    const nx = (x - cx) / (rx + 2), ny = (y - cy + 4) / (ry + 1); if (nx * nx + ny * ny > 1) continue;
-    const str = hash(x, 0, 41) < 0.3, c = nx < -0.3 ? HC[str ? 3 : 2] : nx < 0.3 ? HC[str ? 2 : 1] : HC[str ? 1 : 0]; P(x, y, c);   // пряди сверху вниз, свет слева
+  // уши
+  for (const sd of [-1, 1]) for (let y = cy - 4; y <= cy + 7; y++) for (let k = 0; k < 4; k++) {
+    if ((k / 4) ** 2 + ((y - cy - 1.5) / 6) ** 2 > 1) continue;
+    P(cx + sd * (rx + k - 1), y, Rm(S, (sd < 0 ? 0.6 : 0.3) - (k === 1 ? 0.15 : 0)));
   }
-  if (fem && longH) for (let y = cy - 8; y < cy + 30; y++) for (const side of [-1, 1]) for (let k = 0; k < 6; k++) {   // длинные волосы по бокам до плеч
-    const x = cx + side * (rx - 1 + k); P(x, y, HC[side < 0 ? (k < 2 ? 3 : 2) : (k < 2 ? 1 : 0)]);
+  // голова
+  const ey = cy - 1, ex = Math.round(rx * 0.42), my = cy + Math.round(ry * 0.56), nose = w.nose || 'straight';
+  const nl = nose === 'big' ? 12 : nose === 'small' ? 8 : 10;
+  for (let y = cy - ry; y <= cy + ry; y++) { const h = hw(y); for (let x = Math.ceil(cx - h); x <= Math.floor(cx + h); x++) {
+    const nx = (x - cx) / (rx + 1), ny = (y - cy) / (ry + 1), nz = Math.sqrt(Math.max(0.05, 1 - nx * nx * 0.9 - ny * ny * 0.7));
+    let v = 0.18 + 0.85 * Math.max(0, nx * Lx + ny * Ly + nz * Lz);
+    const dx = x - cx, dy = y - ey;
+    for (const s of [-1, 1]) { const e = ((dx - s * ex) / 6) ** 2 + ((dy + 0.5) / 3.6) ** 2; if (e < 1) v -= 0.16 * (1 - e) + 0.05; }   // глазницы
+    if (dy === -5 || dy === -6) v += 0.06;   // надбровье
+    if (Math.abs(dx + 1) <= 1 && dy > 0 && dy < nl - 1) v += 0.12;   // спинка носа
+    if (dx >= 2 && dx <= 3 && dy > 1 && dy < nl) v -= 0.2 + (dy > nl - 3 ? 0.08 : 0);   // тень сбоку носа
+    if (Math.abs(dx) <= 3 && dy === nl + 1) v -= 0.22;   // под носом
+    const ch = ((dx + ex + 2) / 5) ** 2 + ((dy - 5) / 3) ** 2; if (ch < 1) v += 0.08;   // скула на свету
+    const hol = ((dx - ex - 1) / 4) ** 2 + ((dy - 8) / 4) ** 2; if (hol < 1) v -= 0.1;
+    if (y === my + 3 && Math.abs(dx) < 4) v -= 0.14;   // под губой
+    if (y > cy + ry - 5 && Math.abs(dx) < 4 && y < cy + ry - 2) v += 0.06;   // подбородок
+    if (w.old && ((y === cy - ry + 9 || y === cy - ry + 12) && Math.abs(dx) < rx * 0.55 && hash(x >> 1, y, 3) < 0.8)) v -= 0.12;
+    if (w.old && Math.abs(Math.abs(dx) - (4 + (y - ey - nl + 2) * 0.5)) < 0.7 && y > ey + nl - 2 && y < my + 2) v -= 0.13;
+    let ramp = S;
+    if (w.ruddy && ch < 1.6 && Math.abs(dx) > 3) ramp = BL;
+    if (w.freckles && Math.abs(dy - 4) < 3 && Math.abs(dx) < ex + 4 && hash(x, y, seed) < 0.12) v -= 0.18;
+    if (hash(x >> 2, y >> 2, seed) < 0.06) v -= 0.03;
+    P(x, y, Rm(ramp, v));
+  } }
+  // ноздри и кончик носа
+  P(cx - 1, ey + nl - 1, S[5]); P(cx - 2, ey + nl, S[4]); P(cx - 2, ey + nl + 1, S[1]); P(cx + 2, ey + nl + 1, S[1]); P(cx, ey + nl + 1, S[2]);
+  if (nose === 'hook') { P(cx - 2, ey + 3, S[5]); P(cx - 2, ey + 4, S[4]); }
+  // глаза
+  const IR = HPR['i_' + ((w.eyes && w.eyes.iris) || 'o')] || HPR.i_o, LID = [Math.max(0, S[0][0] - 20), Math.max(0, S[0][1] - 14), Math.max(0, S[0][2] - 10)];
+  for (const s of [-1, 1]) { const X = cx + s * ex;
+    if (blink) { for (let x = -3; x <= 3; x++) P(X + x, ey, LID); continue; }
+    for (let x = -2; x <= 2; x++) { P(X + x, ey, x < 1 ? [206, 196, 184] : [176, 164, 152]); P(X + x, ey - 1, [150, 136, 124]); P(X + x, ey + 1, Rm(S, 0.38)); }
+    for (let x = -3; x <= 3; x++) P(X + x, ey - 2, LID);
+    if (fem) { P(X + s * 4, ey - 2, LID); P(X + s * 4, ey - 3, LID); }
+    P(X, ey, IR[1]); P(X + 1, ey, IR[0]); P(X, ey - 1, IR[0]); P(X + 1, ey - 1, [20, 14, 12]); P(X, ey - 1, [236, 228, 216]);
+    // брови по нраву
+    const bt = w.brow || 'flat';
+    for (let x = -4; x <= 4; x++) { const tIn = (s > 0 ? -x : x) / 4;   // -1 у переносицы
+      let yy = ey - 5 + (bt === 'stern' ? Math.round((tIn + 1) * -0.9) + 1 : bt === 'sad' ? Math.round((tIn + 1) * 0.9) - 1 : bt === 'raised' ? -1 : 0) + (Math.abs(x) === 4 ? 1 : 0);
+      P(X + x, yy, HC[x * s < 0 ? 1 : 0]); if (Math.abs(x) < 3) P(X + x, yy + 1, HC[1]); }
   }
-  // глаза: белок, радужка, блик, веко
-  [[cx - 8, cy + 1], [cx + 6, cy + 1]].forEach(([ex, ey]) => {
-    for (let x = -3; x <= 3; x++) { P(ex + x, ey, '#e8e0d8'); P(ex + x, ey - 1, '#6a3a2a'); }
-    P(ex, ey, '#3a5a6a'); P(ex + 1, ey, '#3a5a6a'); P(ex, ey + 1 - 1, '#1a1a20'); P(ex - 1, ey - 0, '#3a5a6a'); P(ex + 1, ey - 1 + 1, '#fff');
-    for (let x = -3; x <= 3; x++) P(ex + x, ey - 4, '#4a3020');
-  });
-  // нос и губы
-  for (let y = cy + 3; y < cy + 11; y++) P(cx + 1, y, skin[1]); P(cx, cy + 11, skin[1]); P(cx + 2, cy + 11, skin[1]); P(cx - 1, cy + 10, skin[4]);
-  for (let x = -5; x <= 5; x++) { P(cx + x, cy + 15, '#7a3a34'); P(cx + x, cy + 16, Math.abs(x) < 4 ? '#a0564a' : skin[2]); }
-  const bd = who && who.beard;   // борода и усы прядями цвета волос
-  if (bd === 'full') for (let y = cy + 9; y <= cy + ry + 4; y++) for (let x = cx - rx + 2; x <= cx + rx - 2; x++) { const nx = (x - cx) / rx, ny = (y - cy) / (ry + 4); if (nx * nx + ny * ny > 1 || (y > cy + 13 && y < cy + 17 && Math.abs(x - cx) < 5)) continue; P(x, y, HC[nx < -0.2 ? (hash(x, 1, 7) < 0.3 ? 3 : 2) : (hash(x, 1, 7) < 0.3 ? 2 : 1)]); }
-  if (bd === 'moust' || bd === 'full') for (let x = -7; x <= 7; x++) { P(cx + x, cy + 13, HC[x < 0 ? 2 : 1]); if (Math.abs(x) > 2) P(cx + x, cy + 14, HC[x < 0 ? 2 : 1]); }
-  if (bd === 'stub') for (let y = cy + 12; y <= cy + ry - 1; y++) for (let x = cx - rx + 4; x <= cx + rx - 4; x++) if (hash(x, y, 9) < 0.25) P(x, y, skin[1]);
-  // платок женщин Подмостья поверх волос
-  if (who && who.headwear && who.headwear.type === 'kerchief') { const K = HP_CLOTH.podmoste; for (let y = cy - ry - 4; y < cy - 2; y++) for (let x = cx - rx - 3; x <= cx + rx + 3; x++) { const nx = (x - cx) / (rx + 3), ny = (y - cy + 2) / (ry + 2); if (nx * nx + ny * ny > 1) continue; P(x, y, K[Math.max(0, Math.min(3, Math.round(2 - nx * 1.4 - ny * 0.6 + (hash(x >> 2, y, 3) < 0.2 ? -1 : 0))))]); } }
+  // рот
+  const mw = Math.round((w.mouthW || 4) * 0.9) + 1, mo = w.mouth || 'neutral';
+  for (let x = -mw; x <= mw; x++) {
+    const e = Math.abs(x) / mw; let yy = my;
+    if (mo === 'smile' && e > 0.6) yy -= 1; if (mo === 'frown' && e > 0.6) yy += 1; if (mo === 'smirk' && x > mw * 0.5) yy -= 1;
+    P(cx + x, yy, [Math.round(S[0][0] * 0.9), Math.round(S[0][1] * 0.8), Math.round(S[0][2] * 0.8)]);
+    if (w.lips && Math.abs(x) < mw) { P(cx + x, yy - 1, [140, 70, 62]); P(cx + x, yy + 1, Math.abs(x) < 2 ? [190, 110, 96] : [164, 88, 78]); }
+    else if (mo !== 'thin' && Math.abs(x) < mw - 1) P(cx + x, yy + 1, Rm(S, 0.68));
+  }
+  // борода, усы, щетина
+  const bd = w.beard;
+  if (bd === 'full') for (let y = cy + 6; y <= cy + ry + 5; y++) { const h = hw(Math.min(y, cy + ry - 1)) + (y > cy + ry - 2 ? 2 : 0); for (let x = Math.ceil(cx - h); x <= Math.floor(cx + h); x++) {
+    const dx = x - cx; if (y < my - 3 && Math.abs(dx) < rx * 0.62) continue; if (y >= my - 1 && y <= my + 1 && Math.abs(dx) <= mw) continue;
+    const v = 0.55 - dx / rx * 0.3 + (vnoise(x / 1.3, y / 6, seed + 9) - 0.5) * 0.55 - (y > cy + ry ? 0.15 : 0); P(x, y, Rm(HC, v)); } }
+  if (bd === 'moust' || bd === 'full') for (let x = -mw - 2; x <= mw + 2; x++) { P(cx + x, my - 2, Rm(HC, 0.55 - x / 10)); P(cx + x, my - 1, Rm(HC, 0.4 - x / 10)); if (Math.abs(x) > mw - 1) P(cx + x, my, Rm(HC, 0.3)); }
+  if (bd === 'stub') for (let y = my - 3; y <= cy + ry; y++) { const h = hw(y) - 2; for (let x = Math.ceil(cx - h); x <= cx + h; x++) if (hash(x, y, seed + 4) < 0.32 && !(Math.abs(y - my) <= 1 && Math.abs(x - cx) <= mw)) P(x, y, Rm(S, 0.22)); }
+  // волосы поверх головы
+  const hs = hr.style || 'short', ktype = w.headwear && w.headwear.type;
+  if (ktype !== 'kerchief') {
+    const pad = hs === 'cropped' ? 1 : hs === 'messy' ? 4 : 3;
+    for (let y = cy - ry - pad - (hs === 'bun' ? 8 : 0); y < cy + (longH ? 4 : -2); y++) { const h = dome(y, pad); for (let x = Math.ceil(cx - h); x <= Math.floor(cx + h); x++) {
+      const dx = x - cx, t = Math.abs(dx) / rx, line = cy - ry * 0.42 + t * t * ry * 0.38 + (hs === 'messy' ? (hash(x >> 1, 0, seed) - 0.5) * 4 : 0);
+      if (y > line && !(longH && Math.abs(dx) > rx - 3) && !(Math.abs(dx) > rx - 1 && y < cy - 4 + (hs === 'cropped' ? -6 : 0))) continue;
+      if (hs === 'balding' && Math.abs(dx) < rx * 0.62 && y < line) continue;
+      if (y > cy - 4 && Math.abs(dx) < rx - 1 && !longH) continue;
+      const nx = dx / (rx + pad), ny = (y - cy) / (ry + pad);
+      let v = 0.34 + 0.55 * Math.max(0, nx * Lx + ny * Ly + 0.6) - 0.25 + (vnoise(x / 1.5, y / 5, seed + 2) - 0.5) * 0.45;
+      if (hs === 'neat' && dx === -Math.round(rx * 0.35) && y < line - 1) v = 0.05;
+      P(x, y, Rm(HC, v));
+    } }
+    if (hs === 'bun') for (let y = -6; y <= 5; y++) for (let x = -6; x <= 6; x++) { const r = Math.hypot(x, y * 1.1); if (r < 6) P(cx + x, cy - ry - 8 + y, Rm(HC, 0.6 - (x + y) * 0.06 + (vnoise((cx + x) / 1.5, y, seed) - 0.5) * 0.4)); }
+  }
+  // головные уборы
+  if (ktype === 'kerchief' || ktype === 'cap' || ktype === 'hat') {
+    const K = HPR['c_' + (w.headwear.ramp || 'brown')] || HPR.c_brown;
+    const pad = ktype === 'kerchief' ? 3 : 2, top = cy - ry - (ktype === 'hat' ? 8 : pad), bot = ktype === 'kerchief' ? cy + ry - 6 : cy - Math.round(ry * 0.45);
+    for (let y = top; y <= bot; y++) { const h = dome(y + (ktype === 'hat' ? 6 : 0), pad + (ktype === 'hat' ? 3 : 0)); for (let x = Math.ceil(cx - h); x <= Math.floor(cx + h); x++) {
+      const dx = x - cx;
+      if (ktype === 'kerchief') { const edge = cy - ry * 0.45 + (dx / rx) ** 2 * ry * 0.2; if (y > edge && Math.abs(dx) < h - 4 - (y - edge) * 0.12) continue; }
+      let v = 0.62 - dx / (h + 1) * 0.35 - (y - top) / 70 + (ktype === 'hat' ? (vnoise(x / 1.2, y / 2, 5) - 0.5) * 0.5 : Math.sin(dx * 0.45 + y * 0.25) * 0.07);
+      if (y === bot && ktype !== 'kerchief') v -= 0.3; P(x, y, Rm(K, v)); } }
+    if (ktype === 'kerchief') { const edge = Math.round(cy - ry * 0.45); for (let x = -rx + 2; x <= rx - 2; x++) P(cx + x, edge + Math.round((x / rx) ** 2 * ry * 0.2), Rm(K, 0.82 - x / 40)); }
+    if (ktype === 'cap') for (let x = -rx - 2; x <= rx + 4; x++) { P(cx + x, bot + 1, Rm(K, 0.2)); P(cx + x, bot, Rm(K, 0.7 - x / 40)); }
+    if (ktype === 'kerchief') for (let y = 0; y < 7; y++) for (let x = -2 - (y >> 1); x <= 2 + (y >> 1); x++) P(cx + x + 3, cy + ry - 3 + y, Rm(K, 0.5 - x * 0.07 - y * 0.03));
+  }
+  // обереги: шнурок с подвеской, серебряная цепь
+  if (w.acc && w.acc.includes('charm')) { for (let k = 0; k < 14; k++) { P(cx - 9 + k * 0.4, y0 + 4 + k, HPR.c_leather[1]); P(cx + 9 - k * 0.4, y0 + 4 + k, HPR.c_leather[1]); } for (let y = 0; y < 5; y++) for (let x = -2; x <= 2; x++) if (Math.abs(x) + Math.abs(y - 2) < 3) P(cx + x, y0 + 18 + y, HPR.c_gold[x + y < 2 ? 5 : 3]); }
+  if (w.acc && w.acc.includes('silver')) for (let k = -12; k <= 12; k++) P(cx + k, y0 + 10 + Math.round(k * k / 22), k % 2 ? [200, 204, 212] : [120, 124, 134]);
+  // контур: снаружи на стороне тени темнее, на свету мягче
+  const src = new Uint8ClampedArray(d);
+  for (let y = 0; y < PH; y++) for (let x = 0; x < PW; x++) {
+    const i = (y * PW + x) * 4; if (!src[i + 3]) continue;
+    const op = (X, Y) => X >= 0 && Y >= 0 && X < PW && Y < PH && src[(Y * PW + X) * 4 + 3];
+    const lit = !op(x - 1, y) || !op(x, y - 1), dark = !op(x + 1, y) || !op(x, y + 1);
+    if (dark || lit) { const k = dark ? 0.42 : 0.72; d[i] *= k; d[i + 1] *= k; d[i + 2] *= k; }
+  }
+  const c = document.createElement('canvas'); c.width = PW; c.height = PH; c.getContext('2d').putImageData(img, 0, 0);
+  return c;
+}
+const HP_TMP = document.createElement('canvas');
+function hiPortrait(h, ox, X, Y, who, fac) {
+  const blink = (performance.now() % 4300) < 140, key = (who && (who.id || who.name) || 'x') + '|' + fac + '|' + (blink ? 1 : 0);
+  let c = HP_CACHE.get(key); if (!c) { if (HP_CACHE.size > 40) HP_CACHE.clear(); c = hpRender(who, fac, blink); HP_CACHE.set(key, c); }
+  if (HP_TMP.width !== c.width || HP_TMP.height !== c.height) { HP_TMP.width = c.width; HP_TMP.height = c.height; }
+  const t = HP_TMP.getContext('2d'); t.globalCompositeOperation = 'source-over'; t.clearRect(0, 0, c.width, c.height); t.drawImage(c, 0, 0);
+  const dim = {morning: 0.08, day: 0, evening: 0.38, night: 0.48}[G.phase] || 0;
+  if (dim) { t.globalCompositeOperation = 'source-atop'; t.fillStyle = 'rgba(16,16,40,' + dim + ')'; t.fillRect(0, 0, c.width, c.height); t.globalCompositeOperation = 'source-over'; }
+  h.drawImage(HP_TMP, ox + X - 8, Y - 10);
 }
 // посетитель в полном разрешении: Scale2x сглаживает лесенки на контурах лица, плеч и волос, не добавляя новых цветов
 function scale2xRegion(h, ox) {
@@ -3775,17 +4256,12 @@ function hiDetail(h, ox) {
   // тень на ступень темнее того, что уже лежит под точкой со светом старой сетки: слой не спорит с освещением
   const D = (x, y) => { const i = ((y >> 1) * W + (x >> 1)) * 4, k = RGB2KEY.get((src[i] << 16) | (src[i + 1] << 8) | src[i + 2]); if (!k || !DARKER[k]) return; h.fillStyle = PAL[DARKER[k]][0]; h.fillRect(ox + x, y, 1, 1); };
   if (window.HI_PORTRAIT && scn.whoX != null && sceneMode() === 'shop') hiPortrait(h, ox, scn.whoX * HI, 34 * HI, G.cust ? personOf(G.cust) : null, G.cust && G.cust.faction);
-  // столешница: тонкие волокна в полпикселя старой сетки
-  if (sceneMode() === 'shop') for (let x = 0; x < W * HI; x++) {
-    if (hash(x >> 4, 1, 31) < 0.5) D(x, 211 + (hash(x >> 5, 2, 32) < 0.5 ? 0 : 1));
-    if (hash(x >> 4, 3, 33) < 0.35) D(x, 221);
-  }
 }
 // титул: сцена лавки на весь экран, целым шагом, с обрезкой по краям
 function titleBg(mode) {
   const cv = $('titleCv'), dpr = window.devicePixelRatio || 1, w = Math.round(innerWidth * dpr), h = Math.round(innerHeight * dpr);
   if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
-  const src = mode === 'shop' ? compCv : nightCv, k = Math.max(1, Math.ceil(Math.max(w / src.width, h / src.height)));
+  const src = mode === 'shop' ? (hiCv.width ? hiCv : compCv) : nightCv, k = Math.max(1, Math.ceil(Math.max(w / src.width, h / src.height)));
   const c = cv.getContext('2d'); c.imageSmoothingEnabled = false;
   c.drawImage(src, Math.round((w - src.width * k) / 2), Math.round((h - src.height * k) / 2), src.width * k, src.height * k);
 }
