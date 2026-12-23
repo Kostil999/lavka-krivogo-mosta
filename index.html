@@ -336,6 +336,7 @@ body:not(.pc) #achPop{transform:translate(-50%,30%)}body:not(.pc) #achPop.on{tra
 .pcday #cLine,.pcday #cEmpty,.pcday #dock,.pcday #tabs [data-tab="stock"]{display:none}
 .pcday #counter,.pcday #actions{padding:.4rem .8rem}
 .pcday #counter{flex-wrap:wrap}
+.pcday.walls #tabs [data-tab="book"],.pcday.walls #tabs [data-tab="rep"],.pcday.walls #tabs [data-tab="learn"]{display:none}
 .pcday #tabs{position:fixed;left:.8rem;bottom:.8rem;z-index:14;display:flex;flex-direction:column;width:auto;border:0;background:none;gap:.15rem}
 .pcday #tabs button{flex:none;padding:.15rem .5rem;font-size:.8rem;background:rgba(36,23,16,.9);border:1px solid #4a2e20;text-align:left;justify-content:flex-start;min-height:0}
 .pcday #tabs button.on{border-color:#9a6a3c}
@@ -3761,7 +3762,7 @@ function hrHoleTop(X) {   // верх проёма в 360x320: не ниже с�
 }
 function hrPaint(RW, RH, ox) {
   const img = new ImageData(RW, RH), d = img.data;
-  const P = (X, Y, c) => { const x = X + ox; if (x < 0 || Y < 0 || x >= RW || Y >= RH) return; const i = (Y * RW + x) * 4; d[i] = c[0]; d[i + 1] = c[1]; d[i + 2] = c[2]; d[i + 3] = 255; };
+  const P = (X, Y, c) => { const x = Math.round(X) + ox; Y = Math.round(Y); if (x < 0 || Y < 0 || x >= RW || Y >= RH) return; const i = (Y * RW + x) * 4; d[i] = c[0]; d[i + 1] = c[1]; d[i + 2] = c[2]; d[i + 3] = 255; };
   const R = (ramp, v) => ramp[Math.max(0, Math.min(ramp.length - 1, Math.round(v * (ramp.length - 1))))];
   const X0 = -ox, X1 = RW - ox;
   const WX0 = WIN.x0 * 2, WX1 = WIN.x1 * 2, WB = WIN.bottom * 2;
@@ -4002,10 +4003,84 @@ function hrPaint(RW, RH, ox) {
     if (ly < 6) v -= (6 - ly) * 0.05;   // тень от кромки столешницы
     P(X, Y, R(HRP.wood, v));
   }
+  if (LAY.ext >= 38) hrWall(P, R);
   // проём окна прозрачный: там старая улица и посетитель
   for (let X = WX0; X < WX1; X++) { const tp = hrHoleTop(X); for (let Y = tp; Y < WB; Y++) { const x = X + ox; if (x >= 0 && x < RW) d[(Y * RW + x) * 4 + 3] = 0; } }
   const c = document.createElement('canvas'); c.width = RW; c.height = RH; c.getContext('2d').putImageData(img, 0, 0);
   return c;
+}
+// Вещи на боковых стенах (просьба владельца 23.12): слева полочка с книгой цен и крюки с инструментами осмотра,
+// справа гербы пяти сил с полоской отношения и портреты трёх учителей. Нажатие открывает своё окно.
+function wallOn() { return LAY.ext >= 38 && sceneMode() === 'shop'; }
+const WALLZ = {wbook: [-37, 24, 34, 24], wtools: [-37, 52, 34, 40], wrep: [181, 16, 44, 46], wlearn: [181, 64, 44, 28]};
+const TOOLS = [{id: 'lupa', day: 3, x: -30, name: 'Лупа'}, {id: 'scale', day: 4, x: -20, name: 'Весы'}, {id: 'mirror', day: 6, x: -10, name: 'Зеркальце'}];
+function toolsMask() { return TOOLS.map(t => G && G.day >= t.day ? 1 : 0).join(''); }
+function hrWall(P, R) {   // P(X, Y, rgb), R(ramp, v); координаты 360x320 от левого края середины сцены
+  const pal = k => hx(PAL[k][0]);
+  // полочка на двух кронштейнах и книги
+  for (let X = -74; X < -6; X++) { P(X, 46, HRP.wood[6]); P(X, 47, HRP.wood[4]); P(X, 48, HRP.wood[3]); P(X, 49, HRP.wood[1]); }
+  for (const bx of [-68, -16]) for (let k = 0; k < 8; k++) { P(bx + k * 0.5, 50 + k, HRP.iron[3]); P(bx + 1 + k * 0.5, 50 + k, HRP.iron[1]); }
+  const book = (x0, w, h, ramp, tilt) => { for (let Y = 46 - h; Y < 46; Y++) for (let X = x0; X < x0 + w; X++) { const sx = X + Math.round((46 - Y) * tilt); const e = X === x0 || X === x0 + w - 1; P(sx, Y, e ? ramp[0] : R(ramp, 0.6 - (X - x0) / w * 0.4 + ((Y - 46 + h) % 9 === 2 ? 0.3 : 0))); } };
+  book(-70, 14, 20, HRP.red, 0); book(-55, 7, 16, HRP.wood, 0); book(-47, 6, 18, hx('#2a3a4a') && [hx('#141c24'), hx('#22303c'), hx('#34485a'), hx('#4a6278')], 0); book(-36, 8, 14, HRP.olive, 0.25);
+  for (let X = -67; X < -59; X++) P(X, 32, HRP.brass[4]);   // золотое тиснение на книге цен
+  // железная планка с тремя крюками
+  for (let X = -74; X < -6; X++) { P(X, 108, HRP.iron[4]); P(X, 109, HRP.iron[2]); P(X, 110, HRP.iron[0]); }
+  for (const t of TOOLS) { const X = t.x * 2; for (let k = 0; k < 5; k++) P(X, 111 + k, HRP.iron[3]); P(X + 1, 115, HRP.iron[3]); P(X + 2, 114, HRP.iron[3]);
+    if (!(G && G.day >= t.day)) continue;
+    if (t.id === 'lupa') { for (let y = -7; y <= 7; y++) for (let x = -7; x <= 7; x++) { const r = Math.hypot(x, y); if (r > 7) continue; P(X + x, 126 + y, r > 5.5 ? HRP.brass[r > 6.5 ? 1 : (x + y < 0 ? 4 : 2)] : R([hx('#2a3c48'), hx('#46606e'), hx('#7a96a2'), hx('#c4d6dc')], 0.45 - (x + y) * 0.05 + (x === -2 && y === -3 ? 0.5 : 0))); }
+      for (let k = 0; k < 12; k++) { P(X + 4 + k * 0.4, 133 + k, HRP.wood[5]); P(X + 5 + k * 0.4, 133 + k, HRP.wood[2]); } }
+    if (t.id === 'scale') { for (let Y = 116; Y < 140; Y++) P(X, Y, HRP.brass[3]); for (let x = -9; x <= 9; x++) P(X + x, 120, HRP.brass[x < 0 ? 4 : 2]);
+      for (const s of [-9, 9]) { for (let k = 0; k < 9; k++) { P(X + s - 3 + k * 0.3, 121 + k, HRP.iron[3]); P(X + s + 3 - k * 0.3, 121 + k, HRP.iron[3]); } for (let x = -4; x <= 4; x++) { P(X + s + x, 130, HRP.brass[x < 0 ? 4 : 2]); P(X + s + x, 131, HRP.brass[1]); } } }
+    if (t.id === 'mirror') { for (let y = -8; y <= 8; y++) for (let x = -6; x <= 6; x++) { const r = (x / 6) ** 2 + (y / 8) ** 2; if (r > 1) continue; P(X + x, 126 + y, r > 0.7 ? HRP.brass[x < 0 ? 4 : 2] : R([hx('#3a4450'), hx('#6a7884'), hx('#a8b8c4'), hx('#e0eaf0')], 0.5 - x * 0.06 - y * 0.03)); }
+      for (let Y = 135; Y < 146; Y++) { P(X, Y, HRP.brass[3]); P(X + 1, Y, HRP.brass[1]); } }
+  }
+  // гербы пяти сил: щит с цветом силы и знаком, под щитом полоска отношения (её рисует передний план)
+  FAC5.forEach((f, i) => {
+    const [sx, sy] = wallShield(i), ramp = FACTIONS[f].ramp.map(pal).reverse();
+    for (let y = 0; y < 26; y++) for (let x = 0; x < 22; x++) {
+      const dx = x - 10.5, edgeW = y < 16 ? 11 : 11 - (y - 16) * 1.1; if (Math.abs(dx) > edgeW) continue;
+      const rim = Math.abs(dx) > edgeW - 1.5 || y < 1.5;
+      P(sx + x, sy + y, rim ? HRP.brass[dx < 0 ? 4 : 2] : R(ramp, 0.62 - dx / 22 - y / 70));
+    }
+    const sign = [[[10, 6], [11, 6], [8, 10], [13, 10], [7, 14], [14, 14], [10, 14], [11, 14]], [[10, 5], [11, 5], [9, 9], [12, 9], [10, 13], [11, 13], [10, 17], [11, 17]], [[10, 5], [10, 9], [10, 13], [10, 17], [11, 5], [11, 9], [11, 13], [11, 17], [7, 9], [14, 9]], [[8, 8], [13, 8], [9, 12], [12, 12], [10, 16], [11, 16]], [[7, 7], [14, 7], [8, 11], [13, 11], [10, 9], [11, 9], [10, 15], [11, 15]]][i];
+    for (const [x, y] of sign) { P(sx + x, sy + y, HRP.parch[5]); P(sx + x, sy + y + 1, HRP.parch[3]); }
+  });
+  // портреты учителей в рамках: лопата копателя, весы торговца, молот мастера
+  for (let i = 0; i < 3; i++) {
+    const fx = 364 + i * 26, fy = 132;
+    for (let y = 0; y < 32; y++) for (let x = 0; x < 22; x++) {
+      const fr = x < 2 || x > 19 || y < 2 || y > 29;
+      P(fx + x, fy + y, fr ? HRP.wood[(x < 2 || y < 2) ? 6 : 2] : R(HRP.parch, 0.5 - y / 80));
+    }
+    const C = HRP.wood[1], cx = fx + 11;
+    if (i === 0) { for (let y = 6; y < 22; y++) P(cx, fy + y, C); for (let y = 21; y < 27; y++) for (let x = -3; x <= 3; x++) if (Math.abs(x) < 4 - (y - 21) * 0.5) P(cx + x, fy + y, HRP.iron[2]); }
+    if (i === 1) { for (let y = 6; y < 24; y++) P(cx, fy + y, C); for (let x = -7; x <= 7; x++) P(cx + x, fy + 9, C); for (const s of [-6, 6]) for (let x = -3; x <= 3; x++) P(cx + s + x, fy + 16, C); for (let x = -4; x <= 4; x++) P(cx + x, fy + 25, C); }
+    if (i === 2) { for (let y = 12; y < 27; y++) P(cx + 1, fy + y, C); for (let y = 7; y < 13; y++) for (let x = -5; x <= 6; x++) P(cx + x, fy + y, HRP.iron[x < 0 ? 3 : 1]); }
+  }
+}
+function wallShield(i) { return i < 3 ? [366 + i * 26, 34] : [379 + (i - 3) * 26, 82]; }
+// полоски отношения под гербами: каждый кадр, по текущей репутации
+function wallBars(fx) {
+  if (!wallOn()) return;
+  FAC5.forEach((f, i) => {
+    const [sx, sy] = wallShield(i), x0 = Math.floor(sx / 2), y = Math.floor(sy / 2) + 14, v = Math.max(-100, Math.min(100, G.rep[f] || 0));
+    for (let x = 0; x < 11; x++) { px(fx, x0 + x, y, '0'); px(fx, x0 + x, y + 1, '0'); }
+    const n = Math.round(Math.abs(v) / 100 * 5);
+    for (let k = 0; k < n; k++) { const X = x0 + 5 + (v >= 0 ? k + 1 : -k - 1); px(fx, X, y, v >= 0 ? 'L' : 'p'); px(fx, X, y + 1, v >= 0 ? 'l' : 'R'); }
+    px(fx, x0 + 5, y, 'h'); px(fx, x0 + 5, y + 1, 'h');
+  });
+}
+function wallTap(p) {
+  if (!wallOn()) return false;
+  if (inZone(WALLZ.wbook, p.x, p.y)) { act('tab', 'book'); return true; }
+  if (inZone(WALLZ.wrep, p.x, p.y)) { act('tab', 'rep'); return true; }
+  if (inZone(WALLZ.wlearn, p.x, p.y)) { act('tab', 'learn'); return true; }
+  if (inZone(WALLZ.wtools, p.x, p.y)) {
+    const t = TOOLS.reduce((b, t) => Math.abs(t.x - p.x) < Math.abs(b.x - p.x) ? t : b);
+    toast(G.day >= t.day ? t.name + ' на крюке. Осматривать вещи ею научишься позже.' : t.name + ' появится на ' + ['', '', '', 'третий', 'четвёртый', 'пятый', 'шестой'][t.day] + ' день.');
+    return true;
+  }
+  return false;
 }
 function hrBell() {   // колокольчик 28x30, качается целиком вокруг ушка
   const c = document.createElement('canvas'); c.width = 28; c.height = 30; const x = c.getContext('2d');
@@ -4041,9 +4116,10 @@ function hrForeground(fx, t) {
   for (let i = 0; i < 3; i++) microText(fx, ['150', '300', '120'][i], 137 + i * 13, 82, 'r');
   for (let x = 139; x < 173; x++) if (x % 3) px(fx, x, 89, 'O');
   drawDust(fx, t);
+  wallBars(fx);
 }
 function hrCompose(h, t) {
-  const RW = hiCv.width, RH = hiCv.height, ox = LAY.ext * HI, key = RW + '|' + ox;
+  const RW = hiCv.width, RH = hiCv.height, ox = LAY.ext * HI, key = RW + '|' + ox + '|' + toolsMask();
   if (HR.key !== key) { HR.cache = hrPaint(RW, RH, ox); HR.key = key; HR.bell = HR.bell || hrBell(); }
   for (const c of [HR.room, HR.mask, HR.lm]) if (c.width !== RW || c.height !== RH) { c.width = RW; c.height = RH; }
   if (HR.fg.width !== compCv.width || HR.fg.height !== H) { HR.fg.width = compCv.width; HR.fg.height = H; }
@@ -4417,6 +4493,7 @@ function layout() {
   if (pcday) {   // сцена во всю ширину: стена и прилавок тянутся за край, по высоте целый шаг
     LAY.scale = Math.max(1, Math.floor((safeV - 2) / H));
     LAY.LW = Math.max(W, Math.ceil(vw / LAY.scale)); LAY.ext = Math.floor((LAY.LW - W) / 2);
+    document.body.classList.toggle('walls', LAY.ext >= 38);
   } else if (LAY.pc) {
     LAY.scale = Math.max(1, Math.min(Math.floor((safeV - 8) / H), Math.floor(vw * 0.6 / W)));
     LAY.LW = W; LAY.ext = 0;
@@ -5960,6 +6037,7 @@ sceneCv.addEventListener('pointerup', e => {
   if (mode === 'home') { const z = HOME_ORDER.find(k => inZone(ZONE['h_' + k], p.x, p.y)); if (z) homeTap(z); return; }
   if (mode === 'dig') { const i = digCellAt(p.x, p.y); if (i >= 0) act('dig', i); return; }
   if (mode === 'market') { marketTap(p.x, p.y); return; }
+  if (wallTap(p)) return;
   if (inZone(ZONE.bell, p.x, p.y)) return act('bell');
   if (scn.catVis && !L.id && Math.abs(dy) < 12 && inZone([113, 84, 15, 14], p.x, p.y)) { scn.catT = performance.now(); lastAct = scn.catT; tone([55, 82, 110], 0.7, 0.05, 'sawtooth'); return; }
   if (inZone(ZONE.shutter, p.x, p.y)) {
