@@ -331,7 +331,7 @@ body:not(.pc) #achPop{transform:translate(-50%,30%)}body:not(.pc) #achPop.on{tra
    склад на пол-экрана под прилавком, подсказки и горячие клавиши мелко в левом нижнем углу */
 .pcday #main{display:block;position:relative}
 .pcday #stageBox{width:100%!important;border:0;align-items:center}
-.pcday #side{position:absolute;right:.8rem;bottom:.8rem;width:var(--sideW,22rem);max-height:var(--sideH,50vh);border:2px solid #9a6a3c;background:rgba(36,23,16,.95);box-shadow:4px 4px 0 rgba(13,11,16,.5);z-index:14;overflow:hidden;flex:none}
+.pcday #side{position:absolute;right:.8rem;bottom:.8rem;width:var(--sideW,22rem);max-height:var(--sideH,50vh);border:2px solid #9a6a3c;background:rgba(36,23,16,.95);box-shadow:4px 4px 0 rgba(13,11,16,.5);z-index:14;overflow:visible;flex:none}
 .pcday #cust{min-height:0;padding:.5rem .8rem}
 .pcday #cLine,.pcday #cEmpty,.pcday #dock,.pcday #tabs [data-tab="stock"]{display:none}
 .pcday #counter,.pcday #actions{padding:.4rem .8rem}
@@ -349,6 +349,15 @@ body:not(.pc) #achPop{transform:translate(-50%,30%)}body:not(.pc) #achPop.on{tra
 .pcday #drawer.win.side #gMain{display:flex;justify-content:center;margin:0}
 .pcday #drawer.win.side #drawerBody{padding:.5rem .8rem}
 #pcHints{display:none}
+/* ПК: сетки полупрозрачные, клетки видны при наведении и при переносе, вещи видны всегда; без рамок и подписей */
+.pc .grid,.pc #sceneCounter .grid,.pc #sceneBag .grid{background:rgba(13,11,16,.18);outline:0}
+.pc .grid>canvas:first-child,.pc #sceneCounter .grid>canvas:first-child,.pc #sceneBag .grid>canvas:first-child{opacity:0;transition:opacity .12s}
+.pc .grid:hover>canvas:first-child,.pc.dragging .grid>canvas:first-child,.pc #sceneCounter .grid:hover>canvas:first-child,.pc #sceneBag .grid:hover>canvas:first-child,.pc.dragging #sceneCounter .grid>canvas:first-child,.pc.dragging #sceneBag .grid>canvas:first-child{opacity:.8}
+.pc .grid .tile,.pc #sceneCounter .tile,.pc #sceneBag .tile{background:transparent;border-color:transparent}
+.pc .sceneGrid .glab{display:none}
+.pcday #drawer.win.side{background:none!important;border:0!important;box-shadow:none!important}
+.pcday #drawer.win.side .ghead h3,.pcday #drawer.win.side .gtip{display:none}
+.pcday #drawer.win.side .ghead{justify-content:flex-end;font-size:.75rem;opacity:.8}
 body:not(.pc) #sceneBag .grid > canvas:first-child{opacity:.5}
 .pcday #pcHints{display:block;position:fixed;z-index:14;font-size:.75rem;line-height:1.35;color:#c9a65a;background:rgba(36,23,16,.9);border:1px solid #4a2e20;padding:.3rem .5rem;pointer-events:none;white-space:nowrap}
 .pcday #pcHints kbd{font-size:.7rem}
@@ -2980,7 +2989,21 @@ const TRAY_MAX = 4;
 // Мелкая клетка, как в оригинале (просьба владельца 23.12): вещь занимает SUB x SUB клеток на каждую единицу размера из ITEMS.
 // Размеры в ITEMS и рисунки вещей прежние (16 точек на единицу), клетка сетки 8 точек.
 const SUB = 2, CELL = 8;
-function dims(it) { const d = ITEMS[it.id]; return it.r ? [d.h * SUB, d.w * SUB] : [d.w * SUB, d.h * SUB]; }
+// Занятое место вещи по её рисунку (просьба владельца 23.12: разные размеры и формы): клетки по краям рисунка, от 2 до прежнего размера.
+// Хранилища (мешок, ящик, сундук) остаются прежнего размера.
+const FOOT = new Map();
+function foot(d) {
+  let f = FOOT.get(d); if (f) return f;
+  const sp = SP[d.sp]; let fw = d.w * SUB, fh = d.h * SUB;
+  if (sp && !d.box) {
+    let x0 = 1e9, y0 = 1e9, x1 = -1, y1 = -1;
+    sp.rows.forEach((r, y) => { for (let x = 0; x < r.length; x++) if (r[x] !== '.') { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); } });
+    if (x1 >= 0) { fw = Math.max(2, Math.min(fw, Math.ceil((x1 - x0 + 2) / CELL))); fh = Math.max(2, Math.min(fh, Math.ceil((y1 - y0 + 2) / CELL))); f = [fw, fh, x0, y0, x1 - x0 + 1, y1 - y0 + 1]; }
+  }
+  f = f || [fw, fh, 0, 0, sp ? sp.w : 16, sp ? sp.h : 16]; FOOT.set(d, f); return f;
+}
+function fwh(d, r) { const f = foot(d); return r ? [f[1], f[0]] : [f[0], f[1]]; }
+function dims(it) { return fwh(ITEMS[it.id], it.r); }
 function newBox(id) { const b = ITEMS[id].box; return b ? {w: b.w * SUB, h: b.h * SUB, hidden: !!b.hidden, items: []} : null; }
 function mkItem(id) { const it = {u: G.uid++, id, x: 0, y: 0, r: 0}; const b = newBox(id); if (b) it.box = b; return it; }
 function gridList() {
@@ -3021,7 +3044,7 @@ function fits(gr, w, h, x, y, ignoreU) {
 function firstFit(gr, it, ignoreU) {
   if (gr.pocket) return fits(gr, 1, 1, 0, 0, ignoreU) ? {x: 0, y: 0, r: it.r || 0} : null;
   for (const r of [it.r || 0, it.r ? 0 : 1]) {
-    const d = ITEMS[it.id], [w, h] = r ? [d.h * SUB, d.w * SUB] : [d.w * SUB, d.h * SUB];
+    const [w, h] = fwh(ITEMS[it.id], r);
     for (let y = 0; y <= gr.h - h; y++) for (let x = 0; x <= gr.w - w; x++) if (fits(gr, w, h, x, y, ignoreU)) return {x, y, r};
   }
   return null;
@@ -3048,7 +3071,7 @@ function canStore(id) {
   if (G.tray.length < TRAY_MAX) return true;
   return gridList().some(([g, gr]) => g !== 'stash' && canEnter(it, g) && firstFit(gr, it));
 }
-function usedCells(gr) { return gr.items.reduce((n, o) => n + ITEMS[o.id].w * ITEMS[o.id].h * SUB * SUB, 0); }
+function usedCells(gr) { return gr.items.reduce((n, o) => { const [w, h] = dims(o); return n + w * h; }, 0); }
 function migrateSave(s) {
   if (s.counter && s.counter.w < 10 && !Array.isArray(s.counter)) s.counter.w = 10;   // прилавок 10x2 по всей нарисованной столешнице (22.12)
   if (s.grids) return subSave(s);
@@ -4791,8 +4814,8 @@ function rotateItem(u) {
   const f = findAny(u); if (!f || f.it.theirs) return false;
   const gr = f.where === 'grid' ? f.grid : f.where === 'counter' ? G.counter : f.where === 'cust' ? G.cust.bagGrid : null;
   if (!gr) return false;
-  const d = ITEMS[f.it.id]; if (d.w === d.h) { toast('Её как ни верти, всё одно.'); return false; }
-  const r = f.it.r ? 0 : 1, [w, h] = r ? [d.h * SUB, d.w * SUB] : [d.w * SUB, d.h * SUB];
+  const d = ITEMS[f.it.id]; if (foot(d)[0] === foot(d)[1]) { toast('Её как ни верти, всё одно.'); return false; }
+  const r = f.it.r ? 0 : 1, [w, h] = fwh(d, r);
   for (const [dx, dy] of [[0, 0], [-1, 0], [0, -1], [-1, -1], [1, 0], [0, 1]]) if (fits(gr, w, h, f.it.x + dx, f.it.y + dy, u)) { f.it.r = r; f.it.x += dx; f.it.y += dy; return true; }
   toast('Повёрнутой не влезает. Освободи место рядом.'); return false;
 }
@@ -5511,7 +5534,7 @@ function nightPanel() {
 }
 function renderCounter() {
   const c = G.cust, el = $('sceneCounter'); el.innerHTML = '<div class="glab">Прилавок</div>';
-  el.appendChild(gridEl('counter', G.counter, 'counter', LAY.scale));
+  el.appendChild(gridEl('counter', G.counter, 'counter', LAY.pc ? pcK() : LAY.scale));
   $('slots').innerHTML = '';
   const info = dealInfo();
   $('sum').textContent = info.sum || 0;
@@ -5534,14 +5557,15 @@ function renderTabs() {
 }
 // торговля в сцене, как в оригинале: мешок посетителя за окном на подоконнике, прилавок на столешнице
 const SILL = {x: 10, y: 86, bagBottom: 82};
-const SILL_PC = {x: 10, y: 86, bagBottom: 82}, SILL_PHONE = {x: 42, y: 98, bagBottom: 97};   // телефон: прилавок под окном, мешок над подоконником ниже лица
+const SILL_PC = {x: 10, y: 98, bagBottom: 96}, SILL_PHONE = {x: 42, y: 98, bagBottom: 97};   // телефон: прилавок под окном, мешок над подоконником ниже лица
+function pcK() { return Math.max(2, Math.floor(LAY.scale / 2)); }   // ПК: одна клетка во всех сетках, вещь не меняет размер при переносе
 function bagK() { return LAY.pc ? Math.max(2, Math.floor(LAY.scale / 2)) : 1; }   // телефон: мешок мелкий, лицо посетителя видно
 function placeSceneGrids() {
   const cv = sceneCv.getBoundingClientRect(), b0 = $('stageBox').getBoundingClientRect(), s = LAY.scale;
   const shop = G && sceneMode() === 'shop' && G.phase !== 'night' && G.phase !== 'morning';
   const ce = $('sceneCounter'), be = $('sceneBag');
   ce.classList.toggle('hidden', !shop);
-  if (shop) { ce.style.left = (cv.left - b0.left + (SILL.x + LAY.ext) * s) + 'px'; ce.style.top = (cv.top - b0.top + SILL.y * s) + 'px'; }
+  if (shop) { const cw = LAY.pc ? G.counter.w * CELL * pcK() : 0; ce.style.left = (cv.left - b0.left + (LAY.pc ? (WIN.cx + LAY.ext) * s - cw / 2 : (SILL.x + LAY.ext) * s)) + 'px'; ce.style.top = (cv.top - b0.top + SILL.y * s) + 'px'; }
   const bagOn = shop && G.cust && G.cust.kind !== 'appr' && G.cust.bagGrid && scn.shutTarget > 0.5 && !scn.leave;
   be.classList.toggle('hidden', !bagOn);
   if (bagOn) { const g = G.cust.bagGrid, k = bagK(), w = g.w * CELL * k, h = g.h * CELL * k; be.style.left = (cv.left - b0.left + (WIN.cx + LAY.ext) * s - w / 2) + 'px'; be.style.top = (cv.top - b0.top + SILL.bagBottom * s - h) + 'px'; }
@@ -5596,7 +5620,7 @@ function placeDrawer() {
       const r = sceneCv.getBoundingClientRect(), c = $('sceneCounter').getBoundingClientRect();
       const top = Math.min(c.bottom + 8, r.bottom - 200), wide = document.body.classList.contains('pcday');
       const gw = G.grids.main.w * CELL * cellK() + 34;   // окно склада по размеру сетки, без пустых полей по бокам
-      const ww = wide ? Math.max(Math.min(gw, c.width + 16), 300) : r.width - 32, wl = wide ? c.left + c.width / 2 - ww / 2 : r.left + 16;
+      const ww = wide ? Math.max(gw, 300) : r.width - 32, wl = wide ? c.left + c.width / 2 - ww / 2 : r.left + 16;
       dr.style.setProperty('--wl', wl + 'px'); dr.style.setProperty('--wt', top + 'px'); dr.style.setProperty('--ww', ww + 'px'); dr.style.setProperty('--wh', ((wide ? innerHeight : Math.min(r.bottom, innerHeight)) - top - 8) + 'px');
       if (wide) {   // сделка справа от склада, подсказки слева
         const sw = Math.max(300, Math.min(innerWidth - (wl + ww) - 24, 460));
@@ -5855,10 +5879,10 @@ const ART_CACHE = new Map();
 function itemArt(id, r) {
   const key = id + '|' + (r ? 1 : 0);
   let c = ART_CACHE.get(key); if (c) return c;
-  const d = ITEMS[id], sp = SP[d.sp], w = (r ? d.h : d.w) * 16, h = (r ? d.w : d.h) * 16;
-  const base = document.createElement('canvas'); base.width = d.w * 16; base.height = d.h * 16;
+  const d = ITEMS[id], sp = SP[d.sp], f = foot(d), BW = f[0] * CELL, BH = f[1] * CELL, w = r ? BH : BW, h = r ? BW : BH;
+  const base = document.createElement('canvas'); base.width = BW; base.height = BH;
   const b = base.getContext('2d');
-  const ox = Math.floor((d.w * 16 - sp.w) / 2), oy = Math.floor((d.h * 16 - sp.h) / 2);
+  const ox = Math.floor((BW - f[4]) / 2) - f[2], oy = Math.floor((BH - f[5]) / 2) - f[3];
   draw(b, sp, ox + 1, oy + 1, {map: SIL}); draw(b, sp, ox, oy);
   c = document.createElement('canvas'); c.width = w; c.height = h;
   const x = c.getContext('2d'); x.imageSmoothingEnabled = false;
@@ -5888,8 +5912,8 @@ function gridBg(gw, gh, look) {
 function cellK(kind) {   // целый масштаб клетки: склад крупнее, прилавок и мешок клиента мельче
   if (kind !== 'small' && LAY.pc && G && drawerKind === 'stock' && G.phase === 'day' && sceneMode() === 'shop') {   // склад снизу под прилавком
     if (!document.body.classList.contains('pcday')) return Math.max(2, Math.floor(LAY.scale * 0.4));
-    const r = sceneCv.getBoundingClientRect(), top = r.top + (SILL.y + 32) * LAY.scale + 8, room = innerHeight - top - 52;
-    return Math.max(2, Math.min(LAY.scale, Math.floor(room / (G.grids.main.h * CELL))));
+    const r = sceneCv.getBoundingClientRect(), top = r.top + SILL.y * LAY.scale + G.counter.h * CELL * pcK() + 8, room = innerHeight - top - 52;
+    return Math.max(2, Math.min(pcK(), Math.floor(room / (G.grids.main.h * CELL))));
   }
   const big = LAY.pc ? Math.max(3, Math.min(6, Math.floor(parseFloat(document.documentElement.style.fontSize) / 16 * 3))) : Math.max(2, Math.min(4, Math.floor((innerWidth - 28) / ((G ? G.grids.main.w : MAIN_PHONE[0]) * CELL))));
   return kind === 'small' ? Math.max(2, big - 1) : big;
@@ -5952,7 +5976,7 @@ function gridUnder(ax, ay) {
 function dragDims(g) {   // на витрину вещь ложится сама
   let r = drag.r; const d = ITEMS[drag.id];
   if (g === 'vitr' && (r ? d.w : d.h) > 1 && (r ? d.h : d.w) <= 2) r = r ? 0 : 1;
-  return [r, ...(r ? [d.h * SUB, d.w * SUB] : [d.w * SUB, d.h * SUB])];
+  return [r, ...fwh(d, r)];
 }
 function setGhost() {
   const g = $('ghost'), k = cellK(), art = itemArt(drag.id, drag.r), cv = scaled(art, k);
@@ -5966,7 +5990,7 @@ function ghostPos(cx, cy) {
 }
 function dragTarget(cx, cy) {
   const [gx, gy] = ghostPos(cx, cy);
-  const t = gridUnder(gx + drag.cellPx / 2, gy + drag.cellPx / 2);
+  const t = gridUnder(cx, cy) || gridUnder(gx + drag.cellPx / 2, gy + drag.cellPx / 2);   // сетка под курсором: высокая вещь не промахивается мимо низкого прилавка
   if (!t) return null;
   const [r, w, h] = dragDims(t.g), gr = t.g === 'counter' ? G.counter : t.g === 'cust' ? (G.cust && G.cust.bagGrid) : gridById(t.g);
   if (!gr) return null;
@@ -5999,7 +6023,7 @@ function bindDrag(el) {
   el.addEventListener('pointermove', e => {
     if (!drag || drag.el !== el || e.pointerId !== drag.pid) return;
     if (!drag.moved && Math.hypot(e.clientX - drag.x0, e.clientY - drag.y0) > 8) {
-      drag.moved = true; setGhost(); $('ghost').classList.remove('hidden'); el.classList.add('lifted');
+      drag.moved = true; setGhost(); $('ghost').classList.remove('hidden'); el.classList.add('lifted'); document.body.classList.add('dragging');
     }
     if (!drag.moved) return;
     const [gx, gy] = ghostPos(e.clientX, e.clientY), g = $('ghost');
@@ -6014,7 +6038,7 @@ function bindDrag(el) {
   const end = e => {
     if (!drag || drag.el !== el || e.pointerId !== drag.pid) return;
     const d = drag; drag = null;
-    $('ghost').classList.add('hidden'); el.classList.remove('lifted'); showPreview(null);
+    $('ghost').classList.add('hidden'); el.classList.remove('lifted'); showPreview(null); document.body.classList.remove('dragging');
     if (e.type === 'pointercancel') return;
     if (!d.moved) return tap(d.u);
     drag = d; const tg = dragTarget(e.clientX, e.clientY); drag = null;
