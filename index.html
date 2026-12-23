@@ -349,6 +349,7 @@ body:not(.pc) #achPop{transform:translate(-50%,30%)}body:not(.pc) #achPop.on{tra
 .pcday #drawer.win.side #gMain{display:flex;justify-content:center;margin:0}
 .pcday #drawer.win.side #drawerBody{padding:.5rem .8rem}
 #pcHints{display:none}
+body:not(.pc) #sceneBag .grid > canvas:first-child{opacity:.5}
 .pcday #pcHints{display:block;position:fixed;z-index:14;font-size:.75rem;line-height:1.35;color:#c9a65a;background:rgba(36,23,16,.9);border:1px solid #4a2e20;padding:.3rem .5rem;pointer-events:none;white-space:nowrap}
 .pcday #pcHints kbd{font-size:.7rem}
 .pc #drawer.win.side .ghead{margin:.1rem 0 .2rem}
@@ -2947,8 +2948,30 @@ Object.assign(ITEMS, {
   chest: {sp: 'chest', name: 'Окованный сундук', cat: 'store', w: 2, h: 2, price: 90, box: {w: 4, h: 3}, shop: true, d: 'Дубовый сундук в железе. Руны на дне делают его изнутри больше, чем снаружи.'}
 });
 CATS.mat = 'материалы'; CATS.store = 'хранилища';
-const MAIN0 = [24, 10];   // склад с начала, в мелких клетках
-const SHELVES = [{w: 28, h: 10, price: 60, name: 'Полки под потолком', d: 'Склад станет 28x10.'}, {w: 28, h: 12, price: 110, name: 'Вторые полки', d: 'Склад станет 28x12.'}];
+const MAIN0 = [24, 10];   // склад с начала, в мелких клетках (ПК)
+// Телефон и ПК могут отличаться (просьба владельца 23.12): на телефоне склад уже и клетки крупнее под палец, прилавок только под окном
+const MAIN_PHONE = [16, 10], CTR_W = {pc: 20, phone: 12}, SHELF_ADD = [[0, 0], [4, 0], [4, 2]];
+const SHELVES = [{price: 60, name: 'Полки под потолком'}, {price: 110, name: 'Вторые полки'}];
+function mainTarget(sh) { const b = LAY.pc ? MAIN0 : MAIN_PHONE, a = SHELF_ADD[Math.min(2, sh == null ? (G.shelves || 0) : sh)]; return [b[0] + a[0], b[1] + a[1]]; }
+function shelfText(i) { const [w, h] = mainTarget(i + 1); return 'Склад станет ' + w + 'x' + h + '.'; }
+// подогнать склад и прилавок под устройство: склад меняется, только если все вещи влезают, лишнее с прилавка уходит на склад
+function fitGridsToDevice() {
+  if (!G || !G.grids) return;
+  const m = G.grids.main, [tw, th] = mainTarget(), need = m.items.reduce((a, it) => { const [w, h] = dims(it); return [Math.max(a[0], it.x + w), Math.max(a[1], it.y + h)]; }, [0, 0]);
+  if (need[0] > tw || need[1] > th) {   // не влезает как лежит: переложить плотнее, крупное первым
+    const g = {w: tw, h: th, items: []}, list = m.items.slice().sort((a, b) => ITEMS[b.id].w * ITEMS[b.id].h - ITEMS[a.id].w * ITEMS[a.id].h);
+    const pos = list.map(it => { const p = firstFit(g, it); if (p) g.items.push(Object.assign({}, it, p)); return p; });
+    if (pos.every(Boolean)) { list.forEach((it, i) => Object.assign(it, pos[i])); need[0] = tw; need[1] = th; }
+  }
+  m.w = Math.max(tw, need[0]); m.h = Math.max(th, need[1]);
+  const cw = LAY.pc ? CTR_W.pc : CTR_W.phone;
+  if (G.counter && G.counter.w !== cw) {
+    G.counter.w = cw;
+    for (const it of G.counter.items.slice()) { const [w] = dims(it); if (it.x + w <= cw) continue;
+      G.counter.items = G.counter.items.filter(i => i !== it); const p = firstFit(G.counter, it);
+      if (p) { Object.assign(it, p); G.counter.items.push(it); } else if (!autoStore(it)) G.tray.push(it); }
+  }
+}
 const TRAY_MAX = 4;
 
 /* ---------- склад-тетрис: сетки, хранилища, лоток ---------- */
@@ -3052,7 +3075,6 @@ function subSave(s) {
     for (const k in o) if (k !== 'items' || Array.isArray(o.items)) walk(o[k]);
   };
   walk(s);
-  if (s.grids && s.grids.main) { s.grids.main.w = Math.max(s.grids.main.w, MAIN0[0]); s.grids.main.h = Math.max(s.grids.main.h, MAIN0[1]); }
   s.sub = SUB; return s;
 }
 SP.honey = (function () {   // кадушка мёда 1x2: клёпки, обруч, крышка, мёд течёт по боку
@@ -4485,6 +4507,8 @@ function layout() {
   const forced = /[?&]layout=(pc|phone)/.exec(location.search);
   LAY.pc = forced ? forced[1] === 'pc' : (vw > vh && vw >= 900);
   document.body.classList.toggle('pc', LAY.pc);
+  Object.assign(SILL, LAY.pc ? SILL_PC : SILL_PHONE);
+  if (G && LAY.lastPc !== LAY.pc) { LAY.lastPc = LAY.pc; try { fitGridsToDevice(); } catch (e) { console.error(e); } }
   document.documentElement.style.fontSize = LAY.pc ? Math.max(14, Math.min(34, vh / 720 * 16)) + 'px' : '16px';
   const st = $('status').getBoundingClientRect().height;
   const safeV = vh - st;
@@ -4904,10 +4928,10 @@ function shopBuy(id) {
     G.coins -= 4; G.log.spent += 4; homeState().wood++; sndCoin(); toast('Вязанку отнесут к дому. Дров: ' + homeState().wood + '.'); return true;
   }
   if (id === 'shelf') {
-    const s = SHELVES[G.shelves || 0]; if (!s) return false;
+    const s = SHELVES[G.shelves || 0]; if (!s) return false; const [sw, shh] = mainTarget((G.shelves || 0) + 1);
     if (G.coins < s.price) { toast('Не хватает монет.'); return false; }
-    G.coins -= s.price; G.log.spent += s.price; G.shelves = (G.shelves || 0) + 1; ach('gordey'); G.grids.main.w = s.w; G.grids.main.h = s.h;
-    toast(s.name + ': склад теперь ' + s.w + 'x' + s.h + '.'); sndCoin(); return true;
+    G.coins -= s.price; G.log.spent += s.price; G.shelves = (G.shelves || 0) + 1; ach('gordey'); G.grids.main.w = Math.max(G.grids.main.w, sw); G.grids.main.h = Math.max(G.grids.main.h, shh);
+    toast(s.name + ': склад теперь ' + sw + 'x' + shh + '.'); sndCoin(); return true;
   }
   const def = ITEMS[id]; if (!def || !def.shop) return false;
   if (G.coins < def.price) { toast('Не хватает монет.'); return false; }
@@ -5510,7 +5534,8 @@ function renderTabs() {
 }
 // торговля в сцене, как в оригинале: мешок посетителя за окном на подоконнике, прилавок на столешнице
 const SILL = {x: 10, y: 86, bagBottom: 82};
-function bagK() { return Math.max(2, Math.floor(LAY.scale / 2)); }
+const SILL_PC = {x: 10, y: 86, bagBottom: 82}, SILL_PHONE = {x: 42, y: 98, bagBottom: 97};   // телефон: прилавок под окном, мешок над подоконником ниже лица
+function bagK() { return LAY.pc ? Math.max(2, Math.floor(LAY.scale / 2)) : 1; }   // телефон: мешок мелкий, лицо посетителя видно
 function placeSceneGrids() {
   const cv = sceneCv.getBoundingClientRect(), b0 = $('stageBox').getBoundingClientRect(), s = LAY.scale;
   const shop = G && sceneMode() === 'shop' && G.phase !== 'night' && G.phase !== 'morning';
@@ -5636,7 +5661,7 @@ function fillDrawer() {
     b.innerHTML = '<h3>Старая мельница, лавка Гордея</h3><p class="dim">Пахнет маслом и стружкой. Гордей не видит, но слышит, как ты считаешь монеты.</p><div class="shop" id="shopList">' +
       ['sack', 'crate', 'chest'].map(id => '<div class="sh"><span class="ic" data-ic="' + id + '"></span><span class="tx"><b>' + ITEMS[id].name + '</b><br><span class="dim">снаружи ' + ITEMS[id].w + 'x' + ITEMS[id].h + ', внутри ' + ITEMS[id].box.w + 'x' + ITEMS[id].box.h + (ITEMS[id].box.hidden ? ', стража не найдёт' : '') + '</span></span><button class="px" data-buy="' + id + '"' + (G.coins < ITEMS[id].price ? ' disabled' : '') + '>' + ITEMS[id].price + '</button></div>').join('') +
       '<div class="sh"><span class="ic"></span><span class="tx"><b>Вязанка дров</b><br><span class="dim">для печи дома, сейчас ' + homeState().wood + ' шт.</span></span><button class="px" data-buy="wood"' + (G.coins < 4 ? ' disabled' : '') + '>4</button></div>' +
-      (sh ? '<div class="sh"><span class="ic"></span><span class="tx"><b>' + sh.name + '</b><br><span class="dim">' + sh.d + '</span></span><button class="px" data-buy="shelf"' + (G.coins < sh.price ? ' disabled' : '') + '>' + sh.price + '</button></div>' : '') +
+      (sh ? '<div class="sh"><span class="ic"></span><span class="tx"><b>' + sh.name + '</b><br><span class="dim">' + shelfText(G.shelves || 0) + '</span></span><button class="px" data-buy="shelf"' + (G.coins < sh.price ? ' disabled' : '') + '>' + sh.price + '</button></div>' : '') +
       '</div><div class="btnRow"><button class="px on" id="bHome">Уйти с мельницы<kbd>Backspace</kbd></button></div>';
     b.querySelectorAll('[data-ic]').forEach(e => e.appendChild(scaled(itemArt(e.dataset.ic, 0), 2)));
     b.querySelectorAll('[data-buy]').forEach(x => x.onclick = () => act('shop', x.dataset.buy));
@@ -5866,7 +5891,7 @@ function cellK(kind) {   // целый масштаб клетки: склад �
     const r = sceneCv.getBoundingClientRect(), top = r.top + (SILL.y + 32) * LAY.scale + 8, room = innerHeight - top - 52;
     return Math.max(2, Math.min(LAY.scale, Math.floor(room / (G.grids.main.h * CELL))));
   }
-  const big = LAY.pc ? Math.max(3, Math.min(6, Math.floor(parseFloat(document.documentElement.style.fontSize) / 16 * 3))) : Math.max(2, Math.min(3, Math.floor((innerWidth - 28) / ((G ? G.grids.main.w : MAIN0[0]) * CELL))));
+  const big = LAY.pc ? Math.max(3, Math.min(6, Math.floor(parseFloat(document.documentElement.style.fontSize) / 16 * 3))) : Math.max(2, Math.min(4, Math.floor((innerWidth - 28) / ((G ? G.grids.main.w : MAIN_PHONE[0]) * CELL))));
   return kind === 'small' ? Math.max(2, big - 1) : big;
 }
 function gridEl(g, gr, look, k) {
@@ -6254,7 +6279,7 @@ function showTraits(back, go) {
   $('trBack').onclick = back;
 }
 function afterLoad() {
-  applyDiff();
+  applyDiff(); fitGridsToDevice();
   scn.shut = scn.shutTarget = G.shut; drawerKind = null; $('drawer').classList.add('closed');
   if (G.ended) return showEnding();
   if (G.phase === 'morning') openDrawer('morning');
