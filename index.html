@@ -3758,7 +3758,10 @@ function makeQueue(day) {
     if (teniUp) { for (let t = 0; t < 12; t++) { const x = townsfolkRec(Math.floor(r() * 1e6) + 9000); if (x.faction === 'teni') { c = x; break; } } }
     const lines = LINES[c.faction];
     const V = G.vitrDay;   // витрина: кого звать завтра и насколько богатого
-    if (V && i < 3) { const f = V.value >= 120 ? 'holm' : V.value >= 40 ? (r() < 0.5 ? 'holm' : c.faction) : c.faction; if (f !== c.faction) { const t = townsfolkRec(Math.floor(r() * 1e6) + 5000); if (t.faction === f) Object.assign(c, t); } }
+    if (V && i < 3) {   // витрина обещает: первые трое придут за тем, что на ней стоит; зовёт ту силу, которой это нужно, дорогое зовёт Холм
+      const fits = Object.keys(WANTS).filter(f => WANTS[f].includes(V.cat)), f = V.value >= 120 && fits.includes('holm') ? 'holm' : fits.includes(c.faction) ? c.faction : fits[Math.floor(r() * fits.length)] || c.faction;
+      if (f !== c.faction) for (let k = 0; k < 60; k++) { const t = townsfolkRec(Math.floor(r() * 1e6) + 5000 + k); if (t.faction === f) { Object.assign(c, t); break; } }
+    }
     if (!(teniUp && c.faction === 'teni') && ((V && i < 3) || r() < 0.6)) {
       // покупатель: что он попросит и сколько у него денег, решается, когда он подойдёт к окну, по тому, что есть в лавке (как в оригинале)
       c.kind = 'buy'; c.rs = Math.floor(r() * 1e9);
@@ -3876,10 +3879,11 @@ function resolveBuyer(c) {
   const r = rng(c.rs || c.seed || 1), have = sellableNow();
   if (!have.length) { makeSeller(c, r); return; }
   const wants = WANTS[c.faction] || [];
-  let pool = c.vcat ? have.filter(id => ITEMS[id].cat === c.vcat) : [];
-  if (!pool.length && G.rumorDay && r() < 0.4) pool = have.filter(id => ITEMS[id].cat === G.rumorDay);   // слух с ярмарки сбылся
+  let pool = c.vcat ? have.concat(G.flags.vitr ? G.grids.vitr.items.map(i => i.id) : []).filter(id => ITEMS[id].cat === c.vcat) : [];
+  if (!pool.length && G.rumorDay && ((G.rumorLeft || 0) > 0 || r() < 0.3)) { pool = have.filter(id => ITEMS[id].cat === G.rumorDay); if (pool.length && G.rumorLeft > 0) G.rumorLeft--; }   // слух с ярмарки сбывается: минимум двое спросят
   if (!pool.length) pool = have.filter(id => wants.includes(ITEMS[id].cat));
-  if (!pool.length || r() < 0.25) pool = have;
+  const promised = pool.length && (c.vcat || G.rumorDay) && ITEMS[pool[0]].cat === (c.vcat || G.rumorDay);   // обещание витрины или слуха не перебивается случайностью
+  if (!pool.length || (!promised && r() < 0.25)) pool = have;
   // бедные чаще просят дешёвое, Холм дорогое
   pool.sort((a, b) => ITEMS[a].price - ITEMS[b].price);
   const k = c.faction === 'holm' ? 1 - r() * r() : c.faction === 'podmoste' ? r() * r() : r();
@@ -5059,7 +5063,7 @@ function toast(msg, ms) {
 function startDay() {
   if (G.phase !== 'morning') return false;
   delete G.actEnd;
-  G.vitrDay = vitrineEffect(); G.rumorDay = G.rumor || null; G.rumor = null;
+  G.vitrDay = vitrineEffect(); G.rumorDay = G.rumor || null; G.rumorLeft = G.rumorDay ? 2 : 0; G.rumor = null;
   G.phase = 'day'; G.clock = G.wake === 'rested' ? 8 * 60 + 30 : G.wake === 'cold' ? 9 * 60 + 30 : 9 * 60; G.queue = makeQueue(G.day);
   G.log = {earned: 0, spent: 0, sold: 0, bought: 0, served: 0}; G.repDay = {};
   if (G.day >= 2 && !G.tray.length && usedCells(G.grids.main) >= G.grids.main.w * G.grids.main.h * 0.75) ach('tidy');
@@ -6099,7 +6103,7 @@ function fillDrawer() {
       '<div><span>Выручка</span><span class="num">' + G.log.earned + '</span></div>' +
       '<div><span>Куплено вещей</span><span class="num">' + G.log.bought + '</span></div>' +
       '<div><span>Потрачено</span><span class="num">' + G.log.spent + '</span></div>' +
-      (rent ? '<div><span>Филат Гривна придёт за арендой</span><span class="num" style="color:#d9543f">' + rent + '</span></div>' : '') +
+      (rent ? '<div><span>Аренду Филат Гривна заберёт к утру</span><span class="num" style="color:#d9543f">' + rent + '</span></div>' : '') +
       '<div><span>В кошеле</span><span class="num">' + G.coins + '</span></div></div>' +
       (rent && G.coins < rent ? '<p style="color:#d9543f">На аренду не хватает. Утром лавку заберут.</p>' : '') +
       '<p class="dim">' + (G.night ? nightClockLine() : '') + (G.day === 1 ? ' Сегодня только домой.' : '') + '</p>' +
