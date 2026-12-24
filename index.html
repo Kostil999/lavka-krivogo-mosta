@@ -2984,6 +2984,10 @@ function repairGrids() {
   const lost = [];
   for (const gr of all) if (gridBroken(gr)) lost.push(...repackGrid(gr));
   for (const it of lost) if (!autoStore(it, true)) G.tray.push(it);   // лоток может стать длиннее обычного, ничего не теряется
+  // мешки посетителей (у окна и в очереди): вещи раскладываются заново, мешок при нужде растёт
+  for (const c of [G.cust].concat(G.queue || [])) { const b = c && c.bagGrid; if (!gridBroken(b)) continue;
+    let left = repackGrid(b); while (left.length && b.w < 12) { b.w += 2; b.items.push(...left); left = repackGrid(b); }
+    while (left.length && b.h < 10) { b.h += 2; b.items.push(...left); left = repackGrid(b); } }
 }
 function fitGridsToDevice() {
   if (!G || !G.grids) return;
@@ -3841,13 +3845,31 @@ function sellableNow() {
 // покупатель у окна: просит то, что у тебя есть, и денег у него хватает хотя бы на одну такую вещь
 // реплика должна просить то же, что покупатель хочет: строки с явной просьбой меняются на строку его категории
 const LINE_CAT = {'Мне соли бы, да нету. Что из еды подешевле?': 'food', 'Сеть порвали. Кто-то ночью резал, будто нарочно. Мне бы чего поесть.': 'food', 'Бинты есть? Не мне. Соседке.': 'med', 'Масло для фонарей бы. Много. Ну нет, так нет, давай что есть.': 'tool'};
-const WANT_LINES = {
-  food: ['С утра не ел. Что есть съестного?', 'Мне бы поесть, да чтоб не отравиться.'],
-  med: ['Снадобье бы. Кашель третью ночь не даёт спать.', 'Есть чем рану промыть? Не спрашивай, откуда.'],
-  arcane: ['Оберег нужен. Под мостом опять вода шепчет.', 'Мне бы что-нибудь от сглаза. Жена велела.'],
-  arms: ['Нож бы покрепче. Ночью по пристаням ходить страшно.', 'Есть чем обороняться? Только не лук, я криворукий.'],
-  tool: ['Инструмент нужен, свой утопил у причала.', 'Мне бы чем починить. Хоть что-нибудь железное.'],
-  lux: ['Покажи что-нибудь красивое. На подарок.', 'Есть вещица подороже? Хочу удивить.']
+const WANT_LINES = {   // просьба по разряду: подойдёт любая вещь этого разряда, сколько хватит денег
+  food: ['С утра не ел. Что есть съестного?', 'Мне бы поесть, да чтоб не отравиться.', 'Артель с ночи голодная. Давай съестного, сколько на это хватит.', 'Мать послала за едой. Всё равно какой, лишь бы сытной.', 'Жрать охота, аж мост качается. Что найдётся?', 'Гости к вечеру, а на столе пусто. Набери мне еды.', 'Мне в дорогу, до Сорочинска. Чего-нибудь поесть с собой.', 'Есть что пожевать? Деньги есть, совести нет, ждать некогда.', 'Брат вернулся с реки, голодный как сом. Корми.'],
+  med: ['Снадобье бы. Кашель третью ночь не даёт спать.', 'Есть чем рану промыть? Не спрашивай, откуда.', 'Соседский малец ногу распорол. Дай, чем лечат.', 'Мне от лихорадки. Или от всего сразу, если бывает.', 'В артели двое слегли. Возьму, что есть от хворей.', 'Руку о сваю ободрал, гноится. Чем такое лечат?', 'Целители на Холме дерут втридорога. У тебя дешевле?'],
+  arcane: ['Оберег нужен. Под мостом опять вода шепчет.', 'Мне бы что-нибудь от сглаза. Жена велела.', 'Дочке сон дурной снится третью ночь. Есть от этого?', 'Лодку новую на воду спускаю. Без оберега никак.', 'Свекровь глазливая приехала. Нужна защита, и побольше.', 'Говорят, у моста опять кто-то кричал ночью. Дай чего-нибудь на шею.', 'Мне что-нибудь со знаком. Любым, лишь бы помогало.'],
+  arms: ['Нож бы покрепче. Ночью по пристаням ходить страшно.', 'Есть чем обороняться? Только не лук, я криворукий.', 'В обоз нанялся, велели прийти при оружии.', 'Сосед грозился. Мне бы чем ответить, если что.', 'Есть железо, которым можно махнуть? Для дела.', 'На пристани опять резня была. Возьму, чем отбиться.'],
+  tool: ['Инструмент нужен, свой утопил у причала.', 'Мне бы чем починить. Хоть что-нибудь железное.', 'Крыша течёт, сарай кривой. Что есть для хозяйства?', 'Взял подряд, а инструмента нет. Выручай.', 'Ночью на реке темно, хоть глаз выколи. Есть что-нибудь в помощь?'],
+  lux: ['Покажи что-нибудь красивое. На подарок.', 'Есть вещица подороже? Хочу удивить.', 'Невесте подарок ищу. Чтоб ахнула.', 'Хозяин велел купить что-нибудь для гостиной. Чтоб блестело.', 'Мне бы что-нибудь, чем похвастать в кабаке.', 'Деньги завелись, хочу их потратить с умом. Ну, почти.'],
+  relic: ['Собираю всё с Сорочьего поля. Что у тебя есть?', 'Дед там воевал. Мне бы что-нибудь оттуда, на память.'],
+  mat: ['Мастерская стоит, материала нет. Возьму что есть.', 'Мне для работы. Сырьё, любое, лишь бы годное.'],
+  metal: ['Кузнец меня послал за металлом. Сколько дашь?', 'Нужно железо или медь. На вес возьму.'],
+  mech: ['Часовщик я. Что есть по моей части?', 'Шестерёнки, пружины, любая механика. Беру.'],
+  herb: ['Травница я. Покажи, что из трав есть.', 'Мне на отвары. Травы, коренья, что найдётся.']
+};
+// просьба конкретной вещи: можно продать одну или несколько таких, сколько хватит денег. {n} - название вещи с маленькой буквы
+const ITEM_LINES = ['Есть {n}? Возьму, сколько денег хватит.', 'Ищу одно: {n}. Найдётся?', 'Говорят, у тебя бывает {n}. Правда?', 'Жена прислала, на бумажке написано: {n}. Есть такое?', 'Хозяин велел взять, а что - вот: {n}. Можно и не одно, если недорого.', 'Только за этим пришёл: {n}. Есть?', 'Слышал, у Кривого моста можно взять {n}. Это к тебе?', 'Нужна вещь, а именно {n}. Остальное не показывай.'];
+const ITEM_LINE = {
+  bread: ['Хлеба бы. Каравай, а лучше два.', 'Хлеба мне, ржаного. На всю семью.', 'Каравай есть? Свежий, не вчерашний.'],
+  roach: ['Плотвы вяленой бы. К пиву.', 'Рыбы сушёной дай. Сколько не жалко.'],
+  potion: ['Целебное зелье нужно. Срочно, человек кровью исходит.', 'Зелья бы алого. Пару склянок, если денег хватит.'],
+  charm: ['Медный оберег бы. Простой, со знаком.', 'Обереги есть? На всю семью надо.'],
+  tobacco: ['Табачку бы. Гильдейского, не самосада.', 'Пачку табака. Хозяин без него злой как пёс.'],
+  dagger: ['Кинжал нужен. Простой, но чтоб резал.'],
+  kvass: ['Кваса бы жбан. Жара в кузне.', 'Квас есть? Артель пить хочет.'],
+  bandage: ['Бинтов бы. Чем больше, тем лучше.'],
+  lantern: ['Фонарь нужен. Ночью на причале без него никак.']
 };
 function resolveBuyer(c) {
   if (c.kind !== 'buy' || c.tut || c.wants) return;
@@ -3863,8 +3885,15 @@ function resolveBuyer(c) {
   const k = c.faction === 'holm' ? 1 - r() * r() : c.faction === 'podmoste' ? r() * r() : r();
   const id = pool[Math.min(pool.length - 1, Math.floor(k * pool.length))], ref = ITEMS[id].price;
   c.wants = [ITEMS[id].cat]; c.target = id;
-  const lc = LINE_CAT[c.line]; if (lc && lc !== c.wants[0] && WANT_LINES[c.wants[0]]) { const L0 = WANT_LINES[c.wants[0]]; c.line = L0[Math.floor(r() * L0.length)]; }
-  c.budget = Math.max(ref, Math.round(ref * (1.1 + r() * 0.9) * (c.faction === 'holm' ? 1.35 : 1) * (c.vmul || 1)));
+  // как в оригинале: иногда просит конкретную вещь (можно продать одну или несколько таких), иногда любой товар разряда (можно набрать разного)
+  const cat = c.wants[0], same = have.filter(i => i === id).length;
+  c.exact = r() < 0.45;
+  const fresh = L => { const used = G.linesToday || (G.linesToday = []), free = L.filter(x => !used.includes(x)), pick = (free.length ? free : L)[Math.floor(r() * (free.length ? free.length : L.length))]; used.push(pick); return pick; };
+  if (c.exact) { delete c.target; c.wantId = id; c.line = fresh((ITEM_LINE[id] || []).concat(ITEM_LINES.map(x => x.replace('{n}', ITEMS[id].name.toLowerCase())))); }
+  else { const lc = LINE_CAT[c.line]; if (lc !== cat || (G.linesToday || []).includes(c.line)) c.line = fresh(WANT_LINES[cat] || WANT_LINES.food); else fresh([c.line]); }
+  // сколько вещей ему по карману: чаще одна-две, иногда три-четыре
+  const q = r(), n = q < 0.4 ? 1 : q < 0.72 ? 2 : q < 0.9 ? 3 : 4, cheap = c.exact ? ref : Math.min(ref, ...have.filter(i => ITEMS[i].cat === cat).map(i => ITEMS[i].price));
+  c.budget = Math.max(ref, Math.round((ref + cheap * (n - 1) * (c.exact && same < n ? 0.6 : 1)) * (1 + r() * 0.35) * (c.faction === 'holm' ? 1.35 : 1) * (c.vmul || 1)));
   if (c.faction === 'holm' && perkLive('holm', 30)) { c.budget = Math.round(c.budget * 1.25); c.perk = 'Холм: бюджет +25%'; }
   if (dif().bud) c.budget = Math.max(ref, Math.round(c.budget * (1 + dif().bud)));
 }
@@ -5192,7 +5221,7 @@ function dealInfo() {
     return {ok: offers.length > 0 && G.coins >= pay && room && bagOk && !wrong && !(c.barter && (!own.length || pay)), label, sum: pay, val, own, why};
   }
   const own = G.counter.items.filter(i => !i.offer), sum = Math.ceil(own.reduce((s, it) => s + ITEMS[it.id].price, 0) * (1 + (c.hag || 0)));
-  const bad = own.some(it => !c.wants.includes(ITEMS[it.id].cat));
+  const bad = own.some(it => c.wantId ? it.id !== c.wantId : !c.wants.includes(ITEMS[it.id].cat));
   const room = own.length && fitsBag(own);
   return {ok: own.length > 0 && !bad && sum <= c.budget && room, label: 'Продать', sum, bad, over: sum > c.budget,
     why: !own.length ? 'Выложи товар на прилавок.' : bad ? 'Это ему не интересно.' : sum > c.budget ? 'Дорого. У него столько нет.' : 'Не влезет к нему в мешок.'};
@@ -5747,7 +5776,7 @@ function sleep(kind) {
   if (H.kub > 0 && !trait('watch') && (perkLive('podmoste', -30) || perkLive('teni', -30)) && Math.random() < (perkLive('teni', -30) ? 0.2 : 0.1)) { const n = Math.ceil(H.kub * 0.3); H.kub -= n; G.stolen.push(n + ' монет из кубышки'); }
   const thief = (perkLive('podmoste', -30) ? 0.1 : 0) + (perkLive('teni', -30) ? 0.15 : 0);
   if (!trait('watch')) for (const it of G.tray.slice()) if (Math.random() < Math.min(0.95, ((G.wake === 'street' ? 0.6 : 0.35) + thief) * dif().loss)) { G.tray.splice(G.tray.indexOf(it), 1); G.stolen.push(ITEMS[it.id].name + ' из лотка'); }
-  G.day++; G.phase = 'morning'; G.clock = 8 * 60;
+  G.day++; G.phase = 'morning'; G.clock = 8 * 60; G.linesToday = [];
   perkMorning();
   closeDrawer(); openDrawer('morning');
   save(); slotSave('', true);
@@ -5839,7 +5868,7 @@ function renderCustomer() {
       '<span class="budget"><span class="dim">' + (c.barter ? 'Его вещь' : 'Просит') + '</span><span class="num">' + ask + '</span></span>' +
       (di.own && di.own.length ? '<span class="dim" style="width:100%">Твоё в обмен идёт за ' + di.val + ' (80% цены)' + (di.sum ? ', доплатить ' + di.sum : '') + '.</span>' : '');
   } else {
-    $('cInfo').innerHTML = '<span class="dim">Хочет:</span>' + c.wants.map(w => '<span class="chip">' + CATS[w] + '</span>').join('') + (c.target ? '<span class="dim">присмотрел: ' + esc(ITEMS[c.target].name.toLowerCase()) + '</span>' : '') +
+    $('cInfo').innerHTML = '<span class="dim">Хочет:</span>' + (c.wantId ? '<span class="chip">' + esc(ITEMS[c.wantId].name.toLowerCase()) + '</span>' : c.wants.map(w => '<span class="chip">' + CATS[w] + '</span>').join('')) + (c.target ? '<span class="dim">присмотрел: ' + esc(ITEMS[c.target].name.toLowerCase()) + '</span>' : '') +
       '<span class="budget"><span class="dim">В кошеле</span><span class="num">' + c.budget + '</span></span>';
   }
   // мешок клиента: у покупателя видно, сколько ещё влезет, у продавца там то, что не легло на прилавок
@@ -6676,7 +6705,7 @@ const LESSONS = {
       {say: 'Каравай подойдёт. Тащи на прилавок.', target: T.bread, wait: 'place', enter: () => openDrawer('stock'),
         check: (r, d) => ((findAny(uOf(d)) || {}).it || {}).id === 'bread',
         wrong: (t, d) => { const f = findAny(uOf(d)); return f && f.it.id === 'roach' ? 'Не то. Каравай, а не рыба.' : 'Не то. Ей нужен каравай.'; }, allow: ['tab']},
-      {say: () => 'Цена четыре. Ей по карману. Продавай.' + (LAY.pc ? ' Enter тоже продаёт.' : ''), target: T.deal, also: 'sum', wait: 'deal', enter: () => closeDrawer()},
+      {say: () => 'Цена четыре, а у неё двенадцать. Кто просит просто еду, возьмёт любую, сколько хватит денег. Хочешь, положи ещё каравай. Потом продавай.' + (LAY.pc ? ' Enter тоже продаёт.' : ''), target: T.deal, also: 'sum', wait: 'deal', enter: () => closeDrawer()},
       {who: 'ryapa', say: 'Ишь, новенький. Ну, бывай.', wait: 'next'},
       {say: 'Это твоё серебро. Аренду платят из него, каждые три дня.', target: T.coins, wait: 'next'},
       {say: 'Ещё раз.', target: T.bell, wait: 'bell', check: r => r === 'cust', wrong: 'Колокольчик.'},
