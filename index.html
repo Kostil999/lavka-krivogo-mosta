@@ -4376,7 +4376,6 @@ function hrForeground(fx, t) {
     for (let yy = y + 1; yy < y + 8; yy++) for (let xx = 30; xx < 39; xx++) px(fx, xx, yy, yy === y + 1 ? 'o' : (xx === 30 || yy === y + 7 ? 'h' : 'H'));
     microText(fx, pr.slice(0, 2), 32, y + 2, 'r');
   });
-  drawCounterItems(fx, t);
   const day = G && (G.phase === 'day' || G.phase === 'evening');
   const n = day ? G.queue.length + (G.cust ? 1 : 0) : null, txt = n === null ? '-' : String(Math.min(99, n));
   drawText(fx, txt, 161 - Math.floor(textWidth(txt) / 2), 13, n === 0 ? 'w' : 'r');
@@ -4386,6 +4385,107 @@ function hrForeground(fx, t) {
   drawDust(fx, t);
   wallBars(fx);
 }
+// этап 4е, часть 4: вещи на столешнице в 360x320 (книга с пером, свеча, ночью весы, блюдо с монетами и оберег).
+// Свет сверху слева от фонаря и справа от свечи, у каждой вещи тень на столешнице.
+function hrProps(RW, RH, ox, night) {
+  const img = new ImageData(RW, RH), d = img.data;
+  const P = (X, Y, c) => { const x = Math.round(X) + ox; Y = Math.round(Y); if (x < 0 || Y < 0 || x >= RW || Y >= RH || !c) return; const i = (Y * RW + x) * 4; d[i] = c[0]; d[i + 1] = c[1]; d[i + 2] = c[2]; d[i + 3] = 255; };
+  const SH = (X, Y, a) => { const x = Math.round(X) + ox; if (x < 0 || Y < 0 || x >= RW || Y >= RH) return; const i = (Y * RW + x) * 4; if (d[i + 3]) return; d[i] = 14; d[i + 1] = 9; d[i + 2] = 6; d[i + 3] = Math.round(255 * a); };
+  const shadow = (cx, cy, rx, ry, a) => { for (let y = Math.floor(cy - ry); y <= cy + ry; y++) for (let x = Math.floor(cx - rx); x <= cx + rx; x++) { const q = ((x - cx) / rx) ** 2 + ((y - cy) / ry) ** 2; if (q < 1) SH(x, y, a * (1 - q * 0.6)); } };
+  const ell = (cx, cy, rx, ry, ramp, top) => { for (let y = Math.floor(cy - ry); y <= Math.ceil(cy + ry); y++) for (let x = Math.floor(cx - rx); x <= Math.ceil(cx + rx); x++) {
+    const nx = (x + 0.5 - cx) / rx, ny = (y + 0.5 - cy) / ry, q = nx * nx + ny * ny; if (q > 1) continue;
+    const v = top ? 0.55 - nx * 0.25 - ny * 0.3 : -0.45 * nx - 0.55 * ny + 0.5 * Math.sqrt(1 - q) + 0.15;
+    P(x, y, q > 0.8 ? ramp[0] : R2(ramp, v)); } };
+  const line = (x0, y0, x1, y1, c) => { const n = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0)) || 1; for (let i = 0; i <= n; i++) P(x0 + (x1 - x0) * i / n, y0 + (y1 - y0) * i / n, c); };
+  const PA = HRP.parch, BR = HRP.brass, IR = HRP.iron, WX = HRP.garlic, RD = HRP.red;
+  // книга цен раскрыта: обложка снизу, две страницы прогибаются к корешку, строки цен
+  shadow(46, 227, 32, 4, 0.5);
+  for (let x = 14; x < 78; x++) { P(x, 225, RD[0]); P(x, 224, RD[1]); }
+  for (let x = 16; x < 76; x++) { const s = Math.abs(x - 46); for (let y = 221; y < 224; y++) P(x, y, (y + x) % 2 ? PA[2] : PA[1]); P(x, 224 - (s < 2 ? 1 : 0), PA[0]); }
+  for (let x = 16; x < 76; x++) {
+    const s = x - 46, as = Math.abs(s), top = 207 + Math.round(Math.sqrt(as) * 0.55) - (as < 3 ? 0 : 1), bot = 221;
+    for (let y = top; y < bot; y++) {
+      let v = 0.92 - (as < 5 ? (5 - as) * 0.13 : 0) - (y - top) * 0.012 + (s > 0 ? -0.06 : 0);
+      if (as > 3 && as < 27 && (y - top) % 3 === 2 && y < bot - 2 && hash(x >> 2, y, 7) > 0.25) v -= 0.42;
+      P(x, y, R2(PA, v));
+    }
+    P(x, top, R2(PA, 0.6));
+  }
+  for (let y = 208; y < 221; y++) { P(45, y, PA[1]); P(46, y, PA[0]); }
+  // чернильница и перо
+  shadow(86, 227, 8, 2.5, 0.55);
+  ell(84, 220, 6, 6, IR); for (let x = 80; x < 89; x++) P(x, 214, IR[1]); ell(84, 214, 3, 1.2, [[8, 8, 14], [20, 22, 40]]); P(81, 217, IR[5]); P(82, 218, IR[4]);
+  for (let i = 0; i < 30; i++) { const x = 85 + i * 0.5, y = 213 - i; P(x, y, WX[1]); if (i > 6) { const w = Math.min(3, Math.round((i - 6) * 0.25 + 1)); for (let k = 1; k <= w; k++) { P(x - k, y + k * 0.3, R2(WX, 0.9 - k * 0.15)); P(x + k * 0.6, y - 0.4 * k, R2(WX, 0.55 - k * 0.1)); } } }
+  // свеча в медном подсвечнике
+  shadow(306, 227, 18, 3, 0.5);
+  ell(310, 222, 15, 4, BR, true); for (let x = 296; x < 325; x++) P(x, 225, BR[0]); ell(310, 221, 9, 2.4, [BR[1], BR[2]]);
+  for (let y = 196; y < 221; y++) for (let x = 305; x < 316; x++) { const u = (x - 305) / 10; P(x, y, R2(WX, 0.95 - Math.abs(u - 0.35) * 1.4)); }
+  for (const [x, y0, len] of [[306, 197, 7], [314, 198, 11], [309, 197, 4]]) for (let y = y0; y < y0 + len; y++) P(x, y, WX[4]);
+  for (let x = 305; x < 316; x++) P(x, 196, WX[3]); P(310, 195, IR[0]); P(310, 194, IR[1]);
+  P(323, 219, BR[4]); for (let y = 214; y < 222; y++) P(325, y, BR[2]); P(325, 213, BR[3]); P(324, 213, BR[3]);
+  if (night) {
+    // весы: медная стойка, коромысло, две чаши на цепочках
+    shadow(186, 221, 26, 3.5, 0.5);
+    ell(185, 216, 13, 4, BR, true); for (let x = 173; x < 198; x++) P(x, 219, BR[0]);
+    for (let y = 174; y < 214; y++) { P(184, y, BR[4]); P(185, y, BR[3]); P(186, y, BR[1]); }
+    ell(185, 172, 3, 3, BR); P(184, 171, BR[5]);
+    for (let x = 160; x < 211; x++) { P(x, 175, BR[x < 185 ? 4 : 3]); P(x, 176, BR[1]); }
+    for (const cx of [161, 209]) {
+      line(cx, 176, cx - 9, 196, IR[3]); line(cx, 176, cx + 9, 196, IR[4]);
+      ell(cx, 198, 11, 3.5, BR, true); for (let x = cx - 9; x <= cx + 9; x++) P(x, 201, BR[0]); ell(cx, 197, 8, 1.4, [BR[2], BR[3]]);
+    }
+    for (const [x, y] of [[158, 196], [162, 195], [160, 194]]) { P(x, y, WX[4]); P(x + 1, y, WX[2]); }
+    // блюдо с монетами
+    shadow(242, 225, 19, 3, 0.5);
+    ell(240, 219, 18, 5, BR, true); ell(240, 218, 13, 3, [BR[1], BR[2], BR[2]]); for (let x = 224; x < 257; x++) P(x, 223, BR[0]);
+    for (const [x, y] of [[233, 217], [240, 218], [246, 216], [238, 215], [244, 219], [236, 219]]) { for (let k = -2; k <= 2; k++) P(x + k, y, k < 0 ? [232, 226, 214] : [184, 178, 168]); P(x - 1, y - 1, [196, 188, 176]); P(x + 1, y - 1, [196, 188, 176]); P(x, y + 1, [120, 112, 108]); }
+    // оберег на шнурке
+    const sp = ART2.charm; shadow(272, 223, 6, 2, 0.45);
+    sp.rows.forEach((r, y) => { for (let x = 0; x < r.length; x++) if (r[x] !== '.') P(268 + x, 199 + y, PALRGB[r[x]]); });
+  }
+  const c = document.createElement('canvas'); c.width = RW; c.height = RH; c.getContext('2d').putImageData(img, 0, 0); return c;
+}
+function hrCandleFlame(h, ox, t) {   // пламя свечи после света: не темнеет
+  const ph = Math.floor(t / 120) % 3, fh = 6 + ph;
+  h.globalCompositeOperation = 'lighter';
+  const g = h.createRadialGradient(ox + 310, 188, 0, ox + 310, 188, 22); g.addColorStop(0, 'rgba(255,190,110,0.32)'); g.addColorStop(1, 'rgba(255,150,60,0)');
+  h.fillStyle = g; h.fillRect(ox + 286, 164, 48, 48); h.globalCompositeOperation = 'source-over';
+  for (let Y = 0; Y < fh; Y++) { const w = Math.max(0, Math.round((1 - Y / fh) * 2)); for (let X = -w; X <= w; X++) { h.fillStyle = Y < 3 && Math.abs(X) < 2 ? '#fff6d8' : '#ffc860'; h.fillRect(ox + 310 + X + (ph === 1 && Y > 3 ? 1 : 0), 193 - Y, 1, 1); } }
+}
+// этап 4е, часть 4: ставня в 360x320. Доски с волокнами и сучками, две железные полосы с заклёпками,
+// зарубки прежнего хозяина (девять, восемь, семь), засов с кольцом. Ставня уходит вверх, рисунок едет вместе с ней.
+function hrShutter(RW, RH, ox, open) {
+  const lift = Math.round(open * 76) * 2; if (lift >= 152) return null;
+  const key = RW + '|' + ox + '|' + lift; if (HR.shKey === key) return HR.sh;
+  const img = new ImageData(RW, RH), d = img.data, X0 = WIN.x0 * 2, X1 = WIN.x1 * 2, bottom = WIN.bottom * 2 - lift;
+  const P = (X, Y, c) => { const x = X + ox; if (x < 0 || Y < 0 || x >= RW || Y >= RH) return; const i = (Y * RW + x) * 4; d[i] = c[0]; d[i + 1] = c[1]; d[i + 2] = c[2]; d[i + 3] = 255; };
+  const WD = HRP.wood, IR = HRP.iron;
+  for (let Y = 40; Y < bottom; Y++) for (let X = X0; X < X1; X++) {
+    if (Y < 2 * archTop(X >> 1)) continue;
+    const ty = Y + lift, bx = (X - X0) % 18, plank = Math.floor((X - X0) / 18);
+    let v = 0.62 + (vnoise(X * 0.9, ty * 0.06, 11 + plank) - 0.5) * 0.35 + (vnoise(X * 0.3, ty * 0.02, 3 + plank) - 0.5) * 0.2;
+    if (bx < 2) v = bx === 0 ? 0.1 : 0.78; else if (bx > 15) v = bx === 17 ? 0.05 : 0.38; else if (bx === 2) v += 0.08;
+    const kx = 9 + ((plank * 5) % 6), ky = (plank * 47) % 120 + 20, kd = Math.hypot(bx - kx, (ty % 160 - ky) * 0.6);
+    if (bx > 2 && bx < 16 && kd < 2.6) v = kd < 1.3 ? 0.12 : 0.3;
+    let c = R2(WD, v);
+    const band = ty % 68;
+    if (band >= 22 && band < 29) { c = band === 22 ? IR[5] : band === 28 ? IR[0] : R2(IR, 0.75 - (band - 22) * 0.09); if ((bx === 8 || bx === 9) && band >= 24 && band <= 26) c = band === 24 ? [196, 196, 206] : band === 26 ? IR[1] : IR[4]; }
+    else if (band === 29) c = R2(WD, 0.05);
+    P(X, Y, c);
+  }
+  // зарубки
+  const zy = 140 - lift;
+  [9, 8, 7].forEach((n, gi) => { for (let i = 0; i < n; i++) { const zx = X0 + 20 + gi * 44 + i * 4; for (let k = 0; k < 8; k++) { const Y = zy + k; if (Y >= 2 * archTop(zx >> 1) && Y < bottom - 1) { P(zx, Y, WD[1]); P(zx + 1, Y, WD[6]); } } } });
+  // засов и кольцо
+  const hy = bottom - 14;
+  if (hy > 60) {
+    for (let X = 172; X < 190; X++) { P(X, hy - 2, IR[4]); P(X, hy - 1, IR[3]); P(X, hy, IR[2]); P(X, hy + 1, IR[1]); }
+    for (let a = 0; a < 6.28; a += 0.2) { const X = Math.round(180 + Math.cos(a) * 4), Y = Math.round(hy + 6 + Math.sin(a) * 4); P(X, Y, a > 3.4 && a < 5.6 ? IR[5] : IR[2]); }
+  }
+  for (let X = X0; X < X1; X++) { if (bottom - 1 >= 2 * archTop(X >> 1)) { P(X, bottom - 1, [10, 8, 12]); P(X, bottom - 2, WD[1]); } }
+  if (!HR.sh || HR.sh.width !== RW || HR.sh.height !== RH) { HR.sh = document.createElement('canvas'); HR.sh.width = RW; HR.sh.height = RH; }
+  HR.sh.getContext('2d').putImageData(img, 0, 0); HR.shKey = key; return HR.sh;
+}
 function hrCompose(h, t) {
   const RW = hiCv.width, RH = hiCv.height, ox = LAY.ext * HI, key = RW + '|' + ox + '|' + toolsMask();
   if (HR.key !== key) { HR.cache = hrPaint(RW, RH, ox); HR.key = key; HR.bell = HR.bell || hrBell(); }
@@ -4393,7 +4493,11 @@ function hrCompose(h, t) {
   if (HR.fg.width !== compCv.width || HR.fg.height !== H) { HR.fg.width = compCv.width; HR.fg.height = H; }
   const f = HR.fg.getContext('2d'); f.clearRect(0, 0, HR.fg.width, H); f.save(); f.translate(LAY.ext, 0); hrForeground(f, t); f.restore();
   const r = HR.room.getContext('2d'); r.imageSmoothingEnabled = false; r.globalCompositeOperation = 'source-over'; r.clearRect(0, 0, RW, RH);
+  const shc = hrShutter(RW, RH, ox, scn.shut); if (shc) r.drawImage(shc, 0, 0);
   r.drawImage(HR.cache, 0, 0);
+  const night = G.phase === 'night', pk = RW + '|' + ox + '|' + night;
+  if (HR.pkey !== pk) { HR.props = hrProps(RW, RH, ox, night); HR.pkey = pk; }
+  r.drawImage(HR.props, 0, 0);
   // противовес на верёвке опускается, когда ставня идёт вверх
   const wy = (36 + Math.round(scn.shut * 46)) * 2;
   r.fillStyle = 'rgb(' + HRP.dry[2].join(',') + ')'; r.fillRect(ox + 269, 58, 1, wy - 58); r.fillStyle = 'rgb(' + HRP.dry[1].join(',') + ')'; r.fillRect(ox + 270, 58, 1, wy - 58);
@@ -4413,9 +4517,10 @@ function hrCompose(h, t) {
   if (scn.light) spot(ox + 310, 188, 140, '255,168,90', 0.6 + fl * 1.5);
   if (!SKYP.win && scn.shut > 0.02) spot(ox + 180, 150, 200, '190,200,220', (G.phase === 'morning' ? 0.3 : 0.4) * (scn.wx === 'clear' ? 1 : 0.6) * Math.min(1, scn.shut * 1.3));
   r.globalCompositeOperation = 'multiply'; r.drawImage(HR.lm, 0, 0);
-  const m = HR.mask.getContext('2d'); m.imageSmoothingEnabled = false; m.clearRect(0, 0, RW, RH); m.drawImage(HR.cache, 0, 0); m.drawImage(HR.fg, 0, 0, RW, RH);
+  const m = HR.mask.getContext('2d'); m.imageSmoothingEnabled = false; m.clearRect(0, 0, RW, RH); if (shc) m.drawImage(shc, 0, 0); m.drawImage(HR.cache, 0, 0); m.drawImage(HR.props, 0, 0); m.drawImage(HR.fg, 0, 0, RW, RH);
   r.globalCompositeOperation = 'destination-in'; r.drawImage(HR.mask, 0, 0); r.globalCompositeOperation = 'source-over';
   h.drawImage(HR.room, 0, 0);
+  if (scn.light) hrCandleFlame(h, ox, t);
   // огонь фонаря и тёплый ореол поверх: не темнеют от общего тона
   if (scn.lamp) {
     h.globalCompositeOperation = 'lighter';
