@@ -17,6 +17,9 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;600&family=PT+Sans:wght@400;700&display=swap" rel="stylesheet">
 <style>
+/* В Pixelify Sans буква К нарисована с ударением (перепутана с македонской), поэтому она берётся из своего крошечного шрифта (правильный рисунок из того же Pixelify Sans, лицензия OFL) */
+@font-face{font-family:"Lavka Ka";font-weight:400;src:url(data:font/woff2;base64,d09GMgABAAAAAAJMAA4AAAAABJQAAAH2AAEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAGyAcKgZgP1NUQVQuADQRCApcdgE2AiQDCAsGAAQgBYMIByAbswNALgpsdzQwTlVxxi9q3+LwtJNxH0H9fuje/RdAHI8qDkjHc8uKZYVBXaNbBSxUPapkfKMK/2pN98MqExmVORlgCQglOHrA/YLUtR1fJasrZDsEShETMuFWRpHQn1swBUc3+Vsb/HuLJOHEjsIFEiYc5VGCJTYtXxswcsptikTdwhY6go5riwq0GpeibG4vDhBToK4BgVaL0gKOcvHbx2hC0tcPSp7Fcw3km4bHt+L4Zsk/2hL85jiCnzKan6u+C6oXAQiIT/kG04JCaBbop2Bc4OE1gQqkChkRz8k3IFGhX1CgX8g0UBRBGa3rM/xz7riQEHWtCyQoCMwDCwAUQMxv1RZtWgFC1kq3ya1Rna/HK73+0u319Q2jiK9vN7c3nXH7ytyben+TABAILh99LIdd65fNVXUBv6buDDg/2Pyz/r+zIx8CjRIEe/PyrS5o5gX6UsNn3dfAaZ6SEdDV7KqgKC14SUdCt2+SOn1JFwU1sl/NTmt+LUF7DIYRr//qDRbbJ5fECYioKquqIA4EitiQPlA6iflE7D0xeYgNl0VFvUBElw8JFpeHSBMQsnlqSko4CQm+Z0UvLIYSSmIo9KE0ky8Mzlh48kbzhJh7skNxPt0Tlw6VPP04zwuXZEOeIo+kK7K4uJK1kYUzupEwiE71K0sAAAAA) format("woff2");unicode-range:U+041A}
+@font-face{font-family:"Lavka Ka";font-weight:600;src:url(data:font/woff2;base64,d09GMgABAAAAAAJQAA4AAAAABKAAAAH6AAEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAGyAcKgZgP1NUQVQqADQRCApcdgE2AiQDCAsGAAQgBYMYByAbvwMgHgVu0zOiuIoUHeF0uRmJG/3ioX4/9mf3XUS1ioUEoZM1MVQPiWE6Q8mQIP4k2s1CIX15//9+7r6Z1qXtxYlHN0S/JJeJnk7rnE6KZEKEaHLXOyTaokSwo5v8Y5XQtEhCPaCyMOIojxIs8bF8DQ8ji8xyG8thWygSgsZqVYFW47LQVm/eIKJAXQMCrRbl+SzFUke7MyFjHAYlj0MIko95hesyPz5o+idPgneOI/gJjPJV1c3/36C6jRkgIF7lI6b5hdAs0A9hnO/k5B0CpICocgcgUaGfX6BfwDRQFEEZrevi/j+/IBCirnWBBAWBeWABgAKI+e1gPNq0CoCulbTprdEgny+RxOFOfrU/6U+CON4pGJ9UgyLC2/GDT6CJdggIBA/fY3fSnaeIv/oN+JJz6wD8etv60/2nzOQl0ChBcDQ/XxukbhaiQA4tPu+6VpqHUgLKmh3yi9KCO1ondPt2UqdnyTJCjey93WnTrytoj8GfOyrdNWvMYjtzKSSyHayprqkBeyMTYE8UJwKdQnSGvWKYPNgTl0Ul4OxgQ3s7MovLg+XJdnZsnpaaGoliR7bHquJYDDUChUiwc1JbKiqjCzYYBxoGtsZ4IZDs6RguA2T8+vM8HJfCtuOp8ih0VRaXpObRzMYn4SSfeiUwKEYsOp4fqO+tEgAAAA==) format("woff2");unicode-range:U+041A}
 :root{
   --bg:#0d0b10; --panel:#1a1622; --panel2:#262033; --line:#3a2546;
   --text:#e8e2d6; --dim:#8e8794; --gold:#c9a65a; --copper:#e08a3c; --flame:#f4c25a;
@@ -29,11 +32,11 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--text);overflow:h
 body{font-family:"PT Sans",system-ui,sans-serif;font-size:1rem;line-height:1.3;
   -webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 canvas{image-rendering:pixelated;image-rendering:crisp-edges;display:block}
-.px{font-family:"Pixelify Sans","PT Sans",monospace;font-weight:600;letter-spacing:.03em}
+.px{font-family:"Lavka Ka","Pixelify Sans","PT Sans",monospace;font-weight:600;letter-spacing:.03em}
 .num{font-family:"PT Sans",sans-serif;font-weight:700;color:var(--flame);font-size:max(18px,1.25rem);line-height:1}
 .dim{color:var(--dim)}
 .hidden{display:none!important}
-button{font-family:"Pixelify Sans","PT Sans",monospace;font-size:1rem;min-height:44px;min-width:44px;
+button{font-family:"Lavka Ka","Pixelify Sans","PT Sans",monospace;font-size:1rem;min-height:44px;min-width:44px;
   padding:.4rem .7rem;background:#4a2e20;color:var(--text);border:2px solid #9a6a3c;border-radius:0;
   box-shadow:inset 0 -3px 0 #2e1d17;cursor:pointer;position:relative;touch-action:manipulation}
 button:active{transform:translateY(1px);box-shadow:none}
@@ -148,7 +151,7 @@ kbd{display:none;font-family:"PT Sans",sans-serif;font-size:.72rem;font-weight:7
 #tabs{display:flex;flex:0 0 auto;background:var(--panel);border-top:2px solid var(--line)}
 #tabs button{flex:1 1 0;border-width:0 2px 0 0;border-color:var(--line);background:var(--panel);box-shadow:none;font-size:.88rem;padding:.3rem .2rem}
 #tabs button:last-child{border-right:0}
-@media (max-width:480px){#tabs button{font-size:.74rem;padding:.3rem .05rem;letter-spacing:-.02em}}
+@media (max-width:480px){#tabs button{font-size:.75rem;padding:.3rem .05rem;letter-spacing:-.02em}}
 #tabs button.on{background:#4a2e20;color:var(--flame)}
 #drawer{position:absolute;left:0;right:0;bottom:var(--dockBottom,96px);max-height:var(--drawerMax,60vh);display:flex;flex-direction:column;
   background:var(--panel);border-top:2px solid #9a6a3c;z-index:5;transition:transform .18s steps(4)}
@@ -156,7 +159,7 @@ kbd{display:none;font-family:"PT Sans",sans-serif;font-size:.72rem;font-weight:7
 #drawer .grab{flex:0 0 auto;height:22px;display:flex;align-items:center;justify-content:center;cursor:grab;touch-action:none}
 #drawer .grab i{display:block;width:44px;height:4px;background:#57525e}
 #drawerBody{overflow:auto;padding:0 .6rem .6rem;-webkit-overflow-scrolling:touch;min-height:0;flex:1 1 auto}
-#drawerBody h3{font-family:"Pixelify Sans",monospace;font-weight:600;font-size:1.05rem;margin:.1rem 0 .4rem;color:var(--copper)}
+#drawerBody h3{font-family:"Lavka Ka","Pixelify Sans",monospace;font-weight:600;font-size:1.05rem;margin:.1rem 0 .4rem;color:var(--copper)}
 #drawerBody p{margin:.3rem 0}
 .inv{display:flex;flex-wrap:wrap;gap:.35rem;align-items:flex-end}
 .tile{background:#262033;border:2px solid #3a2546;padding:2px;position:relative;cursor:grab;touch-action:none}
@@ -164,7 +167,7 @@ kbd{display:none;font-family:"PT Sans",sans-serif;font-size:.72rem;font-weight:7
 .tile .pr{position:absolute;left:2px;top:0;font-family:"PT Sans",sans-serif;font-weight:700;font-size:.75rem;color:var(--flame);text-shadow:1px 1px 0 #0d0b10}
 .capLine{font-size:.85rem;color:var(--dim);margin:.2rem 0 .5rem}
 .news{background:#efe0a8;color:#2e1d17;padding:.5rem .6rem;border:2px solid #c9a65a;margin:.4rem 0;font-size:.95rem}
-.news b{font-family:"Pixelify Sans",monospace;font-weight:600;display:block;color:#5c1d1f;margin-bottom:.2rem}
+.news b{font-family:"Lavka Ka","Pixelify Sans",monospace;font-weight:600;display:block;color:#5c1d1f;margin-bottom:.2rem}
 .news p{margin:.25rem 0}
 .rows div{display:flex;justify-content:space-between;gap:.6rem;padding:.15rem 0;border-bottom:1px solid #262033}
 .rows .num{font-size:max(18px,1.1rem)}
@@ -195,7 +198,7 @@ kbd{display:none;font-family:"PT Sans",sans-serif;font-size:.72rem;font-weight:7
 #lHand{position:fixed;pointer-events:none}
 #lBubble{position:fixed;left:8px;right:8px;max-width:30rem;margin:0 auto;display:flex;gap:.55rem;align-items:flex-start;
   background:#efe0a8;color:#2e1d17;border:2px solid #1a1622;box-shadow:inset 0 0 0 2px #c9a65a;padding:.5rem .6rem;pointer-events:auto}
-#lBubble .who{font-family:"Pixelify Sans",monospace;font-weight:600;font-size:.85rem;color:#5c1d1f}
+#lBubble .who{font-family:"Lavka Ka","Pixelify Sans",monospace;font-weight:600;font-size:.85rem;color:#5c1d1f}
 #lBubble .say{font-size:1rem;margin:.1rem 0 .3rem}
 #lBubble .bb{display:flex;gap:.4rem;flex-wrap:wrap}
 #lBubble button{min-height:40px;font-size:.9rem;padding:.25rem .6rem}
@@ -206,7 +209,7 @@ kbd{display:none;font-family:"PT Sans",sans-serif;font-size:.72rem;font-weight:7
 /* экраны поверх: титул, меню, финал */
 .over{position:fixed;inset:0;z-index:30;display:flex;align-items:center;justify-content:center;background:rgba(13,11,16,.86);padding:1rem}
 .box{background:var(--panel);border:2px solid #9a6a3c;padding:1rem;max-width:26rem;width:100%;max-height:90vh;overflow:auto}
-.box h2{font-family:"Pixelify Sans",monospace;font-weight:600;color:var(--flame);margin:0 0 .5rem;font-size:1.4rem;text-shadow:2px 2px 0 #4a2e20}
+.box h2{font-family:"Lavka Ka","Pixelify Sans",monospace;font-weight:600;color:var(--flame);margin:0 0 .5rem;font-size:1.4rem;text-shadow:2px 2px 0 #4a2e20}
 .box button{display:block;width:100%;margin:.45rem 0}
 .box p{margin:.4rem 0}
 #title{background:#0d0b10;padding:0;display:block;overflow:hidden}
@@ -214,27 +217,27 @@ kbd{display:none;font-family:"PT Sans",sans-serif;font-size:.72rem;font-weight:7
 #titleCv{position:absolute;inset:0;width:100%;height:100%;image-rendering:pixelated}
 #title::after{content:'';position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse at 40% 45%,rgba(13,11,16,0) 30%,rgba(13,11,16,.75) 100%)}
 .tWrap{position:absolute;inset:0;z-index:2;display:flex;flex-direction:column;justify-content:space-between;align-items:center;padding:calc(var(--sat,0px) + 1.4rem) 1rem calc(var(--sab,0px) + 1.4rem)}
-.tLogo{display:flex;flex-direction:column;align-items:center;transform:rotate(-6deg);padding:.6rem 1.4rem;border:4px double #e0a050;border-radius:50% / 40%;background:rgba(26,18,22,.55);box-shadow:0 0 0 3px rgba(26,18,22,.6)}
-.tLogo span{font-family:"Pixelify Sans",monospace;font-weight:700;color:#f4c25a;text-shadow:3px 3px 0 #4a2e20,-1px -1px 0 #1a1216;line-height:1}
-.tSmall{font-size:1.5rem}.tBig{font-size:2.5rem}.tEst{font-size:.85rem!important;font-weight:600!important;color:#e8d6a8!important;margin-top:.35rem;letter-spacing:.06em;text-transform:uppercase}
+.tLogo{display:flex;flex-direction:column;align-items:center;transform:rotate(-6deg);padding:1rem min(2.2rem,7vw) 1.3rem;white-space:nowrap;border:4px double #e0a050;border-radius:50% / 40%;background:rgba(26,18,22,.55);box-shadow:0 0 0 3px rgba(26,18,22,.6)}
+.tLogo span{font-family:"Lavka Ka","Pixelify Sans",monospace;font-weight:700;color:#f4c25a;text-shadow:3px 3px 0 #4a2e20,-1px -1px 0 #1a1216;line-height:1}
+.tSmall{font-size:1.5rem}.tBig{font-size:min(2.5rem,9.5vw)}.tEst{text-align:center;line-height:1.25!important;font-size:.85rem!important;font-weight:600!important;color:#e8d6a8!important;margin-top:.35rem;letter-spacing:.06em;text-transform:uppercase}
 #titleBtns{display:flex;flex-direction:column;gap:.55rem;width:min(20rem,86vw)}
-.tBtn{position:relative;padding:.75rem 1rem;font-family:"Pixelify Sans",monospace;font-weight:600;font-size:1.25rem;color:#f3d9a0;background:rgba(26,18,22,.88);border:3px solid #9a6a3c;cursor:pointer;
+.tBtn{position:relative;padding:.75rem 1rem;font-family:"Lavka Ka","Pixelify Sans",monospace;font-weight:600;font-size:1.25rem;color:#f3d9a0;background:rgba(26,18,22,.88);border:3px solid #9a6a3c;cursor:pointer;
   clip-path:polygon(12px 0,100% 0,100% calc(100% - 12px),calc(100% - 12px) 100%,0 100%,0 12px);box-shadow:inset 0 0 0 2px #2e1d17}
 .tBtn.dimB{opacity:.6}
 .trList{display:grid;grid-template-columns:repeat(auto-fill,minmax(14rem,1fr));gap:.4rem;margin:.6rem 0;max-height:56vh;overflow:auto}
 .trB{display:flex;flex-direction:column;align-items:flex-start;gap:.15rem;text-align:left;padding:.5rem .7rem;background:#2a1d1a;border:3px solid #6a4a2c;color:#f3d9a0;cursor:pointer;font:inherit}
-.trB b{font-family:"Pixelify Sans",monospace;font-size:1rem}.trB span{font-size:.8rem;color:#cbbba0}.trB b,.trB span{display:block;width:100%}
+.trB b{font-family:"Lavka Ka","Pixelify Sans",monospace;font-size:1rem}.trB span{font-size:.8rem;color:#cbbba0}.trB b,.trB span{display:block;width:100%}
 .trB.on{border-color:#8fc46a;background:#2c3320}
 .difList{display:flex;flex-direction:column;gap:.5rem;margin:.6rem 0}
 .difB{display:flex;flex-direction:column;align-items:flex-start;gap:.2rem;text-align:left;padding:.6rem .8rem;background:#2a1d1a;border:3px solid #6a4a2c;color:#f3d9a0;cursor:pointer;font:inherit}
-.difB b{font-family:"Pixelify Sans",monospace;font-size:1.1rem}.difB i{font-style:normal;color:#c8a46a;font-size:.9rem;margin-left:.4rem}
+.difB b{font-family:"Lavka Ka","Pixelify Sans",monospace;font-size:1.1rem}.difB i{font-style:normal;color:#c8a46a;font-size:.9rem;margin-left:.4rem}
 .difB span{font-size:.82rem;color:#cbbba0}.difB b,.difB span{display:block;width:100%}.difB:hover,.difB:focus-visible,.difB.on{border-color:#f4c25a;background:#3a2620;outline:none}
 .tBtn:hover,.tBtn:focus-visible{background:#4a2e20;color:#fff1b8;outline:none}.tBtn.on{border-color:#f4c25a}
-.tVer{position:absolute;left:1rem;bottom:calc(var(--sab,0px) + .6rem);z-index:2;font-family:"Pixelify Sans",monospace;font-size:.9rem;color:rgba(232,214,168,.55)}
+.tVer{position:absolute;left:1rem;bottom:calc(var(--sab,0px) + .6rem);z-index:2;font-family:"Lavka Ka","Pixelify Sans",monospace;font-size:.9rem;color:rgba(232,214,168,.55)}
 .pc .tWrap{flex-direction:row;justify-content:space-around;align-items:center;padding:3rem 6vw}
 .pc .tLogo{align-self:flex-start;margin-top:8vh}.pc .tBig{font-size:4rem}.pc .tSmall{font-size:2.4rem}.pc .tEst{font-size:1rem!important}
 .pc #titleBtns{width:min(24rem,30vw);margin-top:18vh}
-#title h1{font-family:"Pixelify Sans",monospace;font-weight:600;font-size:2rem;line-height:1.05;margin:0 0 .3rem;color:var(--flame);text-shadow:3px 3px 0 #4a2e20}
+#title h1{font-family:"Lavka Ka","Pixelify Sans",monospace;font-weight:600;font-size:2rem;line-height:1.05;margin:0 0 .3rem;color:var(--flame);text-shadow:3px 3px 0 #4a2e20}
 .keys{font-size:.9rem;columns:2;column-gap:1rem}
 .keys div{break-inside:avoid;padding:.1rem 0}
 .skTree{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.6rem}.skBr{display:flex;flex-direction:column;gap:0;min-width:0}
@@ -270,23 +273,23 @@ kbd{display:none;font-family:"PT Sans",sans-serif;font-size:.72rem;font-weight:7
 #mapTags span.lock{color:#8d8290;border-color:#4a3c46}
 #mapTags span.sel{background:#f0c060;color:#2a1810;border-color:#fff0c0}
 #mapTags span.here{border-color:#f0c060}
-#achPop{position:fixed;z-index:26;display:flex;gap:.6rem;align-items:center;padding:.5rem .8rem;background:linear-gradient(#e6c47a,#b8893e);color:#2a1a12;border:3px solid #5a3a1e;box-shadow:0 4px 0 rgba(0,0,0,.4);transition:transform .3s,opacity .3s;opacity:0;left:50%;top:3.2rem;transform:translate(-50%,-140%);max-width:92vw}
+#achPop{position:fixed;z-index:26;display:flex;gap:.6rem;align-items:center;padding:.5rem .8rem;background:linear-gradient(#e6c47a,#b8893e);color:#2a1a12;border:3px solid #5a3a1e;box-shadow:0 4px 0 rgba(0,0,0,.4);transition:transform .3s,opacity .3s;opacity:0;left:50%;top:3.2rem;transform:translate(-50%,-140%);width:max-content;max-width:92vw}
 #achPop.on{opacity:1;transform:translate(-50%,0)}
 body:not(.pc) #achPop{transform:translate(-50%,30%)}body:not(.pc) #achPop.on{transform:translate(-50%,0)}
 .pc #achPop{left:auto;right:1.2rem;top:auto;bottom:1.2rem;transform:translateY(140%)}.pc #achPop.on{transform:none}
-#achPop small{display:block;font-size:.7rem;opacity:.8}#achPop b{font-family:"Pixelify Sans",monospace;font-size:1.05rem}
+#achPop small{display:block;font-size:.7rem;opacity:.8}#achPop b{font-family:"Lavka Ka","Pixelify Sans",monospace;font-size:1.05rem}
 #achPop .ic canvas,.achRow .ic canvas{display:block;image-rendering:pixelated;max-width:30px;max-height:30px;object-fit:contain}
 .achList{max-height:56vh;overflow:auto;text-align:left}.achG{margin:.6rem 0 .2rem}
 .achRow{display:flex;gap:.6rem;align-items:center;padding:.3rem .2rem;opacity:.5}.achRow.got{opacity:1}
 .achRow .ic{width:34px;height:34px;flex:0 0 34px;display:flex;align-items:center;justify-content:center;background:#1a1422;border:2px solid #4a3a5a}
 .achRow.got .ic{border-color:#c8963e}.achRow .tx{display:flex;flex-direction:column;font-size:.85rem}.achRow .tx b{font-size:.95rem}
 .achRow .lock{width:10px;height:12px;border:2px solid #8a7a9a;border-top-width:5px;border-radius:2px}
-#toast{position:fixed;left:50%;bottom:120px;transform:translateX(-50%);z-index:25;max-width:92vw;
+#toast{position:fixed;left:50%;bottom:120px;transform:translateX(-50%);z-index:25;width:max-content;max-width:92vw;
   background:#1a1622;border:2px solid #9a6a3c;padding:.4rem .7rem;font-size:.95rem;pointer-events:none;text-align:center}
 #ghost{position:fixed;z-index:40;pointer-events:none;opacity:.9}
 #say{position:fixed;z-index:12;max-width:min(78vw,30rem);background:#efe0a8;color:#2e1d17;border:3px solid #1a1622;box-shadow:3px 3px 0 rgba(13,11,16,.55);
   padding:.3rem .55rem;font-size:max(13px,.95rem);line-height:1.2;cursor:pointer;transition:opacity .25s}
-#say b{display:block;font-family:"Pixelify Sans","PT Sans",monospace;font-size:.8em;color:#7a3b1e;letter-spacing:.03em}
+#say b{display:block;font-family:"Lavka Ka","Pixelify Sans","PT Sans",monospace;font-size:.8em;color:#7a3b1e;letter-spacing:.03em}
 #say:before,#say:after{content:"";position:absolute;left:var(--tx,18px);top:100%;border:solid transparent}
 #say:before{border-width:12px 10px 0 0;border-top-color:#1a1622;margin-left:-3px}
 #say:after{border-width:8px 6px 0 0;border-top-color:#efe0a8;margin-left:0;margin-top:-1px}
@@ -313,7 +316,7 @@ body:not(.pc) #achPop{transform:translate(-50%,30%)}body:not(.pc) #achPop.on{tra
 .pc #drawer.win .grab{display:none}
 .pc #drawer.win .winHead{display:flex;align-items:center;gap:.8rem;padding:.7rem 1rem;margin-bottom:.6rem;background:linear-gradient(#4a2e20,#2e1d17);border-bottom:2px solid #9a6a3c}
 .pc #drawer.win .winHead canvas{width:40px;height:40px;image-rendering:pixelated;flex:0 0 auto}
-.winT{flex:1;min-width:0;display:flex;flex-direction:column}.winT b{font-family:"Pixelify Sans",monospace;font-weight:600;font-size:1.5rem;color:var(--flame);text-shadow:2px 2px 0 #1a1216;line-height:1.1}.winT span{font-size:.9rem;opacity:.8}
+.winT{flex:1;min-width:0;display:flex;flex-direction:column}.winT b{font-family:"Lavka Ka","Pixelify Sans",monospace;font-weight:600;font-size:1.5rem;color:var(--flame);text-shadow:2px 2px 0 #1a1216;line-height:1.1}.winT span{font-size:.9rem;opacity:.8}
 .pc #drawer.win #drawerBody{padding:0 1.4rem 1.2rem}
 .pc #drawer.win #drawerBody > h3:first-child{display:none}
 .pc #drawer.win.side{left:var(--wl);top:var(--wt);width:var(--ww);max-height:var(--wh);min-height:0;transform:none}
@@ -374,6 +377,14 @@ body:not(.pc) #sceneBag .grid > canvas:first-child{opacity:.5}
 .pcday #pcHints{display:block;position:fixed;z-index:14;font-size:.75rem;line-height:1.35;color:#c9a65a;background:rgba(36,23,16,.9);border:1px solid #4a2e20;padding:.3rem .5rem;pointer-events:none;white-space:nowrap}
 .pcday #pcHints kbd{font-size:.7rem}
 .pc #drawer.win.side .ghead{margin:.1rem 0 .2rem}
+/* телефон: подписи не мельче 12 px */
+body:not(.pc) .gi .pr,body:not(.pc) .gi .bx,body:not(.pc) .sceneGrid .glab,body:not(.pc) #hagBox button small,body:not(.pc) .skN small,body:not(.pc) .skOk,body:not(.pc) #achPop small{font-size:.75rem}
+/* телефон боком: игра портретная, просим повернуть */
+#turn{position:fixed;inset:0;z-index:60;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.8rem;padding:1rem;text-align:center;background:var(--bg)}
+#turn i{display:block;width:44px;height:76px;border:4px solid #9a6a3c;background:var(--panel);box-shadow:inset 0 0 0 3px #2e1d17;animation:turn 2.4s steps(6) infinite}
+#turn b{font-family:"Lavka Ka","Pixelify Sans",monospace;font-weight:600;font-size:1.3rem;color:var(--flame)}
+@keyframes turn{0%,25%{transform:rotate(-90deg)}60%,100%{transform:rotate(0)}}
+@media (prefers-reduced-motion:reduce){#turn i{animation:none}}
 </style>
 </head>
 <body>
@@ -429,7 +440,7 @@ body:not(.pc) #sceneBag .grid > canvas:first-child{opacity:.5}
   <div id="lBubble"><canvas id="lPortrait"></canvas><div style="flex:1;min-width:0"><div class="who" id="lWho">Наставник</div><div class="say" id="lSay"></div><div class="bb" id="lBtns"></div></div></div>
 </div>
 <div id="title" class="over"><canvas id="titleCv"></canvas><div class="tWrap">
-  <div class="tLogo"><span class="tSmall">Лавка у</span><span class="tBig">Кривого моста</span><span class="tEst">мостовая будка, долг Наставнику и выкуп</span></div>
+  <div class="tLogo"><span class="tSmall">Лавка у</span><span class="tBig">Кривого моста</span><span class="tEst">мостовая будка,<br>долг Наставнику и выкуп</span></div>
   <div id="titleBtns"></div>
 </div><div class="tVer">Кривомост, ночь</div></div>
 <div id="menu" class="over hidden"><div class="box" id="menuBox"></div></div>
@@ -437,6 +448,7 @@ body:not(.pc) #sceneBag .grid > canvas:first-child{opacity:.5}
 <div id="toast" class="hidden"></div><div id="achPop" class="hidden"></div>
 <div id="say" class="hidden"><b id="sayWho"></b><span id="sayTxt"></span></div>
 <canvas id="ghost" class="hidden"></canvas>
+<div id="turn" class="hidden"><i></i><b>Поверни телефон</b><span>Лавка открыта в вертикальном положении. Игра подождёт.</span></div>
 <div id="pcHints"><kbd>Enter</kbd> сделка <kbd>T</kbd> торг<br><kbd>Backspace</kbd> отпустить<br><kbd>R</kbd> поворот <kbd>S</kbd> ставня<br><kbd>Пробел</kbd> колокольчик<br><kbd>W</kbd> верстак <kbd>Esc</kbd> меню<br><kbd>F5</kbd> сохранить</div>
 
 <script>
@@ -5118,6 +5130,12 @@ function pcDayMode() { return !!(G && !G.ended && (G.phase === 'day' || G.phase 
 function layout() {
   const vw = window.innerWidth, vh = window.innerHeight;
   const forced = /[?&]layout=(pc|phone)/.exec(location.search);
+  // телефон боком: просим повернуть и не трогаем раскладку, чтобы сетки не перестраивались туда и обратно
+  const typing = document.activeElement && document.activeElement.tagName === 'INPUT';
+  const turn = !forced && !typing && vw > vh && vh <= 500 && matchMedia('(pointer:coarse)').matches;
+  $('turn').classList.toggle('hidden', !turn);
+  if (turn && LAY.ready) return;
+  LAY.ready = !turn;
   LAY.pc = forced ? forced[1] === 'pc' : (vw > vh && vw >= 900);
   document.body.classList.toggle('pc', LAY.pc);
   Object.assign(SILL, LAY.pc ? SILL_PC : SILL_PHONE);
@@ -5151,9 +5169,7 @@ function layout() {
   const bottom = side.bottom - act.top;
   $('drawer').style.setProperty('--dockBottom', bottom + 'px');
   $('drawer').style.setProperty('--drawerMax', Math.max(120, act.top - side.top) + 'px');
-  // всплывающая строка живёт над кнопками внизу, не над сценой
-  $('toast').style.bottom = (window.innerHeight - act.top + 10) + 'px';
-  $('toast').style.left = (side.left + side.width / 2) + 'px';
+  placePops();
   renderIcons();
 }
 
@@ -5196,12 +5212,14 @@ function ach(id) {
 }
 function achIcon(a, k) { const ic = ITEMS[a.ic] ? a.ic : 'charm'; return scaled(itemArt(ITEMS[ic] ? ic : Object.keys(ITEMS)[0], 0), k); }
 function achNext() {
+  // на телефоне табличка ждёт, пока посетитель уйдёт: над прилавком и репликой ей места нет
+  if (achQ.length && !LAY.pc && G && G.cust && sceneMode() === 'shop') { achBusy = true; setTimeout(achNext, 500); return; }
   const a = achQ.shift(), el = $('achPop'); if (!a) { achBusy = false; return; }
+  achNext.cur = a; achNext.t0 = performance.now();
   achBusy = true; el.innerHTML = ''; const ic = document.createElement('span'); ic.className = 'ic'; ic.appendChild(achIcon(a, 2)); el.appendChild(ic);
   const t = document.createElement('span'); t.innerHTML = '<small>Достижение, ' + ACH_GROUPS[a.g].toLowerCase() + '</small><b>' + esc(a.n) + '</b>'; el.appendChild(t);
   el.classList.remove('hidden');
-  if (!LAY.pc) { const r = $('stageBox').getBoundingClientRect(); el.style.top = Math.max(48, r.bottom - el.offsetHeight - 6) + 'px'; } else el.style.top = '';   // на телефоне у нижнего края сцены, не поверх клиента и его реплики
-  requestAnimationFrame(() => el.classList.add('on'));
+  placePops(); requestAnimationFrame(() => el.classList.add('on'));
   tone([1568, 2093, 2637], 0.6, 0.05, 'triangle'); buzz(40);
   setTimeout(() => { el.classList.remove('on'); setTimeout(() => { el.classList.add('hidden'); achNext(); }, 350); }, LAY.pc ? 4000 : 3000);
 }
@@ -5288,6 +5306,52 @@ function perform(type, d) {
 function toast(msg, ms) {
   const el = $('toast'); el.textContent = msg; el.classList.remove('hidden');
   clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.add('hidden'), ms || 2200);
+  placePops();
+}
+/* Всплывающие таблички (строка внизу и достижение) не ложатся на кнопки, сетки, посетителя и его реплику:
+   пробуем места по порядку и берём первое свободное, а если свободного нет, то где задето меньше всего. */
+function popSpot(el, spots) {
+  const w = el.offsetWidth, h = el.offsetHeight, busy = [];
+  const add = (r, k) => { if (r.width > 0 && r.height > 0) busy.push([r.left, r.top, r.right, r.bottom, k]); };
+  document.querySelectorAll('#status, #side button, #sceneCounter, #sceneBag, #say, #gMain, #hagBox, #cust, #lBubble').forEach(e => {
+    if (e.closest('.hidden') || e.closest('.closed')) return;
+    const c = getComputedStyle(e); if (c.visibility === 'hidden') return;
+    add(e.getBoundingClientRect(), e.tagName === 'BUTTON' ? 6 : e.id === 'cust' || e.id === 'gMain' ? 1 : 3);
+  });
+  if (document.body.classList.contains('pcday')) add($('side').getBoundingClientRect(), 2);   // на ПК днём панель сделки свободна целиком
+  if (G && G.cust && sceneMode() === 'shop') { const r = sceneCv.getBoundingClientRect(), k = LAY.scale; add({left: r.left + (WIN.x0 + LAY.ext) * k, top: r.top, right: r.left + (WIN.x1 + LAY.ext) * k, bottom: r.top + WIN.bottom * k, width: 1, height: 1}, 3); }
+  let best = null, bad = Infinity;
+  for (const p of spots) {
+    const x = Math.max(4, Math.min(innerWidth - w - 4, p[0])), y = Math.max(4, Math.min(innerHeight - h - 4, p[1]));
+    let v = 0; for (const b of busy) v += Math.max(0, Math.min(x + w, b[2]) - Math.max(x, b[0])) * Math.max(0, Math.min(y + h, b[3]) - Math.max(y, b[1])) * b[4];
+    if (v < bad - 1) { bad = v; best = [x, y]; if (v < 1) break; }
+  }
+  return best;
+}
+function placePops() {
+  if (placePops.on) return; placePops.on = true;
+  requestAnimationFrame(() => {   // после перерисовки панелей: к этому кадру все кнопки уже на своих местах
+    placePops.on = false;
+    try {
+      const st = $('stageBox').getBoundingClientRect(), sd = $('side').getBoundingClientRect(), ac = $('actions').getBoundingClientRect(), dr = $('drawer'), dt = dr.getBoundingClientRect();
+      const t = $('toast'), a = $('achPop');
+      if (!t.classList.contains('hidden')) {
+        const w = t.offsetWidth, h = t.offsetHeight, x = sd.left + (sd.width - w) / 2, open = !dr.classList.contains('closed');
+        const spots = [[x, ac.top - h - 10]];
+        if (open) spots.push([x, dt.top - h - 6]);
+        spots.push([x, sd.top + 6], [x, sd.top - h - 8], [st.left + (st.width - w) / 2, st.bottom - h - 8], [st.left + (st.width - w) / 2, st.top + 8]);
+        const p = popSpot(t, spots); t.style.left = (p[0] + w / 2) + 'px'; t.style.bottom = (innerHeight - p[1] - h) + 'px';
+      }
+      if (!a.classList.contains('hidden') && !LAY.pc && G && G.cust && sceneMode() === 'shop' && a.classList.contains('on')) {   // посетитель пришёл, табличка уступает место
+        a.classList.remove('on'); if (performance.now() - achNext.t0 < 1200 && achNext.cur) achQ.unshift(achNext.cur); achNext.cur = null;
+      } else if (!a.classList.contains('hidden')) {
+        const w = a.offsetWidth, h = a.offsetHeight, m = 14, mid = st.left + (st.width - w) / 2;
+        const p = popSpot(a, LAY.pc ? [[innerWidth - w - m, innerHeight - h - m], [innerWidth - w - m, sd.top - h - 10], [sd.left - w - 10, innerHeight - h - m], [innerWidth - w - m, st.top + 10], [st.left + 10, st.top + 10]]
+          : [[mid, st.top + 4], [mid, st.bottom - h - 4], [st.right - w - 4, st.top + 4], [st.left + 4, st.top + 4]]);
+        a.style.right = a.style.bottom = 'auto'; a.style.top = p[1] + 'px'; a.style.left = (LAY.pc ? p[0] : p[0] + w / 2) + 'px';
+      }
+    } catch (e) { console.error(e); }
+  });
 }
 function startDay() {
   if (G.phase !== 'morning') return false;
@@ -6166,7 +6230,7 @@ function renderUI() {
   dockTrade(false);
   fixCustomer();
   // каждый кусок рисуется отдельно: ошибка в одном не оставляет на экране старые панели
-  for (const f of [renderStatus, renderCustomer, renderCounter, renderTabs, () => { if (drawerKind) fillDrawer(); }, placeDrawer, placeSceneGrids]) try { f(); } catch (e) { console.error(e); }
+  for (const f of [renderStatus, renderCustomer, renderCounter, renderTabs, () => { if (drawerKind) fillDrawer(); }, placeDrawer, placeSceneGrids, placePops]) try { f(); } catch (e) { console.error(e); }
 }
 // продавец у окна: его товар на прилавке или в мешке, своих вещей на прилавке нет; если что-то сломалось, чиним
 function fixCustomer() {
