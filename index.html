@@ -137,7 +137,7 @@ kbd{display:none;font-family:"PT Sans",sans-serif;font-size:.72rem;font-weight:7
 #sumBox small{font-size:.75rem;color:var(--dim)}
 #bDeal{min-width:6.5rem}#bHag{margin-left:auto}#bHag.hidden+#bDeal{margin-left:auto}
 #hagBox{flex:1 0 100%;display:flex;gap:.4rem;flex-wrap:wrap}
-#hagBox button{flex:1 1 0;display:flex;flex-direction:column;align-items:center;gap:.1rem;padding:.35rem .3rem;font-size:.95rem}
+#hagBox button{font-family:'Fira Sans',sans-serif;font-weight:700;flex:1 1 0;display:flex;flex-direction:column;align-items:center;gap:.1rem;padding:.35rem .3rem;font-size:.95rem}
 #hagBox button small{font-family:'Fira Sans',sans-serif;font-size:.72rem;font-weight:400;opacity:.85}
 
 /* док и выезжающая панель */
@@ -331,7 +331,7 @@ body:not(.pc) #achPop{transform:translate(-50%,30%)}body:not(.pc) #achPop.on{tra
    склад на пол-экрана под прилавком, подсказки и горячие клавиши мелко в левом нижнем углу */
 .pcday #main{display:block;position:relative}
 .pcday #stageBox{width:100%!important;border:0;align-items:center}
-.pcday #side{position:absolute;right:.8rem;bottom:.8rem;width:var(--sideW,22rem);max-height:var(--sideH,50vh);border:2px solid #9a6a3c;background:rgba(36,23,16,.95);box-shadow:4px 4px 0 rgba(13,11,16,.5);z-index:14;overflow:visible;flex:none}
+.pcday #side{position:absolute;right:.8rem;bottom:.8rem;width:var(--sideW,22rem);max-height:var(--sideH,50vh);border:2px solid #9a6a3c;background:rgba(36,23,16,.95);box-shadow:4px 4px 0 rgba(13,11,16,.5);z-index:14;overflow:hidden;flex:none}
 .pcday #cust{min-height:0;padding:.5rem .8rem}
 .pcday #cLine,.pcday #cEmpty,.pcday #dock,.pcday #tabs [data-tab="stock"]{display:none}
 .pcday #counter,.pcday #actions{padding:.4rem .8rem}
@@ -359,6 +359,18 @@ body:not(.pc) #achPop{transform:translate(-50%,30%)}body:not(.pc) #achPop.on{tra
 .pcday #drawer.win.side .ghead h3,.pcday #drawer.win.side .gtip{display:none}
 .pcday #drawer.win.side .ghead{justify-content:flex-end;font-size:.75rem;opacity:.8}
 body:not(.pc) #sceneBag .grid > canvas:first-child{opacity:.5}
+/* ПК днём: склад по центру, витрина, тайник, лоток и верстак колонкой слева, без прокрутки (25.12) */
+.pcday #drawer.win.side #drawerBody{display:grid!important;grid-template-columns:auto auto;column-gap:16px;align-items:start;overflow:visible}
+.pcday #drawer.win.side #drawerBody>*{grid-column:1}
+.pcday #drawer.win.side #drawerBody>.ghead:first-child{grid-column:2;grid-row:1}
+.pcday #drawer.win.side #drawerBody>#gMain{grid-column:2;grid-row:2/span 40}
+.pcday #pcExtras{grid-row:1/span 40;display:flex;flex-wrap:nowrap;gap:.4rem;align-items:flex-start;justify-content:flex-end}
+.pcday #pcExtras .sec{width:min-content;background:rgba(36,23,16,.9);border:1px solid #4a2e20;padding:.15rem .35rem .3rem}
+.pcday #pcExtras .ghead{display:block!important;margin:0 0 .15rem!important;opacity:1!important;font-size:.72rem}
+.pcday #pcExtras .ghead h3{display:block!important;font-size:.8rem!important;margin:0;white-space:normal;line-height:1.1}.pcday #pcExtras .btnRow button{white-space:nowrap}
+.pcday #pcExtras .ghead span{display:none}
+.pcday #pcExtras .btnRow{margin:0}.pcday #pcExtras .btnRow button{font-size:.8rem;padding:.2rem .5rem;min-height:0}
+
 .pcday #pcHints{display:block;position:fixed;z-index:14;font-size:.75rem;line-height:1.35;color:#c9a65a;background:rgba(36,23,16,.9);border:1px solid #4a2e20;padding:.3rem .5rem;pointer-events:none;white-space:nowrap}
 .pcday #pcHints kbd{font-size:.7rem}
 .pc #drawer.win.side .ghead{margin:.1rem 0 .2rem}
@@ -6198,11 +6210,16 @@ function placeDrawer() {
       const r = sceneCv.getBoundingClientRect(), c = $('sceneCounter').getBoundingClientRect();
       const top = Math.min(c.bottom + 8, r.bottom - 200), wide = document.body.classList.contains('pcday');
       const gw = G.grids.main.w * CELL * cellK() + 34;   // окно склада по размеру сетки, без пустых полей по бокам
-      const ww = wide ? Math.max(gw, 300) : r.width - 32, wl = wide ? c.left + c.width / 2 - ww / 2 : r.left + 16;
+      let ww = wide ? Math.max(gw, 300) : r.width - 32, wl = wide ? c.left + c.width / 2 - ww / 2 : r.left + 16;
       dr.style.setProperty('--wl', wl + 'px'); dr.style.setProperty('--wt', top + 'px'); dr.style.setProperty('--ww', ww + 'px'); dr.style.setProperty('--wh', ((wide ? innerHeight : Math.min(r.bottom, innerHeight)) - top - 8) + 'px');
+      if (wide && drawerKind === 'stock') {   // витрина, тайник, лоток и верстак стоят колонкой слева от склада, сам склад по центру под прилавком
+        dr.style.setProperty('--exW', Math.max(110, c.left + c.width / 2 - G.grids.main.w * CELL * cellK() / 2 - 190) + 'px');
+        dr.style.setProperty('--ww', 'auto'); const gm = $('gMain').getBoundingClientRect(), d0 = dr.getBoundingClientRect();
+        wl = Math.max(8, c.left + c.width / 2 - gm.width / 2 - (gm.left - d0.left)); dr.style.setProperty('--wl', wl + 'px'); ww = d0.width;
+      }
       if (wide) {   // сделка справа от склада, подсказки слева
         const sw = Math.max(300, Math.min(innerWidth - (wl + ww) - 24, 460));
-        $('side').style.setProperty('--sideW', sw + 'px'); $('side').style.setProperty('--sideH', (innerHeight - top - 12) + 'px');
+        $('side').style.setProperty('--sideW', sw + 'px'); $('side').style.setProperty('--sideH', (innerHeight - 90) + 'px');
         const tb = $('tabs').getBoundingClientRect(), hn = $('pcHints');
         hn.style.left = '0.8rem'; hn.style.bottom = (innerHeight - tb.top + 6) + 'px'; hn.style.maxWidth = Math.max(160, wl - 24) + 'px';
       }
@@ -6223,6 +6240,7 @@ function openTab(name) {
 function openDrawer(kind) { const fresh = drawerKind !== kind; drawerKind = kind; $('drawer').classList.remove('closed'); fillDrawer(); if (fresh) $('drawerBody').scrollTop = 0; renderTabs(); placeDrawer(); return true; }
 function closeDrawer() {
   if (G.phase === 'night' && !G.ended) { const loc = locDrawer(); if (drawerKind === loc) return false; return openDrawer(loc); }
+  if (LAY.pc && pcDayMode()) { if (drawerKind === 'stock') return false; return openDrawer('stock'); }   // на ПК днём склад открыт всегда (3.38)
   drawerKind = null; dockTrade(false); $('drawer').classList.add('closed'); renderTabs(); placeDrawer(); return true;
 }
 function fillDrawer() {
@@ -6255,6 +6273,14 @@ function fillDrawer() {
     if (!G.grids.stash.locked) {
       b.insertAdjacentHTML('beforeend', '<div class="ghead"><h3>Тайник за плакатом</h3><span>стража не обыскивает</span></div>');
       const w = document.createElement('div'); w.className = 'gbox'; w.appendChild(gridEl('stash', G.grids.stash, 'stash', kk)); b.appendChild(w);
+    }
+    if (document.body.classList.contains('pcday')) {   // ПК днём: всё, кроме склада, собрать в колонку слева блоками (витрина, тайник, хранилище, лоток)
+      const ex = document.createElement('div'); ex.id = 'pcExtras'; let sec = null;
+      [...b.children].forEach((e, i) => { if (i === 0 || e.id === 'gMain') return;
+        if (e.id === 'trayBox' || e.id === 'vitrTop') { if (e.children.length) { const s = document.createElement('div'); s.className = 'sec'; s.appendChild(e); ex.appendChild(s); } else e.remove(); sec = null; return; }
+        if (e.classList.contains('ghead') || e.classList.contains('btnRow') || !sec) { sec = document.createElement('div'); sec.className = 'sec'; ex.appendChild(sec); }
+        sec.appendChild(e); if (e.classList.contains('btnRow')) sec = null; });
+      if (ex.children.length) b.insertBefore(ex, $('gMain'));
     }
     if (!LAY.pc) dockTrade(true);
     if (L.id && L.spot) setTimeout(() => { const h = $('gHint'); if (h) h.scrollIntoView({block: 'nearest'}); }, 0);
@@ -6894,6 +6920,7 @@ function afterLoad() {
   if (G.phase === 'night') { if (!G.night) nightStart(); scn.walk = null; openDrawer(locDrawer()); if (G.night.clock >= DAWN) setTimeout(fallAsleep, 300); }
   if (G.phase === 'day' && G.day === 1 && !G.lessons.day1) { G.phase = 'morning'; G.cust = null; openDrawer('morning'); }
   if (G.phase === 'evening' && G.day === 1 && !G.lessons.day1eve) setTimeout(() => startLesson('day1eve'), 300);
+  if (LAY.pc && pcDayMode() && !drawerKind) openDrawer('stock');   // загрузка днём на ПК: склад сразу открыт, как при обычном начале дня
   renderUI();
 }
 const ENDINGS = {
