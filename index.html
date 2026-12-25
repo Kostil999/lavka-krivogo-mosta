@@ -4777,10 +4777,157 @@ function scale2xRegion(h, ox) {
   h.putImageData(out, ox, 0);
 }
 // полное разрешение: координаты в пикселях 360x320, ox - сдвиг широкой сцены
+// этап 4е, часть 5: улица за окном в 360x320. Небо плавным переходом по времени суток и погоде, Холм с белыми домами
+// и медными крышами, Подмостье на сваях, каменный мост с арками и фонарями, река с бликами, лодка, прохожие, кошка, дождь, снег, туман.
+// Неподвижные слои рисуются один раз на время суток и погоду, движение поверх каждый кадр.
+const HS = {key: '', L: null};
+function mixc(a, b, k) { return [Math.round(a[0] + (b[0] - a[0]) * k), Math.round(a[1] + (b[1] - a[1]) * k), Math.round(a[2] + (b[2] - a[2]) * k)]; }
+const STREET_PAL = {
+  morning: {sky: ['#2a3a66', '#6b78a6', '#e3b07a'], far: '#7b7f96', farD: '#5a5e76', white: '#d8d0c8', whiteD: '#a8a0a4', roof: '#a4603a', roofD: '#6e3c2a', wood: '#5a3e30', woodD: '#3a2820', stone: '#8a8492', stoneD: '#5a5462', stoneK: '#2e2a38', water: ['#24345a', '#3a5078', '#7e94b8'], win: null},
+  day: {sky: ['#3f6aa8', '#6f9acb', '#b4cbe0'], far: '#8a8e9c', farD: '#686c7c', white: '#ece8dc', whiteD: '#bab4aa', roof: '#b8643a', roofD: '#7e3e24', wood: '#6e4428', woodD: '#45291c', stone: '#9a94a0', stoneD: '#66606e', stoneK: '#34303e', water: ['#2a4266', '#4a6a8e', '#a2bcd4'], win: null},
+  evening: {sky: ['#1a1c42', '#493868', '#c46c4a'], far: '#2a2438', farD: '#1e1a2a', white: '#3e3446', whiteD: '#2c2636', roof: '#4a2c2c', roofD: '#2e1c20', wood: '#2a1c1c', woodD: '#1a1214', stone: '#3c3646', stoneD: '#2a2634', stoneK: '#16141e', water: ['#141a32', '#252a4c', '#6a4e6a'], win: '#f4c25a'},
+  night: {sky: ['#06070e', '#10172e', '#22304f'], far: '#161a28', farD: '#10131e', white: '#1c2030', whiteD: '#151826', roof: '#1a1c28', roofD: '#121420', wood: '#14111a', woodD: '#0d0b12', stone: '#262636', stoneD: '#1a1a26', stoneK: '#0c0c14', water: ['#080c1a', '#121a32', '#2a3a62'], win: '#f4c25a'}
+};
+function streetPal(tod, wx) {
+  const P0 = STREET_PAL[tod], P = {};
+  for (const k in P0) P[k] = P0[k] === null ? null : Array.isArray(P0[k]) ? P0[k].map(hx) : hx(P0[k]);
+  if (wx !== 'clear') {   // непогода: небо серое, дали тонут
+    const g = tod === 'day' || tod === 'morning' ? hx('#7c808c') : hx('#1c1e26'), k = wx === 'fog' ? 0.75 : 0.6;
+    P.sky = P.sky.map(c => mixc(c, g, k)); P.far = mixc(P.far, g, wx === 'fog' ? 0.7 : 0.35); P.farD = mixc(P.farD, g, wx === 'fog' ? 0.7 : 0.35);
+    P.white = mixc(P.white, g, wx === 'fog' ? 0.6 : 0.25); P.whiteD = mixc(P.whiteD, g, wx === 'fog' ? 0.6 : 0.25); P.water = P.water.map(c => mixc(c, g, 0.3));
+  }
+  return P;
+}
+function hsLayers(tod, wx) {
+  const P = streetPal(tod, wx), X0 = WIN.x0 * 2 - 16, X1 = WIN.x1 * 2 + 16, Wd = X1 - X0, Hd = WIN.bottom * 2 + 2, snowy = wx === 'snow';
+  const mk = () => { const c = document.createElement('canvas'); c.width = Wd; c.height = Hd; const x = c.getContext('2d'); const img = x.createImageData(Wd, Hd); return {c, x, img, d: img.data}; };
+  const put = (L, X, Y, c) => { X = Math.round(X - X0); Y = Math.round(Y); if (X < 0 || Y < 0 || X >= Wd || Y >= Hd || !c) return; const i = (Y * Wd + X) * 4; L.d[i] = c[0]; L.d[i + 1] = c[1]; L.d[i + 2] = c[2]; L.d[i + 3] = 255; };
+  const sky = mk(), hill = mk(), podm = mk(), bridge = mk();
+  // небо: три цвета, плавно, с лёгким шумом, чтобы не было полос
+  for (let Y = 20; Y < 160; Y++) { const tt = (Y - 40) / 90; for (let X = X0; X < X1; X++) { const n = (hash(X, Y, 21) - 0.5) * 0.06, k = Math.max(0, Math.min(1, tt + n));
+    put(sky, X, Y, k < 0.55 ? mixc(P.sky[0], P.sky[1], k / 0.55) : mixc(P.sky[1], P.sky[2], (k - 0.55) / 0.45)); } }
+  // Холм: стена по склону, белые дома, крыши, башня Ратуши
+  const hTop = X => 120 - (X / 2 - 92) * 0.64 - Math.sin(X / 10) * 1.6;
+  for (let X = 180; X < X1; X++) { const top = Math.round(hTop(X)); for (let Y = top; Y < 142; Y++) put(hill, X, Y, Y < top + 2 ? P.far : (Y - top) % 8 === 7 || (X + (Math.floor((Y - top) / 8) % 2) * 6) % 12 === 0 ? P.farD : P.far);
+    if (X % 12 < 6) { put(hill, X, top - 1, snowy ? [230, 230, 236] : P.far); put(hill, X, top - 2, snowy ? [230, 230, 236] : P.far); } }
+  [[192, 10, 16, 0], [204, 12, 22, 1], [218, 8, 18, 0], [230, 14, 30, 2], [246, 10, 24, 1], [258, 12, 20, 1], [270, 10, 26, 0]].forEach(([hx0, hw, hh, roof], i) => {
+    const base = Math.round(120 - (hx0 / 2 - 92) * 0.64) + 2;
+    for (let Y = base - hh; Y < base; Y++) for (let X = hx0; X < hx0 + hw; X++) put(hill, X, Y, X < hx0 + 2 ? P.white : X > hx0 + hw - 3 ? P.whiteD : mixc(P.white, P.whiteD, 0.25));
+    const rc = (X, k) => snowy && k > 1 ? [232, 232, 238] : X < hx0 + hw / 2 ? P.roof : P.roofD;
+    if (roof === 0) for (let k = 0; k < 3; k++) for (let X = hx0 - 1; X < hx0 + hw + 1; X++) put(hill, X, base - hh - 1 - k, rc(X, k === 2 ? 2 : 0));
+    if (roof === 1) for (let k = 0; k < 7; k++) for (let X = hx0 + k - 1; X < hx0 + hw - k + 1; X++) put(hill, X, base - hh - 1 - k, rc(X, k > 4 ? 2 : 0));
+    if (roof === 2) for (let k = 0; k < 18; k++) { const w = Math.max(0, Math.round((18 - k) / 3)); for (let X = hx0 + hw / 2 - w; X <= hx0 + hw / 2 + w; X++) put(hill, X, base - hh - 1 - k, rc(X, k > 14 ? 2 : 0)); }
+    for (let Y = base - hh + 4; Y < base - 2; Y += 6) for (let X = hx0 + 2; X < hx0 + hw - 3; X += 4) if (hash(X, Y, 3 + i) < 0.7) {
+      const lit = P.win && hash(X, Y, 5) < 0.45, c = lit ? hx(hash(X, Y, 9) < 0.5 ? '#f4c25a' : '#e08a3c') : P.whiteD.map(v => v * 0.55);
+      put(hill, X, Y, c); put(hill, X + 1, Y, c); put(hill, X, Y + 1, c); put(hill, X + 1, Y + 1, lit ? mixc(c, [120, 60, 20], 0.4) : c);
+    }
+  });
+  // Подмостье: дома на сваях, кривые крыши, бельё на верёвке
+  [[88, 16, 14], [104, 18, 18], [120, 14, 12], [132, 20, 16], [152, 14, 10]].forEach(([hx0, hw, hh], i) => {
+    const base = 150;
+    for (let Y = base - hh; Y < base; Y++) for (let X = hx0; X < hx0 + hw; X++) put(podm, X, Y, (X - hx0) % 5 === 4 ? P.woodD : X === hx0 ? mixc(P.wood, [255, 230, 190], tod === 'day' ? 0.15 : 0) : P.wood);
+    for (let k = 0; k < 6; k++) for (let X = hx0 - 2 + k; X < hx0 + hw + 2 - k; X++) put(podm, X, base - hh - 1 - k + (i % 2 ? Math.round((X - hx0) * 0.06) : 0), snowy && k > 3 ? [228, 228, 234] : k === 0 ? P.woodD : mixc(P.roof, P.woodD, 0.4));
+    for (const sx of [hx0 + 2, hx0 + hw - 3]) for (let Y = base; Y < 158; Y++) { put(podm, sx, Y, P.woodD); }
+    const wx0 = hx0 + 4, wy0 = base - hh + 4, lit = P.win && i % 2 === 0;
+    for (let Y = wy0; Y < wy0 + 4; Y++) for (let X = wx0; X < wx0 + 4; X++) put(podm, X, Y, lit ? hx(Y === wy0 ? '#fff1b8' : '#f4c25a') : P.woodD);
+  });
+  if (tod === 'day' || tod === 'morning') for (let X = 106; X < 150; X++) { const Y = Math.round(128 + Math.pow((X - 128) / 22, 2) * 4); put(podm, X, Y - 4, P.woodD); if (X % 7 < 4 && X % 7 > 0) for (let k = 0; k < 4; k++) put(podm, X, Y - 3 + k, hx(['#d9543f', '#e8e2d6', '#8aa6c1'][Math.floor(X / 7) % 3])); }
+  // мост: перила, полотно, арки до воды
+  const water = 160, bY = X => (X / 2 < 100 ? 142 - (X / 2 - 52) * 0.2 : 132 + (X / 2 - 100) * 0.16);
+  for (let X = X0; X < X1; X++) {
+    const yb = Math.round(bY(X)), span = 40, rel = ((X - 88) % span + span) % span, u = (rel - span / 2) / (span / 2), top = yb + 8;
+    for (let Y = yb; Y < yb + 8; Y++) put(bridge, X, Y, Y === yb ? P.stone : (Y - yb) % 4 === 3 || ((X + Math.floor((Y - yb) / 4) * 5) % 10 === 0) ? P.stoneD : mixc(P.stone, P.stoneD, 0.35));
+    const depth = Math.round((water - top) * (1 - Math.sqrt(Math.max(0, 1 - u * u))));
+    for (let Y = top; Y < top + depth; Y++) put(bridge, X, Y, rel < 4 ? P.stone : (Y - top) % 6 === 5 || ((X + Math.floor((Y - top) / 6) * 7) % 14 === 0) ? P.stoneD : mixc(P.stone, P.stoneD, 0.4));
+    for (let Y = top + depth; Y < Math.min(top + depth + 3, water); Y++) put(bridge, X, Y, P.stoneK);
+    for (let Y = yb - 10; Y < yb; Y++) { const post = X % 14 < 3; if (Y < yb - 8 || post || Y > yb - 3) put(bridge, X, Y, Y === yb - 10 ? (snowy ? [232, 232, 238] : P.stone) : Y > yb - 3 ? P.stoneD : P.stone); }
+    if (snowy) put(bridge, X, yb - 11, [236, 236, 242]);
+  }
+  for (const L of [sky, hill, podm, bridge]) L.x.putImageData(L.img, 0, 0);
+  return {P, X0, Wd, Hd, sky: sky.c, hill: hill.c, podm: podm.c, bridge: bridge.c, bY, water};
+}
+function hrStreet(h, ox, t) {
+  const tod = G.phase === 'night' ? 'night' : G.phase === 'evening' ? 'evening' : G.phase === 'morning' ? 'morning' : 'day', wx = scn.wx || 'clear';
+  const key = tod + '|' + wx; if (HS.key !== key) { HS.L = hsLayers(tod, wx); HS.key = key; }
+  const L = HS.L, P = L.P, vx = scn.view || 0, o = k => Math.round(vx * k) * 2, K = SKYP, lamps = K.lamps || wx === 'fog', starsOn = wx === 'clear' ? K.stars : 0, moonOn = wx === 'clear' && K.moon;
+  const X0 = WIN.x0 * 2, X1 = WIN.x1 * 2, BOT = WIN.bottom * 2;
+  h.save(); h.beginPath(); h.rect(ox + X0, 20, X1 - X0, BOT - 20); h.clip(); h.imageSmoothingEnabled = false;
+  const F = (X, Y, c, a) => { h.globalAlpha = a == null ? 1 : a; h.fillStyle = typeof c === 'string' ? c : 'rgb(' + c.join(',') + ')'; h.fillRect(ox + X, Y, 1, 1); };
+  h.drawImage(L.sky, ox + L.X0 + o(1), 0);
+  for (const [sx, sy, phs] of STARS) if (phs < starsOn) F(sx * 2 + o(1), sy * 2, Math.sin(t / 650 + phs * 30) > 0.65 ? '#fff6e0' : phs > 0.5 ? '#8aa6c1' : '#4d6a8c');
+  const mx = 144 + o(1), my = 72;
+  if (moonOn) { const g = h.createRadialGradient(ox + mx, my, 6, ox + mx, my, 26); g.addColorStop(0, 'rgba(200,210,240,0.28)'); g.addColorStop(1, 'rgba(200,210,240,0)'); h.fillStyle = g; h.fillRect(ox + mx - 26, my - 26, 52, 52);
+    for (let y = -9; y <= 9; y++) for (let x = -9; x <= 9; x++) { const d = Math.hypot(x, y); if (d > 9) continue; const v = 0.7 - (x + y) * 0.03 - (hash(x + 40, y + 40, 8) < 0.12 ? 0.12 : 0); F(mx + x, my + y, mixc([150, 140, 110], [255, 246, 214], Math.max(0, Math.min(1, v)))); } }
+  // облака: мягкие пятна, ползут
+  h.globalAlpha = 1;
+  const cloudC = wx !== 'clear' ? mixc(P.sky[1], [255, 255, 255], tod === 'day' || tod === 'morning' ? 0.25 : 0.06) : tod === 'day' || tod === 'morning' ? [236, 240, 248] : mixc(P.sky[1], [120, 130, 170], 0.3);
+  const nc = wx !== 'clear' ? 7 : 3;
+  for (let i = 0; i < nc; i++) { const cx = ((t * (0.006 + i * 0.002) + i * 97) % 260) - 50 + X0 + o(1), cy = 52 + (i * 23) % 44, rw = 22 + (i * 13) % 20;
+    for (let e = 0; e < 4; e++) { const ex = cx + (e - 1.5) * rw * 0.45, ey = cy - (e % 2) * 4, r = rw * (0.35 + (e % 3) * 0.08), g = h.createRadialGradient(ox + ex, ey, 0, ox + ex, ey, r); const cc = cloudC.join(','); g.addColorStop(0, 'rgba(' + cc + ',' + (wx !== 'clear' ? 0.55 : 0.45) + ')'); g.addColorStop(1, 'rgba(' + cc + ',0)'); h.fillStyle = g; h.fillRect(ox + ex - r, ey - r, r * 2, r * 2); } }
+  h.drawImage(L.hill, ox + L.X0 + o(2), 0);
+  if (P.win) [236, 270].forEach((X, i) => { if (Math.sin(t / 900 + i * 3) > -0.6) { F(X + o(2), 70 + i * 6, '#fff1b8'); F(X + 1 + o(2), 70 + i * 6, '#f4c25a'); } });
+  // вода: полосы бликов текут, глубже темнее
+  { const ww = X1 - X0 + 8, wh = BOT - 156; if (!HS.wc || HS.wc.width !== ww || HS.wc.height !== wh) { HS.wc = document.createElement('canvas'); HS.wc.width = ww; HS.wc.height = wh; HS.wimg = HS.wc.getContext('2d').createImageData(ww, wh); }
+    const d = HS.wimg.data;
+    for (let y = 0; y < wh; y++) { const Y = y + 156, deep = y / wh, cA = mixc(P.water[1], P.water[0], deep * 0.6), cB = mixc(P.water[1], P.water[0], 0.45 + deep * 0.55), ph = Y * 0.9 + t / 420 * (Y % 2 ? 1 : -1), ph2 = Y * 0.3 - t / 900;
+      for (let x = 0; x < ww; x++) { const X = x + X0 - 4 - o(2), w = Math.sin(X * 0.21 + ph) + Math.sin(X * 0.07 + ph2) * 0.6, c = w > 1.05 ? P.water[2] : w > 0.3 ? cA : cB, i = (y * ww + x) * 4; d[i] = c[0]; d[i + 1] = c[1]; d[i + 2] = c[2]; d[i + 3] = 255; } }
+    HS.wc.getContext('2d').putImageData(HS.wimg, 0, 0); h.globalAlpha = 1; h.drawImage(HS.wc, ox + X0 - 4, 156); }
+  if (wx === 'rain') for (let i = 0; i < 14; i++) { const per = 700 + i * 90, k = ((t + i * 377) % per) / per, cyc = Math.floor((t + i * 377) / per), rx = X0 + Math.floor(hash(i, cyc, 4) * 152), ry = 164 + Math.floor(hash(i, cyc, 5) * 30), r = Math.round(k * 6);
+    for (let a = 0; a < 6.28; a += 0.4) F(rx + Math.round(Math.cos(a) * r), ry + Math.round(Math.sin(a) * r * 0.35), P.water[2], 1 - k); }
+  if (moonOn) for (let Y = 162; Y < BOT; Y++) { if ((Y + Math.floor(t / 200)) % 3 === 0) continue; const wob = Math.round(Math.sin(t / 300 + Y * 0.65) * 3); F(mx + wob, Y, '#efe0a8', 0.8 - (Y - 162) / 80); F(mx + wob + 1, Y, '#c9a65a', 0.6 - (Y - 162) / 80); }
+  h.globalAlpha = 1;
+  h.drawImage(L.podm, ox + L.X0 + o(3), 0);
+  // лодка с фонарём
+  const bx = (((t * 0.004) % 110) - 20 + WIN.x0) * 2 + o(3);
+  if (bx > X0 - 36 && bx < X1 + 8) { const hull = tod === 'day' || tod === 'morning' ? '#45291c' : '#100c10', light = tod === 'day' || tod === 'morning' ? '#6e4428' : '#1c1418';
+    for (let x = 0; x < 28; x++) { const d = Math.abs(x - 13.5) / 14; for (let y = 0; y < 6 - Math.round(d * d * 4); y++) F(bx + x, 176 + y, y === 0 ? light : hull); }
+    for (let y = 166; y < 176; y++) F(bx + 12, y, hull); F(bx + 11, 168, hull); F(bx + 13, 168, hull);
+    F(bx + 12, 172, lamps ? ((t % 600) < 300 ? '#fff1b8' : '#f4c25a') : '#7a3b1e'); if (lamps) for (let y = 186; y < BOT; y += 2) F(bx + 12 + (y % 3 === 0 ? 1 : 0), y, '#e08a3c', 0.6); }
+  h.globalAlpha = 1;
+  h.drawImage(L.bridge, ox + L.X0 + o(4), 0);
+  // прохожие на мосту: силуэты в два шага, у одного фонарь
+  const walkers = wx === 'rain' ? [[0, 0.011, 0, false]] : [[0, 0.006, 0, false], [70, -0.005, 1, true], [40, 0.004, 2, false]];
+  const wc = tod === 'day' || tod === 'morning' ? '#262033' : '#0d0b10';
+  walkers.forEach(([off, sp, i, lamp]) => { const x = Math.round(((off + t * sp) % 100 + 100) % 100 + 36) * 2 + o(4); if (x < X0 - 18 || x >= X1 + 10) return;
+    const yb = Math.round(L.bY(x - o(4) + 4)) - 1, step = Math.floor(t / (wx === 'rain' ? 160 : 260) + i) % 2;
+    for (let y = 0; y < 5; y++) for (let k = 2; k < 6; k++) if (!(y === 0 && (k === 2 || k === 5))) F(x + k, yb - 26 + y, wc);
+    for (let y = 5; y < 18; y++) for (let k = 1; k < 7; k++) if (!(y > 14 && (k === 1 || k === 6))) F(x + k, yb - 26 + y, wc);
+    for (let y = 18; y < 26; y++) { F(x + (step ? 2 : 1 + Math.round((y - 18) * -0.2)), yb - 26 + y, wc); F(x + (step ? 2 : 1), yb - 26 + y, wc); F(x + (step ? 4 : 5 + Math.round((y - 18) * 0.2)), yb - 26 + y, wc); F(x + (step ? 4 : 5), yb - 26 + y, wc); }
+    if (lamp && lamps) { const lx = x + (sp < 0 ? -2 : 8), ly = yb - 14; const g = h.createRadialGradient(ox + lx, ly, 0, ox + lx, ly, 8); g.addColorStop(0, 'rgba(255,200,110,0.5)'); g.addColorStop(1, 'rgba(255,160,60,0)'); h.globalAlpha = 1; h.fillStyle = g; h.fillRect(ox + lx - 8, ly - 8, 16, 16); F(lx, ly, (t % 400) < 200 ? '#fff1b8' : '#f4c25a'); }
+  });
+  if (G.cust && personOf(G.cust).whisper && scn.shut > 0.6) for (let y = 0; y < 26; y++) for (let k = 1; k < 7; k++) if (y > 4 || (k > 1 && k < 6)) F(196 + k + o(4), Math.round(L.bY(200)) - 27 + y, wc);
+  // фонари моста: столб, фонарь, ореол, отражение в воде
+  const halo = wx === 'fog' ? 16 : 11;
+  [58, 80, 104, 124].forEach((lx0, i) => { const lx = lx0 * 2 + o(4), yb = Math.round(L.bY(lx0 * 2)) - 10;
+    for (let y = yb - 12; y < yb; y++) { F(lx, y, P.woodD); F(lx + 1, y, P.wood); }
+    for (let y = yb - 18; y < yb - 12; y++) for (let x = -2; x <= 3; x++) F(lx + x, y, (x === -2 || x === 3 || y === yb - 18) ? '#4e3214' : lamps ? (Math.sin(t / 170 + i * 2) > -0.3 ? '#ffd27a' : '#e0a040') : '#2a1a10');
+    if (wx === 'snow') for (let x = -2; x <= 3; x++) F(lx + x, yb - 19, '#ecece8');
+    if (!lamps) return;
+    h.globalAlpha = 1; const g = h.createRadialGradient(ox + lx, yb - 15, 0, ox + lx, yb - 15, halo); g.addColorStop(0, 'rgba(255,200,110,0.45)'); g.addColorStop(1, 'rgba(255,160,60,0)'); h.fillStyle = g; h.fillRect(ox + lx - halo, yb - 15 - halo, halo * 2, halo * 2);
+    for (let Y = L.water + 2; Y < BOT; Y++) { if ((Y + Math.floor(t / 180)) % 3 === 0) continue; const wob = Math.round(Math.sin(t / 250 + Y * 0.85 + i) * 1.5); F(lx + wob, Y, Y < L.water + 12 ? '#f4c25a' : '#e08a3c', 0.75 - (Y - L.water) / 70); }
+  });
+  h.globalAlpha = 1;
+  // кошка из-под моста сидит у быка: силуэт с жёлтыми глазами
+  if (scn.catVis) { const cx = 230 + o(4), cy = 186, blink = t - scn.catT < 1600 || Math.floor(t / 900) % 7 === 0, cc = wx === 'snow' ? '#3a3846' : '#141018';
+    for (let y = 0; y < 12; y++) for (let x = 0; x < 10; x++) { const head = y < 5 && x > 1 && x < 8, body = y >= 4 && Math.hypot((x - 4.5) / 5, (y - 9) / 5.5) < 1; if (head || body) F(cx + x, cy + y, cc); }
+    F(cx + 2, cy - 1, cc); F(cx + 7, cy - 1, cc); for (let y = 6; y < 12; y++) F(cx + 10 + (y < 9 ? 1 : 0), cy + y, cc);
+    if (!blink) { F(cx + 3, cy + 2, '#e0c040'); F(cx + 6, cy + 2, '#e0c040'); } else { F(cx + 3, cy + 2, '#3a3020'); F(cx + 6, cy + 2, '#3a3020'); } }
+  // туман, дождь, снег
+  const fogC = tod === 'day' || tod === 'morning' ? '180,182,192' : '30,36,60';
+  if (wx === 'fog') for (let i = 0; i < 9; i++) { const cy = 70 + i * 16, cx = ((t * 0.02 + i * 53) % 240) - 40 + X0, g = h.createRadialGradient(ox + cx, cy, 0, ox + cx, cy, 60); g.addColorStop(0, 'rgba(' + fogC + ',0.5)'); g.addColorStop(1, 'rgba(' + fogC + ',0)'); h.fillStyle = g; h.fillRect(ox + cx - 60, cy - 60, 120, 120); }
+  else { const g = h.createLinearGradient(0, 150, 0, 172); g.addColorStop(0, 'rgba(' + fogC + ',0)'); g.addColorStop(0.5, 'rgba(' + fogC + ',0.12)'); g.addColorStop(1, 'rgba(' + fogC + ',0)'); h.fillStyle = g; h.fillRect(ox + X0, 150, X1 - X0, 22); }
+  if (wx === 'rain') for (const [rx, ry, sp, near] of RAIN) { const y = ((ry + t * sp) % 100 + 4) * 2, x = Math.round(X0 + ((rx * 2 - y * 0.3) % 192 + 192) % 192) - 16 + o(near ? 4 : 1), len = near ? 9 : 5;
+    for (let k = 0; k < len; k++) F(x + Math.round(k * 0.3), Math.round(y) - len + k, near ? '#c8d4e4' : '#7e90aa', near ? 0.7 : 0.5); }
+  if (wx === 'snow') for (const [fx, fy, sp, near, phs] of FLAKES) { const y = Math.round(((fy + t * sp) % 100 + 2) * 2), x = Math.round(X0 + ((fx * 2 + Math.sin(t / 900 + phs) * 6 + t * 0.003) % 192 + 192) % 192) - 16 + o(near ? 4 : 1);
+    F(x, y, '#f4f4f8', near ? 1 : 0.7); if (near) { F(x + 1, y, '#e4e4ec', 0.8); F(x, y + 1, '#e4e4ec', 0.8); F(x + 1, y + 1, '#c8c8d4', 0.7); } }
+  if (wx === 'rain') DRIPS.forEach((dx, i) => { const per = 900 + i * 230, k = ((t + i * 400) % per) / per, top = archTop(dx) * 2 + 2, y = Math.round(top + k * k * (BOT - 2 - top)); F(dx * 2, y, '#e8eef6', 0.9); F(dx * 2, y - 1, '#a8b8cc', 0.6); F(dx * 2, y - 2, '#a8b8cc', 0.3); });
+  h.globalAlpha = 1; h.restore();
+}
 function hiDetail(h, ox) {
   const src = sceneLogical.getContext('2d').getImageData(0, 0, W, H).data;
   // тень на ступень темнее того, что уже лежит под точкой со светом старой сетки: слой не спорит с освещением
   const D = (x, y) => { const i = ((y >> 1) * W + (x >> 1)) * 4, k = RGB2KEY.get((src[i] << 16) | (src[i + 1] << 8) | src[i + 2]); if (!k || !DARKER[k]) return; h.fillStyle = PAL[DARKER[k]][0]; h.fillRect(ox + x, y, 1, 1); };
+  if (sceneMode() === 'shop' && window.HI_ROOM !== false && scn.shut > 0.02) hrStreet(h, ox, performance.now());
   if (window.HI_PORTRAIT && scn.whoX != null && sceneMode() === 'shop') hiPortrait(h, ox, scn.whoX * HI, 34 * HI, G.cust ? personOf(G.cust) : null, G.cust && G.cust.faction);
 }
 // титул: сцена лавки на весь экран, целым шагом, с обрезкой по краям
