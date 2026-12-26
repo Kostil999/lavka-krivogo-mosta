@@ -2177,7 +2177,8 @@ function drawMapBase(c, LW, ox) {
   // домики: крыша, стена, окно; у Подмостья доски и сваи, на Холме белёные стены и медь
   const r = rng(77);
   // домики крупно и ровными рядами, без россыпи: двускатная крыша, стена, окно, тень справа
-  const hut = (x, y, w, holm, lit) => {
+  MAP_HUTS = [];
+  const hut = (x, y, w, holm, lit) => { MAP_HUTS.push([x, y, w, holm, lit]);
     const roof = holm ? ['C', 'c', 'O'] : ['W', 'o', 'O'], wall = holm ? ['Q', 'q'] : ['o', 'W'];
     for (let j = 0; j < 3; j++) for (let i = j === 0 ? 1 : 0; i < (j === 0 ? w - 1 : w); i++) P(x + i, y + j, i < w / 2 ? roof[j === 0 ? 2 : 1] : roof[0]);
     for (let j = 3; j < 6; j++) for (let i = 0; i < w; i++) P(x + i, y + j, i === w - 1 ? wall[1] : wall[0]);
@@ -2247,11 +2248,120 @@ function buildMap() {
   lightPass(x, LW, H, lights, (X, Y) => water[Y * LW + X] ? 0.56 : 0.34, null, true);
   mapBase = c;
 }
+// этап 4е, часть 8: ночная карта в 360x320, нарисована заново по тем же местам и дорогам. Земля, вода, дома, стены, мост
+// и места кладутся один раз в кэш вдвое крупнее, свет ночи запечён; поверх идёт подвижный слой (рябь, фонари, герой, отметки).
+const HM = {key: '', cache: null, out: document.createElement('canvas')};
+let MAP_HUTS = [];
+function hmPaint(RW, RH, ox) {
+  const img = new ImageData(RW, RH), d = img.data, wx = weatherOf(G.day), snow = wx === 'snow';
+  const P = (X, Y, c) => { X = Math.round(X); Y = Math.round(Y); if (X < 0 || Y < 0 || X >= RW || Y >= RH || !c) return; const i = (Y * RW + X) * 4; d[i] = c[0]; d[i + 1] = c[1]; d[i + 2] = c[2]; d[i + 3] = 255; };
+  const Q = (lx, ly, c) => P(lx * 2 + ox, ly * 2, c);   // точка в логических координатах карты, 1/2 шага
+  const R = R2, ST = HRP.stone, WD = HRP.wood, TP = HRP.top, LF = HRP.leaf, OL = HRP.olive, DR = HRP.dry, PA = HRP.parch, IR = HRP.iron, RD = HRP.red;
+  const GR = [[30, 42, 22], [42, 58, 28], [56, 74, 34], [70, 90, 42], [86, 106, 50], [104, 122, 60]];
+  const CB = [[40, 38, 42], [54, 50, 52], [68, 64, 64], [82, 76, 74], [98, 92, 88]];
+  const WT = [[8, 16, 34], [14, 28, 56], [22, 44, 80], [34, 64, 104], [56, 92, 130], [96, 132, 160]];
+  const SN = [[150, 156, 170], [180, 186, 198], [206, 210, 220], [228, 232, 238]];
+  const water = new Uint8Array(RW * RH);
+  for (let Y = 0; Y < RH; Y++) for (let X = 0; X < RW; X++) {
+    const x = (X - ox + 0.5) / 2, y = (Y + 0.5) / 2, t = mapTerrain(x, y), n1 = vnoise(x * 0.35, y * 0.35, 71), n2 = vnoise(x * 1.3, y * 1.3, 72);
+    let c;
+    if (t === 'river') { water[Y * RW + X] = 1; const e = Math.abs(x - riverX(y)) / riverHW(y), str = vnoise(x * 0.6, y * 0.08, 73);
+      c = R(WT, 0.55 - (1 - e) * 0.35 + (str - 0.5) * 0.3); if (e > 0.9) c = R(WT, 0.75); if (e > 0.96) c = [70, 64, 50]; }
+    else if (t === 'pond') { water[Y * RW + X] = 1; const q = ((x - 60) / 13) ** 2 + ((y - 128) / 6.5) ** 2; c = q > 0.85 ? [52, 60, 40] : mixc(R(WT, 0.3 + (n2 - 0.5) * 0.2), [40, 60, 30], 0.35); }
+    else if (t === 'marsh') { water[Y * RW + X] = 1; c = mixc(R(WT, 0.35 + (n2 - 0.5) * 0.2), [44, 58, 30], 0.5); }
+    else if (t === 'reed') c = R(OL, 0.45 + (n1 - 0.5) * 0.5 + (hash(X, Y >> 1, 74) - 0.5) * 0.25);
+    else {
+      let v = 0.5 + (n1 - 0.5) * 0.45 + (n2 - 0.5) * 0.2;
+      c = R(GR, v);
+      if (t === 'left' && x < 46 && y < 120) { const f = ((y + Math.floor(x / 12) * 0.5) % 3) / 3; c = mixc(R(DR, 0.45 + (n1 - 0.5) * 0.4), [0, 0, 0], f < 0.25 ? 0.35 : 0); if (Math.floor(x / 12) % 2) c = mixc(c, R(GR, v), 0.5); }
+      if (t === 'right' && x > 132 && y > 44 && y < 124) { const cx = Math.floor(X / 5 + (Math.floor(Y / 4) % 2) * 0.5), cy = Math.floor(Y / 4), ex = X % 5 === 0 || Y % 4 === 0; c = ex ? CB[0] : R(CB, 0.45 + (hash(cx, cy, 75) - 0.5) * 0.5); }
+      if (Math.abs(x - riverX(y)) < riverHW(y) + 1.6) c = mixc([70, 60, 44], c, (Math.abs(x - riverX(y)) - riverHW(y)) / 1.6);   // глинистый берег
+    }
+    if (snow && !water[Y * RW + X] && Math.sin(x / 16 + Math.sin(y / 13) * 2) + Math.sin(y / 14 - x / 25) > -0.2) c = mixc(R(SN, 0.35 + (n2 - 0.5) * 0.6), c, 0.25);
+    P(X, Y, c);
+  }
+  // дороги: утоптанная земля с тёмными краями и колеями
+  const stamp = (lx, ly, r, fn) => { for (let j = -r; j <= r; j++) for (let i = -r; i <= r; i++) if (i * i + j * j <= r * r + 1) { const X = Math.round(lx * 2 + ox) + i, Y = Math.round(ly * 2) + j; if (X < 0 || Y < 0 || X >= RW || Y >= RH || water[Y * RW + X]) continue; P(X, Y, fn(i, j, X, Y)); } };
+  const road = (pts, cobble) => { for (const pass of [0, 1]) for (let k = 1; k < pts.length; k++) { const [x0, y0] = pts[k - 1], [x1, y1] = pts[k], n = Math.ceil(Math.hypot(x1 - x0, y1 - y0) * 3);
+    for (let s = 0; s <= n; s++) { const x = x0 + (x1 - x0) * s / n, y = y0 + (y1 - y0) * s / n; if (pass === 0) stamp(x, y, 3, () => cobble ? CB[1] : [60, 44, 28]);
+      else stamp(x, y, 2, (i, j, X, Y) => cobble ? R(CB, 0.55 + (hash(X >> 1, Y >> 1, 76) - 0.5) * 0.5) : R(DR, 0.55 + (vnoise(X * 0.3, Y * 0.3, 77) - 0.5) * 0.4 - (Math.abs(i) === 1 && Math.abs(j) < 2 ? 0.1 : 0))); } } };
+  for (const id of PLACE_ORDER) if (id !== 'shop') road(PLACES[id].path);
+  road([[124, 66], [140, 70], [160, 80], [190, 84]], true); road([[84, 81], [60, 92], [30, 100], [-20, 104]]);
+  // городская стена: зубцы, тень, башни с конусами крыш
+  for (let Y = 52; Y < 240; Y++) { const y = Y / 2; if ((y > 64 && y < 72) || (y > 41 && y < 47) || (y > 97 && y < 104)) continue; const x = 47 + Math.sin(y / 18) * 3, X = Math.round(x * 2 + ox);
+    for (let i = -2; i <= 2; i++) P(X + i, Y, R(ST, i === -2 ? 0.85 : i === 2 ? 0.2 : 0.55 + (Y % 6 === 0 ? -0.25 : 0) + ((Y >> 1) % 2 && i === 0 ? 0.08 : 0))); P(X + 3, Y, [10, 12, 10]); P(X + 4, Y, mixc([10, 12, 10], R(GR, 0.4), 0.5)); }
+  const tower = (lx, ly) => { const X = Math.round(lx * 2 + ox), Y = Math.round(ly * 2); for (let j = -4; j < 7; j++) for (let i = -5; i <= 5; i++) P(X + i, Y + j, R(ST, i < -3 ? 0.85 : i > 3 ? 0.2 : 0.55 + (j % 3 === 0 ? -0.15 : 0)));
+    for (let j = 0; j < 7; j++) for (let i = -6 + j; i <= 6 - j; i++) P(X + i, Y - 5 - j, R(RD, i < 0 ? 0.65 : 0.3)); P(X, Y + 2, [12, 10, 14]); P(X, Y + 3, [12, 10, 14]); for (let i = -5; i <= 6; i++) P(X + i, Y + 7, [10, 10, 12]); };
+  [[48, 30], [47, 52], [49, 62], [49, 74], [46, 94], [47, 112]].forEach(([x, y]) => tower(x, y));
+  // белая стена Холма
+  for (let Y = 92; Y < 244; Y++) { const X = Math.round((133 + Math.sin(Y / 22) * 2) * 2 + ox); for (let i = 0; i < 3; i++) P(X + i, Y, R(SN, i === 0 ? 0.9 : i === 2 ? 0.1 : 0.5 + (Y % 8 < 2 ? 0.3 : 0))); P(X + 3, Y, [14, 14, 18]); }
+  // дома: двускатная крыша черепицей или дранкой, стена, окно, дверь, тень
+  const hut = (lx, ly, w, holm, lit) => { const X0 = Math.round(lx * 2 + ox), Y0 = Math.round(ly * 2), W2 = w * 2, rf = holm ? RD : WD, wl = holm ? SN : TP;
+    for (let j = 0; j < 7; j++) for (let i = 0; i < W2; i++) { if (j === 0 && (i < 2 || i >= W2 - 2)) continue; const left = i < W2 / 2; let v = left ? 0.62 : 0.32; if (j % 2 === 0) v -= 0.12; if (((i + (j >> 1) * 2) % 4) === 0) v -= 0.08; if (j === 0) v += 0.1; P(X0 + i, Y0 + j, R(rf, v + (holm ? 0 : 0.15))); }
+    for (let j = 7; j < 12; j++) for (let i = 0; i < W2; i++) P(X0 + i, Y0 + j, R(wl, i >= W2 - 2 ? 0.2 : j === 7 ? 0.25 : holm ? 0.62 : 0.5 + (i % 4 === 0 ? -0.1 : 0)));
+    const win = (wx0) => { const c1 = lit ? [255, 210, 120] : [20, 18, 26], c2 = lit ? [230, 150, 70] : [36, 34, 44]; P(X0 + wx0, Y0 + 8, c1); P(X0 + wx0 + 1, Y0 + 8, c1); P(X0 + wx0, Y0 + 9, c2); P(X0 + wx0 + 1, Y0 + 9, c2); };
+    win(2); if (w > 6) win(W2 - 6); const dx = X0 + Math.floor(W2 / 2) - 1; for (let j = 9; j < 12; j++) { P(dx, Y0 + j, WD[1]); P(dx + 1, Y0 + j, WD[0]); }
+    for (let j = 2; j < 13; j++) { P(X0 + W2, Y0 + j, [10, 10, 14]); P(X0 + W2 + 1, Y0 + j, mixc([10, 10, 14], [40, 50, 30], 0.5)); } for (let i = 1; i <= W2 + 1; i++) P(X0 + i, Y0 + 12, [10, 10, 14]);
+    if (snow) for (let i = 1; i < W2 - 1; i++) { P(X0 + i, Y0, SN[3]); P(X0 + i, Y0 + 1, SN[2]); }
+    if (lit) HM.lights.push([lx + 1.5, ly + 4.5, 7, 0.25]); };
+  for (const [x, y, w, holm, lit] of MAP_HUTS) hut(x, y, w, holm, lit);
+  // ратуша со шпилем
+  { const X = Math.round(155 * 2 + ox); for (let j = 120; j < 138; j++) for (let i = 0; i < 14; i++) P(X + i, j, R(SN, i < 2 ? 0.95 : i > 11 ? 0.15 : 0.6 + (j % 4 === 0 ? -0.15 : 0)));
+    for (let j = 108; j < 120; j++) for (let i = 4; i < 10; i++) P(X + i, j, R(SN, i < 6 ? 0.9 : i > 8 ? 0.2 : 0.55)); for (let j = 98; j < 108; j++) { const w = (j - 98) * 0.35; for (let i = Math.round(7 - w); i <= Math.round(7 + w); i++) P(X + i, j, R(HRP.brass, i < 7 ? 0.7 : 0.35)); } P(X + 7, 96, [255, 220, 130]); P(X + 7, 97, [255, 220, 130]);
+    [[4, 126], [9, 126]].forEach(([i, j]) => { P(X + i, j, [255, 210, 120]); P(X + i + 1, j, [255, 210, 120]); P(X + i, j + 1, [230, 150, 70]); P(X + i + 1, j + 1, [230, 150, 70]); }); for (let j = 132; j < 138; j++) for (let i = 5; i < 9; i++) P(X + i, j, WD[1]); }
+  // мост: настил, парапеты, лицевая сторона с арками
+  for (let X = 89 * 2; X <= 115 * 2 + 1; X++) { const x = X / 2, y = bridgeDeck(x) * 2, XX = X + ox;
+    P(XX, y - 4, ST[1]); P(XX, y - 3, ST[6]); P(XX, y - 2, ST[5]); for (let j = -1; j < 3; j++) P(XX, y + j, R(ST, 0.55 + ((X >> 1) % 3 === 0 && j % 2 ? -0.12 : 0) + (hash(X >> 1, j, 78) - 0.5) * 0.15));
+    P(XX, y + 3, ST[6]); P(XX, y + 4, ST[4]); const ar = ((X - 178) % 16 + 16) % 16, inA = ar > 3 && ar < 13; for (let j = 5; j < 10; j++) { const top = 5 + Math.abs(ar - 8) * 0.5; P(XX, y + j, inA && j > 10 - (6 - Math.abs(ar - 8) * 0.7) ? [8, 12, 22] : R(ST, 0.35 - (j - 5) * 0.04)); } }
+  // пристани, лодки, торговые ряды под навесами
+  for (let k = 0; k < 4; k++) { const y = 50 + k * 4, x0 = Math.round(riverX(y) - riverHW(y)) - 2; for (let X = x0 * 2; X < (x0 + 7) * 2; X++) { P(X + ox, y * 2, R(TP, X % 4 === 0 ? 0.25 : 0.7)); P(X + ox, y * 2 + 1, R(TP, 0.3)); } for (let j = 2; j < 5; j++) P((x0 + 6) * 2 + ox, y * 2 + j, WD[2]); }
+  const boat = (lx, ly) => { const X = lx * 2 + ox, Y = ly * 2; for (let j = 0; j < 4; j++) for (let i = j; i < 12 - j; i++) P(X + i, Y + j, R(WD, j === 0 ? 0.75 : 0.45 - j * 0.08)); for (let i = 3; i < 9; i++) P(X + i, Y + 1, WD[1]); };
+  boat(104, 52); boat(105, 60);
+  [[88, RD], [92, HRP.leaf], [96, HRP.brass], [85, PA]].forEach(([x, ramp], i) => { const X = x * 2 + ox, Y = (54 + (i % 2) * 5) * 2; for (let j = 0; j < 4; j++) for (let ii = -1; ii < 9; ii++) P(X + ii, Y + j, R(ramp, (((ii >> 1) % 2) ? 0.7 : 0.4) - j * 0.05)); for (let j = 4; j < 7; j++) { P(X, Y + j, WD[3]); P(X + 7, Y + j, WD[2]); for (let ii = 1; ii < 7; ii++) P(X + ii, Y + j, [16, 12, 12]); } });
+  // ряд Теней: лиловые навесы в тесном проулке
+  for (let k = 0; k < 3; k++) { const X = (70 + k * 5) * 2 + ox, Y = (43 + k) * 2; for (let j = 0; j < 3; j++) for (let i = 0; i < 8; i++) P(X + i, Y + j, j === 0 ? [140, 90, 170] : [84, 50, 110]); for (let j = 3; j < 6; j++) { P(X, Y + j, [30, 24, 30]); P(X + 7, Y + j, [30, 24, 30]); for (let i = 1; i < 7; i++) P(X + i, Y + j, [12, 8, 16]); } }
+  // лавка у моста и дом героя на сваях
+  { const X = 80 * 2 + ox, Y = 75 * 2; for (let j = 0; j < 3; j++) for (let i = -1; i < 19; i++) P(X + i, Y + j, R(WD, (i < 9 ? 0.7 : 0.4) - j * 0.1)); for (let j = 3; j < 14; j++) for (let i = 1; i < 17; i++) P(X + i, Y + j, R(TP, i > 14 ? 0.2 : j === 3 ? 0.3 : 0.55 + (i % 4 === 0 ? -0.12 : 0)));
+    for (let j = 6; j < 10; j++) for (let i = 4; i < 12; i++) P(X + i, Y + j, j === 6 ? [255, 220, 140] : [230, 160, 80]); for (let i = 3; i < 13; i++) P(X + i, Y + 10, TP[6]); for (let j = 3; j < 15; j++) P(X + 17, Y + j, [10, 10, 14]); }
+  { const X = 78 * 2 + ox, Y = 95 * 2; for (let j = 0; j < 3; j++) for (let i = 0; i < 18; i++) P(X + i, Y + j, R(WD, (i < 9 ? 0.75 : 0.45) - j * 0.1)); for (let j = 3; j < 12; j++) for (let i = 2; i < 16; i++) P(X + i, Y + j, R(WD, i > 13 ? 0.2 : 0.5 + (j % 3 === 0 ? -0.12 : 0)));
+    for (let j = 6; j < 9; j++) for (let i = 7; i < 10; i++) P(X + i, Y + j, [255, 210, 120]); [3, 8, 13].forEach(i => { for (let j = 12; j < 16; j++) { P(X + i, Y + j, WD[3]); P(X + i + 1, Y + j, WD[1]); } }); for (let i = 16; i < 24; i++) { P(X + i, Y + 10, TP[5]); P(X + i, Y + 11, TP[2]); } }
+  // мельница Гордея: сруб, крыша, мостки к колесу
+  { const X = 121 * 2 + ox, Y = 17 * 2; for (let j = 0; j < 8; j++) for (let i = 2 - Math.min(2, j); i < 22 + Math.min(2, j) - 2; i++) P(X + i, Y + j, R(WD, (i < 11 ? 0.65 : 0.35) - (j % 2) * 0.1));
+    for (let j = 8; j < 20; j++) for (let i = 2; i < 20; i++) P(X + i, Y + j, R(TP, i > 17 ? 0.15 : (j % 3 === 0 ? 0.25 : 0.5 + (hash(i, j, 79) - 0.5) * 0.15))); for (let j = 11; j < 14; j++) for (let i = 7; i < 11; i++) P(X + i, Y + j, [255, 210, 120]); for (let j = 16; j < 20; j++) for (let i = 13; i < 16; i++) P(X + i, Y + j, WD[0]); }
+  // Глухой посад: обгорелые срубы и печные трубы
+  [[18, 64, 6], [26, 66, 5], [32, 62, 6], [22, 72, 7], [34, 72, 5]].forEach(([x, y, w], k) => { const X = x * 2 + ox, Y = y * 2; for (let i = 0; i < w * 2; i++) { const h = 2 + Math.floor(hash(i >> 1, k, 40) * 4); for (let j = 0; j < h; j++) P(X + i, Y + 6 - j, R(IR, 0.25 + (j === h - 1 ? 0.2 : 0) + (hash(i, j, k) - 0.5) * 0.2)); P(X + i, Y + 7, [8, 8, 10]); }
+    for (let j = -2; j < 6; j++) { P(X + 2, Y + j, R(ST, 0.6)); P(X + 3, Y + j, R(ST, 0.3)); } });
+  // Сорочье поле: покосившиеся кресты, телега, вороньё
+  [[10, 10], [16, 8], [24, 12], [12, 22], [26, 22], [6, 16], [30, 14]].forEach(([x, y], k) => { const X = x * 2 + ox, Y = y * 2, tilt = (k % 3) - 1; for (let j = -3; j < 6; j++) P(X + Math.round(j * tilt * 0.15), Y + j, R(WD, 0.6)); for (let i = -3; i <= 3; i++) P(X + i, Y - 1 + Math.round(i * tilt * 0.3), R(WD, 0.5)); P(X + 1, Y + 6, [10, 12, 10]); });
+  { const X = 20 * 2 + ox, Y = 18 * 2; for (let j = 0; j < 4; j++) for (let i = 0; i < 10; i++) P(X + i, Y + j, R(WD, 0.55 - j * 0.1)); for (let a = 0; a < 6.3; a += 0.4) { P(X + 2 + Math.cos(a) * 2, Y + 5 + Math.sin(a) * 2, WD[1]); } for (let k = 0; k < 4; k++) P(X + 11 + k, Y - 2 - k, WD[3]); }
+  [[14, 4], [28, 6], [8, 28]].forEach(([x, y]) => { const X = x * 2 + ox, Y = y * 2; P(X, Y, [8, 8, 10]); P(X + 1, Y, [8, 8, 10]); P(X - 1, Y - 1, [8, 8, 10]); P(X + 2, Y - 1, [8, 8, 10]); P(X - 2, Y - 2, [8, 8, 10]); P(X + 3, Y - 2, [8, 8, 10]); });
+  // заводь: затонувшая лодка; болота: кочки и камыш с метёлками
+  for (let i = 0; i < 14; i++) { P(55 * 2 + ox + i, 258, R(WD, i % 3 ? 0.35 : 0.6)); if (i % 4 === 0) P(55 * 2 + ox + i, 256, WD[3]); }
+  const rr = rng(78); for (let k = 0; k < 90; k++) { const x = 4 + rr() * 48, y = 122 + rr() * 38; if (mapTerrain(x, y) !== 'reed' && mapTerrain(x, y) !== 'marsh') continue; const X = Math.round(x * 2 + ox), Y = Math.round(y * 2), h = 4 + Math.floor(rr() * 5);
+    for (let s = -1; s <= 1; s++) for (let j = 0; j < h - Math.abs(s); j++) P(X + s * 2 + (j > h / 2 ? s : 0), Y - j, R(OL, 0.3 + j / h * 0.5)); P(X, Y - h, [110, 80, 46]); P(X, Y - h + 1, [90, 60, 36]); }
+  // свет ночи: синий тон, тёплые пятна у лавки, ярмарки, мельницы, ратуши, фонарей и окон, вода чуть светлее
+  const lm = document.createElement('canvas'); lm.width = RW; lm.height = RH; const l = lm.getContext('2d');
+  l.fillStyle = 'rgb(104,110,150)'; l.fillRect(0, 0, RW, RH); l.globalCompositeOperation = 'lighter';
+  const spot = (lx, ly, rad, a, col) => { const X = lx * 2 + ox, Y = ly * 2, r = rad * 2, g = l.createRadialGradient(X, Y, 0, X, Y, r); g.addColorStop(0, 'rgba(' + (col || '255,170,90') + ',' + a + ')'); g.addColorStop(0.5, 'rgba(' + (col || '255,170,90') + ',' + a * 0.4 + ')'); g.addColorStop(1, 'rgba(255,170,90,0)'); l.fillStyle = g; l.fillRect(X - r, Y - r, r * 2, r * 2); };
+  [[95, 56, 26, 0.75], [84, 79, 16, 0.6], [82, 99, 14, 0.55], [126, 23, 15, 0.5], [158, 64, 30, 0.45], [150, 90, 34, 0.25]].forEach(s => spot(...s)); spot(76, 45, 10, 0.45, '190,120,230');
+  for (const xx of [92, 100, 106, 112]) spot(xx, bridgeDeck(xx) - 1, 9, 0.5); for (const s of HM.lights) spot(...s);
+  const c = document.createElement('canvas'); c.width = RW; c.height = RH; const cx = c.getContext('2d'); cx.putImageData(img, 0, 0);
+  cx.globalCompositeOperation = 'multiply'; cx.drawImage(lm, 0, 0); cx.globalCompositeOperation = 'source-over';
+  return c;
+}
+function HI_MAP() { return window.HI_MAPX !== false; }
+function hmRender() {
+  const RW = LAY.LW * 2, RH = H * 2, ox = LAY.ext * 2, key = RW + '|' + ox + '|' + G.day + '|' + weatherOf(G.day);
+  if (HM.key !== key) { buildMap(); HM.lights = []; HM.cache = hmPaint(RW, RH, ox); HM.key = key; }
+  const o = HM.out; if (o.width !== RW || o.height !== RH) { o.width = RW; o.height = RH; }
+  const c = o.getContext('2d'); c.imageSmoothingEnabled = false; c.drawImage(HM.cache, 0, 0); c.drawImage(nightCv, 0, 0, RW, RH);
+  return o;
+}
 function renderMap(t) {
   buildMap();
   const LW = LAY.LW, ox = LAY.ext, c = nctx;
   if (nightCv.width !== LW) nightCv.width = LW;
-  c.drawImage(mapBase, 0, 0);
+  if (HI_MAP()) c.clearRect(0, 0, LW, H); else c.drawImage(mapBase, 0, 0);
   const P = (x, y, ch) => px(c, Math.round(x) + ox, Math.round(y), ch);
   // рябь и лунная дорожка на воде
   for (let i = 0; i < 46; i++) {
@@ -5195,7 +5305,7 @@ function hiDetail(h, ox) {
 function titleBg(mode) {
   const cv = $('titleCv'), dpr = window.devicePixelRatio || 1, w = Math.round(innerWidth * dpr), h = Math.round(innerHeight * dpr);
   if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
-  const src = mode === 'shop' ? (hiCv.width ? hiCv : compCv) : nightCv, k = Math.max(1, Math.ceil(Math.max(w / src.width, h / src.height)));
+  const src = mode === 'shop' ? (hiCv.width ? hiCv : compCv) : sceneCv, k = Math.max(1, Math.ceil(Math.max(w / src.width, h / src.height)));
   const c = cv.getContext('2d'); c.imageSmoothingEnabled = false;
   c.drawImage(src, Math.round((w - src.width * k) / 2), Math.round((h - src.height * k) / 2), src.width * k, src.height * k);
 }
@@ -7526,7 +7636,7 @@ function frame(now) {
   if (scn.walk && now - scn.walk.t0 >= scn.walk.dur) { const w = scn.walk; scn.walk = null; if (w.dawn) fallAsleep(); else renderUI(); }
   const mode = sceneMode();
   if (mode === 'shop') { renderScene(now); compose(); blit(hiCv, sceneCv); }
-  else { scn.wx = weatherOf(G.day); if (mode === 'map') renderMap(now); else if (mode === 'dig') renderDig(now); else if (mode === 'market') renderMarket(now); else renderHome(now); if (mode === 'home' && window.HI_HOME !== false) blit(hhRender(now), sceneCv); else blit(nightCv, sceneCv); }
+  else { scn.wx = weatherOf(G.day); if (mode === 'map') renderMap(now); else if (mode === 'dig') renderDig(now); else if (mode === 'market') renderMarket(now); else renderHome(now); if (mode === 'home' && window.HI_HOME !== false) blit(hhRender(now), sceneCv); else if (mode === 'map' && HI_MAP()) blit(hmRender(), sceneCv); else blit(nightCv, sceneCv); }
   if (!$('title').classList.contains('hidden')) titleBg(mode);
   placeSceneGrids();
   updateSay(now, mode, scn.whoX);
