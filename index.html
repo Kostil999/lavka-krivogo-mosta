@@ -3276,6 +3276,8 @@ function hkRender(t) {
   for (const cv of [HK.out, HK.lm]) if (cv.width !== RW || cv.height !== RH) { cv.width = RW; cv.height = RH; }
   const o = HK.out.getContext('2d'); o.imageSmoothingEnabled = false; o.globalCompositeOperation = 'source-over'; o.drawImage(HK.back, 0, 0);
   const si = stallSel(id), p = vendorPerson(id, si), k = Math.min(1, (t - (scn.stallT || 0)) / 400), vx = 66 + Math.round((1 - k) * (1 - k) * 40);
+  if (!teni) for (let k = 0; k < 14; k++) { const X = (-20 + k * 17) * 2 + ox + Math.round(Math.sin(t / 650 + k) * 3), Y = 100 + (k * 13) % 50, w = 3 + (k % 3) * 2;   // огни лодок дрожат на воде
+    o.fillStyle = k % 2 ? '#ffd27a' : '#e08a3c'; o.fillRect(X, Y, w, 1); o.fillStyle = 'rgba(224,138,60,0.5)'; o.fillRect(X + 1 + Math.round(Math.sin(t / 300 + k)), Y + 2, w - 1, 1); }
   const ph = G.phase; G.phase = 'day'; hiPortrait(o, ox, vx * 2, 36 * 2, p, p && p.faction); G.phase = ph;
   o.drawImage(HK.front, 0, 0);
   // свет: фонарь на навесе, у теней лиловая ниша, у ярмарки огни пристани; небо над рекой не темнеет
@@ -3286,8 +3288,6 @@ function hkRender(t) {
   spot(32, 36, 120, teni ? 0.7 + fl : 0.9 + fl, teni ? '200,150,255' : '255,180,100');
   if (teni) { spot(156, 44, 40, 0.55, '190,120,255'); spot(34, 65, 26, 0.4, '190,120,255'); spot(10, 87, 30, 0.6 + fl, '255,180,100'); } else spot(170, 40, 60, 0.4, '255,180,100');
   o.globalCompositeOperation = 'multiply'; o.drawImage(HK.lm, 0, 0); o.globalCompositeOperation = 'source-over';
-  if (!teni) for (let k = 0; k < 14; k++) { const X = (-20 + k * 17) * 2 + ox + Math.round(Math.sin(t / 650 + k) * 3), Y = 100 + (k * 13) % 50, w = 3 + (k % 3) * 2;   // огни лодок дрожат на воде
-    o.fillStyle = k % 2 ? '#ffd27a' : '#e08a3c'; o.fillRect(X, Y, w, 1); o.fillStyle = 'rgba(224,138,60,0.5)'; o.fillRect(X + 1 + Math.round(Math.sin(t / 300 + k)), Y + 2, w - 1, 1); }
   o.drawImage(nightCv, 0, 0, RW, RH);
   return HK.out;
 }
