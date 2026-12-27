@@ -3181,17 +3181,127 @@ function marketDetails(c, LW, ox, teni) {
   }
 }
 const STALL_SPOTS = [[24, 82], [56, 84], [112, 84], [140, 82]];
+// этап 4е, часть 10: ночная ярмарка и ряд Теней в 360x320. Фон в проёме, навес, столбы, прилавок и мелочь на нём нарисованы заново
+// вдвое крупнее, хозяин прилавка в полном разрешении, как посетитель в лавке. Товар, ценники, фонарь и стрелки идут прежним слоем.
+const HK = {key: '', back: null, front: null, out: document.createElement('canvas'), lm: document.createElement('canvas')};
+function HI_MK() { return window.HI_MKX !== false; }
+function hkPaint(RW, RH, ox, id) {
+  const teni = id === 'teni', r = rng(id.length * 71 + 5), mk = () => { const im = new ImageData(RW, RH); return im; };
+  const back = mk(), front = mk(); let d = back.data;
+  const P = (X, Y, c) => { X = Math.round(X); Y = Math.round(Y); if (X < 0 || Y < 0 || X >= RW || Y >= RH || !c) return; const i = (Y * RW + X) * 4; d[i] = c[0]; d[i + 1] = c[1]; d[i + 2] = c[2]; d[i + 3] = 255; };
+  const Xl = x => x * 2 + ox, R = R2, WD = HRP.wood, TP = HRP.top, ST = HRP.stone, IR = HRP.iron, PA = HRP.parch, BR = HRP.brass, RD = HRP.red, LF = HRP.leaf;
+  const box = (x, y, w, h, fn) => { for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) P(x + i, y + j, fn(i, j, x + i, y + j)); };
+  const ell = (cx, cy, rx, ry, ramp, k0) => { for (let Y = Math.floor(cy - ry); Y <= cy + ry; Y++) for (let X = Math.floor(cx - rx); X <= cx + rx; X++) { const nx = (X + 0.5 - cx) / rx, ny = (Y + 0.5 - cy) / ry, q = nx * nx + ny * ny; if (q > 1) continue; P(X, Y, R(ramp, (k0 || 0.55) - nx * 0.25 - ny * 0.3 + (q > 0.8 ? -0.2 : 0))); } };
+  const SIL = [12, 12, 22];
+  if (!teni) {
+    // небо, Холм за рекой с окнами, вода с бликами, лодки с мачтами, настил причала, люди у дальних рядов
+    for (let Y = 0; Y < 92; Y++) for (let X = 0; X < RW; X++) P(X, Y, mixc([6, 8, 22], [34, 46, 80], Math.pow(Y / 92, 1.5)));
+    for (let k = 0; k < 50; k++) { const X = Math.floor(r() * RW), Y = Math.floor(r() * 56); P(X, Y, r() < 0.25 ? [240, 240, 255] : [110, 130, 180]); }
+    for (let X = 0; X < RW; X++) { const x = X - ox, top = 66 + Math.round(Math.sin(x / 38) * 6 + Math.sin(x / 12) * 2); for (let Y = top; Y < 92; Y++) P(X, Y, Y === top ? [40, 44, 64] : SIL); }
+    for (let k = 0; k < 40; k++) { const X = Math.floor(r() * RW), Y = 74 + Math.floor(r() * 14), lit = r() < 0.6; box(X, Y, 2, 2, (i, j) => lit ? (j ? [220, 140, 60] : [255, 210, 120]) : [30, 30, 44]); }
+    for (let Y = 92; Y < 156; Y++) for (let X = 0; X < RW; X++) { const x = X - ox, n = vnoise(x * 0.05, Y * 0.5, 92); let c = mixc([14, 26, 50], [8, 14, 30], (Y - 92) / 64); if (n > 0.72) c = mixc(c, [50, 74, 110], (n - 0.72) * 3); P(X, Y, c); }
+    for (const [bx, by, w] of [[-8, 60, 46], [70, 66, 40], [132, 58, 52], [-60, 64, 40], [190, 62, 40]]) { const X0 = Xl(bx), Y0 = by * 2, W2 = w * 2;
+      for (let i = 0; i < W2; i++) { const dd = Math.abs(i - W2 / 2) / (W2 / 2), h = 14 - Math.round(dd * dd * 8); for (let j = 0; j < h; j++) P(X0 + i, Y0 + j, R(WD, j < 2 ? 0.8 : j < 4 ? 0.55 : 0.35 - j * 0.015)); }
+      const mx = X0 + W2 / 2; for (let j = 1; j < 52; j++) { P(mx, Y0 - j, WD[4]); P(mx + 1, Y0 - j, WD[2]); } for (let i = -12; i < 12; i++) { P(mx + i, Y0 - 40, WD[3]); P(mx + i, Y0 - 39, WD[1]); }
+      for (let j = 0; j < 30; j++) for (let i = 2; i < 2 + Math.round((30 - j) * 0.5); i++) P(mx + i, Y0 - 38 + j, R(PA, 0.35 - i * 0.01));
+      box(mx + 5, Y0 - 36, 3, 4, (i, j) => j < 2 ? [255, 220, 130] : [230, 150, 70]);
+      for (let k = 0; k < 4; k++) P(X0 + 8 + k * 18, Y0 + 5, [255, 200, 110]); }
+    for (let Y = 156; Y < 192; Y++) for (let X = 0; X < RW; X++) { const row = (Y - 156) % 10; P(X, Y, R(WD, row === 9 ? 0.05 : row === 0 ? 0.7 : 0.45 + (vnoise((X - ox) * 0.08, Y * 0.3, 93) - 0.5) * 0.2)); }
+    for (const [fx, h] of [[-30, 36], [4, 32], [150, 34], [170, 30], [196, 36]]) { const X = Xl(fx); for (let j = 0; j < h; j++) { const hw = j > h - 7 ? 3 : j > h - 10 ? 2 : 5 + (j < 14 ? 1 : 0); for (let i = -hw; i <= hw; i++) P(X + i, 190 - j, SIL); } }
+  } else {
+    // проулок: кирпичная кладка, тряпьё на верёвке, тёмный провал вверху, ниша под лиловый фонарь, мостовая
+    for (let Y = 0; Y < 192; Y++) for (let X = 0; X < RW; X++) { const x = X - ox + 400, row = Y >> 3, off = row % 2 ? 8 : 0, mort = Y % 8 === 7 || (x + off) % 16 === 15;
+      const v = hash((x + off) >> 4, row, 44); P(X, Y, mort ? [20, 16, 20] : R(ST, 0.35 + v * 0.25 + (Y % 8 === 0 ? 0.1 : 0) + ((x + off) % 16 === 0 ? 0.08 : 0))); }
+    box(Xl(70), 0, 80, 24, (i, j) => mixc([4, 4, 10], [14, 12, 22], j / 24));
+    for (let X = 0; X < RW; X++) { const x = X - ox, yy = 40 + Math.round(Math.abs(((x + 900) % 180) - 90) / 9); P(X, yy, [90, 70, 50]); if ((x + 900) % 22 < 14 && (x + 900) % 66 < 44) for (let k = 1; k < 14 + ((x + 900) % 8); k++) P(X, yy + k, (x + 900) % 66 < 22 ? mixc([110, 70, 140], [60, 36, 80], k / 20) : mixc([120, 100, 80], [70, 56, 44], k / 20)); }
+    box(Xl(146), 60, 40, 52, (i, j) => (j < 6 || i < 4 || i > 35) ? R(ST, j < 2 ? 0.75 : 0.5) : mixc([10, 6, 16], [30, 14, 40], j / 52));
+    for (let Y = 156; Y < 192; Y++) for (let X = 0; X < RW; X++) { const row = Math.floor((Y - 156) / 12), cx = Math.floor((X - ox + 400 + row * 10) / 22), e = (Y - 156) % 12 === 11 || (X - ox + 400 + row * 10) % 22 === 21; P(X, Y, e ? [18, 16, 20] : R(ST, 0.35 + hash(cx, row, 46) * 0.3)); }
+  }
+  // навес полосами с фестонами, перекладина, столбы
+  const aw = teni ? [[52, 30, 74], [96, 58, 130], [130, 86, 170]] : [[110, 30, 26], [160, 52, 40], [200, 80, 56]], aw2 = teni ? [[30, 22, 34], [50, 40, 56], [70, 60, 76]] : [[150, 130, 96], [196, 176, 136], [226, 210, 170]];
+  for (let Y = 0; Y < 52; Y++) for (let X = 0; X < RW; X++) { const x = X - ox + 800, st = (x >> 4) % 2, sc = x % 16; if (Y > 40 && Y - 40 > 7 - Math.abs(sc - 7.5) * 1.6) continue;
+    const ramp = st ? aw : aw2; let v = 0.6 - Y * 0.006 + (sc < 2 ? 0.2 : sc > 13 ? -0.25 : 0); if (Y < 4) { P(X, Y, R(WD, Y < 2 ? 0.7 : 0.3)); continue; } if (Y === 40) v -= 0.3; P(X, Y, R(ramp, v)); }
+  for (let X = Xl(14); X < Xl(166); X++) { P(X, 54, WD[5]); P(X, 55, WD[3]); P(X, 56, WD[1]); P(X, 57, WD[0]); }
+  for (const x0 of [14, 160]) box(Xl(x0), 40, 12, 168, (i, j) => R(WD, i < 2 ? 0.8 : i > 9 ? 0.12 : 0.45 + (vnoise(i * 0.6, j * 0.04, x0) - 0.5) * 0.25 + (j % 46 === 0 ? -0.2 : 0)));
+  // мелочь под навесом
+  const cord = (X, y0, y1) => { for (let Y = y0; Y < y1; Y++) P(X, Y, [110, 90, 60]); };
+  if (!teni) {
+    for (let X = 0; X < RW; X++) { const x = X - ox + 600, ph = (x % 120) / 120, Y = 90 + Math.round(Math.sin(ph * Math.PI) * 8); if (x % 120 > 8 && x % 120 < 112) P(X, Y, [20, 16, 18]); if (x % 24 === 12) box(X - 1, Y + 1, 3, 4, (i, j) => j < 2 ? [255, 220, 130] : [230, 140, 60]); }
+    cord(Xl(24), 58, 68); for (let k = 0; k < 6; k++) ell(Xl(24), 70 + k * 8, 4, 4, HRP.garlic, 0.65);
+    cord(Xl(32), 58, 64); for (let i = Xl(29); i < Xl(36); i++) P(i, 64, [110, 90, 60]); for (const [fx, l] of [[29, 24], [32, 28], [35, 22]]) { const X = Xl(fx); for (let j = 0; j < l; j++) { const w = j < 4 ? 1 : j < l - 4 ? 3 : 1; for (let i = -w; i <= w; i++) P(X + i, 66 + j, R(ST, 0.75 - (i + w) * 0.08 + (j % 5 === 0 ? -0.1 : 0))); } }
+    cord(Xl(42), 58, 66); for (let j = 0; j < 26; j++) { const w = j < 6 ? 2 : j < 14 ? 4 : 6; for (let i = -w; i <= w; i++) P(Xl(42) + i, 66 + j, R(LF, 0.6 - Math.abs(i) * 0.05 + (hash(i, j, 94) - 0.5) * 0.4)); }
+    cord(Xl(52), 58, 72); ell(Xl(52), 80, 9, 8, BR, 0.6); for (let i = -9; i <= 9; i++) P(Xl(52) + i, 72, BR[5]); P(Xl(42) + 1, 80, BR[2]);
+    cord(Xl(128), 58, 66); for (let a = 0; a < 6.28; a += 0.05) for (const rr of [10, 8, 6]) P(Xl(128) + Math.cos(a) * rr, 78 + Math.sin(a) * rr, R(PA, 0.5 + Math.sin(a * 6 + rr) * 0.2));
+    cord(Xl(140), 58, 66); cord(Xl(151), 58, 66); box(Xl(138), 66, 32, 22, (i, j) => R(WD, j < 2 ? 0.8 : i > 29 || j > 19 ? 0.15 : 0.5 + (j % 7 === 0 ? -0.15 : 0))); box(Xl(145), 70, 2, 4, () => [255, 220, 130]); box(Xl(144), 74, 4, 10, (i) => i < 2 ? [230, 220, 200] : [180, 170, 150]);
+    cord(Xl(158), 88, 96); for (let k = 0; k < 5; k++) ell(Xl(158), 100 + k * 8, 5, 4, [[90, 50, 20], [150, 90, 40], [200, 130, 60], [230, 170, 90]], 0.6);
+    box(Xl(20), 132, 48, 4, (i, j) => R(TP, j === 0 ? 0.85 : 0.3)); ell(Xl(25), 124, 6, 8, [[60, 30, 20], [110, 56, 34], [150, 84, 52], [180, 110, 70]], 0.55); ell(Xl(32.5), 126, 5, 6, [[30, 40, 60], [50, 70, 100], [80, 110, 140]], 0.55); ell(Xl(39.5), 122, 5, 10, [[100, 80, 40], [150, 120, 70], [190, 160, 100]], 0.55);
+    for (let X = Xl(16); X < Xl(164); X++) for (let j = 0; j < 7; j++) P(X, 198 + j, j === 6 ? [120, 30, 26] : R(PA, ((X - ox) % 12 < 6 ? 0.75 : 0.6) - j * 0.03));
+    { const X = Xl(158); for (let Y = 172; Y < 196; Y++) { P(X, Y, BR[3]); P(X + 1, Y, BR[1]); } for (let i = -14; i < 16; i++) P(X + i, 172, BR[4]); for (const bx of [-14, 14]) { for (let k = 0; k < 6; k++) P(X + bx + (k < 3 ? -1 : 0), 174 + k * 2, [80, 70, 60]); for (let i = -6; i <= 6; i++) { P(X + bx + i, 186, BR[4]); P(X + bx + i * 0.8, 187, BR[2]); } } }
+    ell(Xl(10), 194, 9, 3, WD, 0.6); for (let k = 0; k < 7; k++) ell(Xl(10) - 6 + k * 2, 190 + (k % 2), 2, 1.5, BR, 0.8);
+  } else {
+    for (const x0 of [24, 150]) for (let Y = 58; Y < 104; Y++) { const k = (Y >> 2) % 2; P(Xl(x0) + (k ? 1 : 0), Y, IR[4 - k]); P(Xl(x0) + 1 + (k ? 1 : 0), Y, IR[2]); }
+    cord(Xl(36), 58, 68); for (let a = 0; a < 6.28; a += 0.08) P(Xl(36) + Math.cos(a) * 8, 76 + Math.sin(a) * 8, BR[3]);
+    for (const kx of [33, 36, 39]) { const X = Xl(kx); for (let j = 0; j < 12; j++) { P(X, 84 + j, j < 4 ? BR[4] : BR[2]); } box(X - 1, 82, 3, 3, () => BR[3]); P(X + 1, 92, BR[2]); P(X + 1, 94, BR[2]); }
+    for (const [dx, dy] of [[46, 32], [52, 34]]) { const X = Xl(dx), Y = dy * 2; for (let j = 0; j < 8; j++) { P(X - 1, Y + j, WD[2]); P(X, Y + j, WD[4]); } for (let i = -4; i <= 4; i++) P(X + i, Y + 8, BR[3]); for (let j = 9; j < 28; j++) { P(X, Y + j, IR[5]); P(X + 1, Y + j, IR[3]); } }
+    for (const [lx, ly] of [[124, 34], [134, 40]]) box(Xl(lx), ly * 2, 20, 26, (i, j) => (i === 0 || j === 0 || i === 19 || j === 25) ? R(PA, 0.3) : j > 4 && j < 11 && i > 4 && i < 15 ? (i === 7 || i === 12) && j === 7 ? [30, 20, 14] : [170, 140, 110] : j > 14 && j % 3 === 0 && i > 2 && i < 17 ? R(PA, 0.4) : R(PA, 0.75 - j * 0.01));
+    box(Xl(26), 116, 32, 28, (i, j) => (i < 2 || j < 2 || i > 29 || j > 25) ? R(ST, 0.6) : i % 10 < 2 ? IR[3] : mixc([150, 100, 200], [70, 40, 100], j / 28));
+    for (let Y = 0; Y < 192; Y++) { P(Xl(170), Y, IR[3]); P(Xl(170) + 1, Y, IR[4]); P(Xl(170) + 2, Y, IR[2]); P(Xl(170) + 3, Y, IR[1]); if (Y % 36 === 0) for (let i = -2; i <= 5; i++) P(Xl(170) + i, Y, IR[5]); }
+    for (let X = Xl(16); X < Xl(164); X++) for (let j = 0; j < 8; j++) P(X, 198 + j, j > 5 ? ((X % 4) < 2 ? [70, 20, 30] : null) : mixc([40, 14, 30], [70, 26, 50], j / 6));
+    { const X = Xl(10); for (let Y = 176; Y < 196; Y++) { P(X, Y, Y < 180 ? [255, 230, 150] : [220, 210, 190]); P(X + 1, Y, Y < 180 ? [240, 200, 110] : [170, 160, 140]); } P(X, 174, [255, 220, 120]); P(X, 173, [255, 240, 180]); for (let i = -6; i <= 8; i++) P(X + i, 196, BR[3]); }
+    for (const [cx, cy] of [[150, 94], [155, 95]]) box(Xl(cx), cy * 2, 8, 8, (i, j) => (i === 0 || j === 0 || i === 7 || j === 7) ? [60, 50, 50] : (i + j) % 3 ? [230, 220, 200] : [160, 30, 30]);
+  }
+  // переходим к переднему плану: прилавок, бочка, ящики (лежит поверх хозяина)
+  d = front.data;
+  for (let Y = 196; Y < RH; Y++) for (let X = 0; X < RW; X++) { const x = X - ox + 800;
+    if (Y < 216) { const v = Y === 196 ? 0.95 : Y < 199 ? 0.75 : Y > 211 ? 0.12 : 0.5 + (vnoise(x * 0.04, Y * 0.5, 95) - 0.5) * 0.2; if (!(teni ? false : Y >= 198 && Y < 205 && X >= Xl(16) && X < Xl(164))) P(X, Y, R(TP, v)); continue; }
+    const pl = Math.floor(x / 30), lx = x % 30; let v = 0.4 + hash(pl, 5, 96) * 0.12 + (vnoise(x * 0.5, Y * 0.05, pl) - 0.5) * 0.18; if (lx === 0) v = 0.05; else if (lx === 1) v += 0.15; else if (lx === 29) v -= 0.15;
+    if ((Y - 216) % 52 === 12 && (lx === 6 || lx === 23)) { P(X, Y, IR[5]); continue; } P(X, Y, R(WD, v)); }
+  // перерисовать полоску сукна или дорожки поверх столешницы (она в заднем слое)
+  for (let X = Xl(16); X < Xl(164); X++) for (let Y = 198; Y < 205; Y++) { const i = (Y * RW + X) * 4; if (back.data[i + 3]) { d[i] = back.data[i]; d[i + 1] = back.data[i + 1]; d[i + 2] = back.data[i + 2]; d[i + 3] = 255; } }
+  for (let Y = 248; Y < RH; Y++) { const bul = Math.round(Math.sin((Y - 248) / 72 * Math.PI) * 4); for (let i = -bul; i < 52 + bul; i++) { const u = (i + bul) / (52 + 2 * bul); P(Xl(150) + i, Y, (Y - 248) % 26 < 3 ? R(IR, 0.6 - u * 0.4) : R(WD, 0.75 - u * 0.6 + (i % 12 === 0 ? -0.15 : 0))); } }
+  for (let i = 0; i < 52; i++) { P(Xl(150) + i, 246, WD[1]); P(Xl(150) + i, 247, WD[0]); }
+  if (!teni) { box(Xl(6), 260, 60, RH - 260, (i, j) => R(DRY_K, j === 0 ? 0.9 : (j + (i >> 2)) % 6 < 3 ? 0.6 : 0.4 - (i > 56 ? 0.25 : 0)));
+    for (let k = 0; k < 5; k++) ell(Xl(9) + k * 10 + 3, 256, 4, 4, HRP.garlic, 0.6);
+    for (const [sx, sy, w] of [[40, 130, 18], [56, 136, 16]]) for (let j = 0; j < RH - sy * 2; j++) { const ww = w - (j < 8 ? 8 - j : 0); for (let i = -ww; i <= ww; i++) P(Xl(sx) + i, sy * 2 + j, R(PA, 0.7 - (i + ww) / (2 * ww) * 0.45 + (j < 2 ? 0.15 : 0) + ((i + j) % 9 === 0 ? -0.15 : 0))); }
+    box(Xl(110), 272, 52, 48, (i, j) => R(WD, j < 2 ? 0.85 : i > 49 ? 0.15 : (j % 14 < 2 ? 0.25 : 0.5)));
+    for (let k = 0; k < 7; k++) ell(Xl(113) + k * 7, 266 + (k % 2) * 2, 4, 4, [[90, 20, 18], [150, 30, 26], [200, 50, 36], [230, 110, 70]], 0.6); }
+  else for (const [cx0, cy0, cw] of [[4, 128, 28], [10, 116, 20]]) box(Xl(cx0), cy0 * 2, cw * 2, Math.min(RH - cy0 * 2, 40), (i, j) => R(WD, j < 2 ? 0.8 : i < 2 || i > cw * 2 - 3 || j % 14 < 2 ? 0.2 : 0.48 + (hash(i >> 3, j >> 3, 97) - 0.5) * 0.1));
+  const cb = document.createElement('canvas'), cf = document.createElement('canvas'); cb.width = cf.width = RW; cb.height = cf.height = RH; cb.getContext('2d').putImageData(back, 0, 0); cf.getContext('2d').putImageData(front, 0, 0);
+  return [cb, cf];
+}
+const DRY_K = [[60, 44, 24], [96, 74, 40], [130, 104, 58], [168, 138, 80], [200, 172, 110]];
+function hkRender(t) {
+  const N = G.night, id = N.at, teni = id === 'teni', RW = LAY.LW * 2, RH = H * 2, ox = LAY.ext * 2, key = RW + '|' + ox + '|' + id;
+  if (HK.key !== key) { [HK.back, HK.front] = hkPaint(RW, RH, ox, id); HK.key = key; }
+  for (const cv of [HK.out, HK.lm]) if (cv.width !== RW || cv.height !== RH) { cv.width = RW; cv.height = RH; }
+  const o = HK.out.getContext('2d'); o.imageSmoothingEnabled = false; o.globalCompositeOperation = 'source-over'; o.drawImage(HK.back, 0, 0);
+  const si = stallSel(id), p = vendorPerson(id, si), k = Math.min(1, (t - (scn.stallT || 0)) / 400), vx = 66 + Math.round((1 - k) * (1 - k) * 40);
+  const ph = G.phase; G.phase = 'day'; hiPortrait(o, ox, vx * 2, 36 * 2, p, p && p.faction); G.phase = ph;
+  o.drawImage(HK.front, 0, 0);
+  // свет: фонарь на навесе, у теней лиловая ниша, у ярмарки огни пристани; небо над рекой не темнеет
+  const l = HK.lm.getContext('2d'), fl = Math.sin(t / 97) * 0.04 + Math.sin(t / 233) * 0.05;
+  l.globalCompositeOperation = 'source-over'; l.fillStyle = teni ? 'rgb(70,64,100)' : 'rgb(84,88,124)'; l.fillRect(0, 0, RW, RH); if (!teni) { l.fillStyle = '#fff'; l.fillRect(0, 0, RW, 92); }
+  l.globalCompositeOperation = 'lighter';
+  const spot = (x, y, rad, a, col) => { const X = x * 2 + ox, Y = y * 2, rr = rad * 2, g = l.createRadialGradient(X, Y, 0, X, Y, rr); g.addColorStop(0, 'rgba(' + col + ',' + a + ')'); g.addColorStop(0.5, 'rgba(' + col + ',' + a * 0.4 + ')'); g.addColorStop(1, 'rgba(' + col + ',0)'); l.fillStyle = g; l.fillRect(X - rr, Y - rr, rr * 2, rr * 2); };
+  spot(32, 36, 120, teni ? 0.7 + fl : 0.9 + fl, teni ? '200,150,255' : '255,180,100');
+  if (teni) { spot(156, 44, 40, 0.55, '190,120,255'); spot(34, 65, 26, 0.4, '190,120,255'); spot(10, 87, 30, 0.6 + fl, '255,180,100'); } else spot(170, 40, 60, 0.4, '255,180,100');
+  o.globalCompositeOperation = 'multiply'; o.drawImage(HK.lm, 0, 0); o.globalCompositeOperation = 'source-over';
+  if (!teni) for (let k = 0; k < 14; k++) { const X = (-20 + k * 17) * 2 + ox + Math.round(Math.sin(t / 650 + k) * 3), Y = 100 + (k * 13) % 50, w = 3 + (k % 3) * 2;   // огни лодок дрожат на воде
+    o.fillStyle = k % 2 ? '#ffd27a' : '#e08a3c'; o.fillRect(X, Y, w, 1); o.fillStyle = 'rgba(224,138,60,0.5)'; o.fillRect(X + 1 + Math.round(Math.sin(t / 300 + k)), Y + 2, w - 1, 1); }
+  o.drawImage(nightCv, 0, 0, RW, RH);
+  return HK.out;
+}
 function renderMarket(t) {
   const LW = LAY.LW, ox = LAY.ext, N = G.night, id = N.at, teni = id === 'teni', key = LW + '|' + id;
   if (mkKey !== key || !mkBase) { mkKey = key; mkBase = document.createElement('canvas'); mkBase.width = LW; mkBase.height = H; drawMarketBase(mkBase.getContext('2d'), LW, ox, id); }
   if (nightCv.width !== LW) nightCv.width = LW;
-  const c = nctx; c.drawImage(mkBase, 0, 0);
+  const hi = HI_MK(), c = nctx; if (hi) c.clearRect(0, 0, LW, H); else c.drawImage(mkBase, 0, 0);
   const st = marketState(id), si = stallSel(id), S0 = st.stalls[si], X = x => x + ox, lights = [];
   // огни на воде дрожат
-  if (!teni) for (let k = 0; k < 12; k++) { const x = X(-20 + k * 19) + Math.round(Math.sin(t / 650 + k) * 2), y = 52 + (k * 7) % 22; px(c, x, y, k % 2 ? 'k' : 'y'); px(c, x + 1, y, 'C'); px(c, x + 2, y, 'c'); }
+  if (!teni && !hi) for (let k = 0; k < 12; k++) { const x = X(-20 + k * 19) + Math.round(Math.sin(t / 650 + k) * 2), y = 52 + (k * 7) % 22; px(c, x, y, k % 2 ? 'k' : 'y'); px(c, x + 1, y, 'C'); px(c, x + 2, y, 'c'); }
   // хозяин прилавка за столешницей, при смене прилавка выходит сбоку
   const p = vendorPerson(id, si), k = Math.min(1, (t - (scn.stallT || 0)) / 400), vx = 66 + Math.round((1 - k) * (1 - k) * 40);
-  drawPerson(c, p, X(vx), 36, t);
+  if (!hi) drawPerson(c, p, X(vx), 36, t);
   scn.whoX = vx;
   // товар крупно на столешнице, ценник под каждым
   S0.offers.forEach((o, i) => {
@@ -7745,7 +7855,7 @@ function frame(now) {
   if (scn.walk && now - scn.walk.t0 >= scn.walk.dur) { const w = scn.walk; scn.walk = null; if (w.dawn) fallAsleep(); else renderUI(); }
   const mode = sceneMode();
   if (mode === 'shop') { renderScene(now); compose(); blit(hiCv, sceneCv); }
-  else { scn.wx = weatherOf(G.day); if (mode === 'map') renderMap(now); else if (mode === 'dig') renderDig(now); else if (mode === 'market') renderMarket(now); else renderHome(now); if (mode === 'home' && window.HI_HOME !== false) blit(hhRender(now), sceneCv); else if (mode === 'dig' && HI_DIG()) blit(hdRender(now), sceneCv); else if (mode === 'map' && HI_MAP()) blit(hmRender(), sceneCv); else blit(nightCv, sceneCv); }
+  else { scn.wx = weatherOf(G.day); if (mode === 'map') renderMap(now); else if (mode === 'dig') renderDig(now); else if (mode === 'market') renderMarket(now); else renderHome(now); if (mode === 'home' && window.HI_HOME !== false) blit(hhRender(now), sceneCv); else if (mode === 'market' && HI_MK()) blit(hkRender(now), sceneCv); else if (mode === 'dig' && HI_DIG()) blit(hdRender(now), sceneCv); else if (mode === 'map' && HI_MAP()) blit(hmRender(), sceneCv); else blit(nightCv, sceneCv); }
   if (!$('title').classList.contains('hidden')) titleBg(mode);
   placeSceneGrids();
   updateSay(now, mode, scn.whoX);
