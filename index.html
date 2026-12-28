@@ -2350,11 +2350,42 @@ function hmPaint(RW, RH, ox) {
   return c;
 }
 function HI_MAP() { return window.HI_MAPX !== false; }
+// этап 4е, часть 11: на крупной карте отметки мест - флажки на шесте, выбранное место обведено кольцом, герой в плаще с фонарём
+function hmMarks(o, ox, t) {
+  const N = G.night || {}, F = (X, Y, c, w, h) => { o.fillStyle = c; o.fillRect(X, Y, w || 1, h || 1); };
+  for (const id of PLACE_ORDER) {
+    const p = PLACES[id], lock = placeLock(id, true), sel = N.pick === id, X = Math.round(p.x * 2 + ox), Y = Math.round(p.y * 2) - 16;
+    const wave = Math.floor(t / 220 + p.x) % 3, cloth = lock ? ['#4a4652', '#2e2c36'] : sel ? (Math.floor(t / 300) % 2 ? ['#fff1b8', '#ffc860'] : ['#ffd27a', '#e08a3c']) : ['#e0a040', '#a8642a'];
+    F(X + 1, Y + 1, 'rgba(0,0,0,0.5)', 1, 17); F(X, Y, '#2d1c13', 1, 17); F(X + 1, Y, '#614028', 1, 17);   // шест с тенью
+    for (let j = 0; j < 7; j++) { const w = 9 - Math.abs(j - 3) - (j + wave) % 3 * 0 ; for (let i = 0; i < w; i++) F(X + 2 + i, Y + 1 + j + (i > 5 && wave === 1 ? 1 : 0), i < 2 || j === 0 ? cloth[0] : cloth[1]); }
+    F(X - 1, Y - 1, '#d2a24a', 3, 2);   // медное навершие
+    F(X - 2, Y + 17, 'rgba(0,0,0,0.45)', 6, 1);
+    if (sel) for (let a = 0; a < 28; a++) { const ang = a * Math.PI / 14 + t / 700; if (a % 2) F(Math.round(X + Math.cos(ang) * 16), Math.round(Y + 16 + Math.sin(ang) * 9), Math.floor(t / 300) % 2 ? '#ffd27a' : '#e08a3c', 2, 1); }
+  }
+  const walking = scn.walk && t - scn.walk.t0 < scn.walk.dur;
+  let hx = PLACES[N.at || 'shop'].x, hy = PLACES[N.at || 'shop'].y;
+  if (walking) { const f = (t - scn.walk.t0) / scn.walk.dur; [hx, hy] = polyAt(scn.walk.pts, f < 0.5 ? 2 * f * f : 1 - 2 * (1 - f) * (1 - f)); }
+  const X = Math.round(hx * 2 + ox) - 4, Y = Math.round(hy * 2) - 18, st = walking ? Math.floor(t / 160) % 2 : 0;
+  // ореол фонаря
+  const g = o.createRadialGradient(X + 11, Y + 10, 0, X + 11, Y + 10, 16); g.addColorStop(0, 'rgba(255,190,100,0.45)'); g.addColorStop(1, 'rgba(255,190,100,0)'); o.fillStyle = g; o.fillRect(X - 6, Y - 6, 34, 34);
+  F(X, Y + 18, 'rgba(0,0,0,0.5)', 10, 2);
+  F(X + 2, Y + 14, '#1e130c', 2, 4 - st); F(X + 6, Y + 14, '#1e130c', 2, 3 + st);   // ноги
+  for (let j = 0; j < 9; j++) { const w = 6 + Math.floor(j / 3); F(X + 5 - w / 2, Y + 6 + j, j < 2 ? '#3d5226' : '#2b3d1c', w, 1); F(X + 5 - w / 2, Y + 6 + j, '#516832'); }   // плащ
+  F(X + 3, Y + 1, '#c8946a', 4, 4); F(X + 3, Y + 4, '#a06a48', 4, 1); F(X + 2, Y, '#2e1d12', 6, 2); F(X + 2, Y + 2, '#2e1d12', 1, 3);   // лицо и капюшон
+  F(X + 8, Y + 8, '#2b2b33', 1, 2 + st); F(X + 9, Y + 9 + st, '#7a5222', 3, 1); F(X + 9, Y + 10 + st, Math.sin(t / 130) > 0 ? '#fff1b8' : '#ffd27a', 3, 3); F(X + 9, Y + 13 + st, '#7a5222', 3, 1);   // фонарь в руке
+}
+// вещь вдвое крупнее, если влезает, иначе в своих точках без уменьшения
+function hiArtDraw(o, art, cx, by, mw, mh) {
+  let s = art.width * 2 <= mw && art.height * 2 <= mh ? 2 : 1, a = art;
+  if (s === 1 && (art.width > mw || art.height > mh)) a = fitArt(art, mw, mh);
+  const w = a.width * s, h = a.height * s, x = Math.round(cx - w / 2), y = Math.round(by - h);
+  o.drawImage(a, x, y, w, h); return [x, y, w, h];
+}
 function hmRender() {
   const RW = LAY.LW * 2, RH = H * 2, ox = LAY.ext * 2, key = RW + '|' + ox + '|' + G.day + '|' + weatherOf(G.day);
   if (HM.key !== key) { buildMap(); HM.lights = []; HM.cache = hmPaint(RW, RH, ox); HM.key = key; }
   const o = HM.out; if (o.width !== RW || o.height !== RH) { o.width = RW; o.height = RH; }
-  const c = o.getContext('2d'); c.imageSmoothingEnabled = false; c.drawImage(HM.cache, 0, 0); c.drawImage(nightCv, 0, 0, RW, RH);
+  const c = o.getContext('2d'); c.imageSmoothingEnabled = false; c.drawImage(HM.cache, 0, 0); c.drawImage(nightCv, 0, 0, RW, RH); hmMarks(c, ox, performance.now());
   return o;
 }
 function renderMap(t) {
@@ -2390,7 +2421,7 @@ function renderMap(t) {
   // места: отметки, закрытые тусклые, выбранное мигает
   const N = G.night || {};
   const walking = scn.walk && t - scn.walk.t0 < scn.walk.dur;
-  for (const id of PLACE_ORDER) {
+  if (!HI_MAP()) for (const id of PLACE_ORDER) {
     const p = PLACES[id], lock = placeLock(id, true), sel = N.pick === id;
     const blink = sel && Math.floor(t / 300) % 2;
     const ch = lock ? 'q' : sel ? (blink ? 'Y' : 'y') : 'k';
@@ -2402,8 +2433,8 @@ function renderMap(t) {
   let hx = PLACES[N.at || 'shop'].x, hy = PLACES[N.at || 'shop'].y;
   if (walking) { const f = (t - scn.walk.t0) / scn.walk.dur; [hx, hy] = polyAt(scn.walk.pts, f < 0.5 ? 2 * f * f : 1 - 2 * (1 - f) * (1 - f)); }
   const hs = SP.heroMap[walking ? Math.floor(t / 160) % 2 : 0];
-  draw(c, hs, Math.round(hx) + ox - 2, Math.round(hy) - 8);
-  for (let a = 0; a < 12; a++) { const ang = a * Math.PI / 6; const gx = Math.round(hx + 3 + Math.cos(ang) * 4), gy = Math.round(hy - 4 + Math.sin(ang) * 3); if ((gx + gy + Math.floor(t / 200)) % 3 === 0) P(gx, gy, 'k'); }
+  if (!HI_MAP()) draw(c, hs, Math.round(hx) + ox - 2, Math.round(hy) - 8);
+  if (!HI_MAP()) for (let a = 0; a < 12; a++) { const ang = a * Math.PI / 6; const gx = Math.round(hx + 3 + Math.cos(ang) * 4), gy = Math.round(hy - 4 + Math.sin(ang) * 3); if ((gx + gy + Math.floor(t / 200)) % 3 === 0) P(gx, gy, 'k'); }
   // табличка внизу: выбранное место и дорога до него
   const sel = PLACES[N.pick] && N.pick;
   if (sel && !walking) {
@@ -2873,7 +2904,7 @@ function digCell(c, ox, i, cell, R, t, hover) {
     else { for (let x = 6; x < 16; x++) P(cx + x, cy + 9, 'Q'); for (let x = 6; x < 16; x += 2) { P(cx + x, cy + 8, 't'); P(cx + x + 1, cy + 10, 'q'); } }
   }
   const st = raidHere(), it = st && cell.found && st.loot.items.find(o => o.u === cell.found);
-  if (it) {
+  if (it && !hi) {
     const D = foot(ITEMS[it.id]), art = fitArt(itemArt(it.id, D[1] > D[0] ? 1 : 0), DIG.cw - 2, DIG.ch - 4); c.drawImage(art, cx + Math.floor((DIG.cw - art.width) / 2), cy + Math.max(2, Math.floor((DIG.ch - art.height) / 2) + 2)); }
 }
 // герой с лопатой у края участка: два кадра, копает после каждого удара
@@ -3014,7 +3045,8 @@ function hdRender(t) {
   if (HD.key !== key) { HD.cache = hdPaint(RW, RH, ox, id); HD.key = key; }
   for (const cv of [HD.out, HD.lm]) if (cv.width !== RW || cv.height !== RH) { cv.width = RW; cv.height = RH; }
   const o = HD.out.getContext('2d'); o.imageSmoothingEnabled = false; o.globalCompositeOperation = 'source-over'; o.drawImage(HD.cache, 0, 0);
-  if (st) { const S = hdSprites(id); st.cells.forEach((cell, i) => { const X = (DIG.x + (i % DIG.cols) * DIG.cw) * 2 + ox, Y = (DIG.y + Math.floor(i / DIG.cols) * DIG.ch) * 2; o.drawImage(cell.s ? S.pit : S.m[Math.floor(hash(i, 3, 17) * 4)], X, Y); if (cell.s && cell.haz) o.drawImage(S.haz, X, Y); }); }
+  if (st) { const S = hdSprites(id); st.cells.forEach((cell, i) => { const X = (DIG.x + (i % DIG.cols) * DIG.cw) * 2 + ox, Y = (DIG.y + Math.floor(i / DIG.cols) * DIG.ch) * 2; o.drawImage(cell.s ? S.pit : S.m[Math.floor(hash(i, 3, 17) * 4)], X, Y); if (cell.s && cell.haz) o.drawImage(S.haz, X, Y);
+    const it = cell.s && cell.found && st.loot.items.find(q => q.u === cell.found); if (it) { const D = foot(ITEMS[it.id]); hiArtDraw(o, itemArt(it.id, D[1] > D[0] ? 1 : 0), X + DIG.cw, Y + DIG.ch * 2 - 6, (DIG.cw - 2) * 2, (DIG.ch - 4) * 2); } }); }
   // свет: ночной тон на земле, фонарь у последней ямки, огонёк над болотом; небо не темнеет
   const l = HD.lm.getContext('2d'), wx = weatherOf(G.day), fl = Math.sin(t / 97) * 0.04 + Math.sin(t / 233) * 0.05;
   l.globalCompositeOperation = 'source-over'; l.fillStyle = wx === 'fog' || wx === 'rain' ? 'rgb(92,96,124)' : 'rgb(108,112,146)'; l.fillRect(0, 0, RW, RH); l.fillStyle = '#fff'; l.fillRect(0, 0, RW, 118);
@@ -3280,6 +3312,9 @@ function hkRender(t) {
     o.fillStyle = k % 2 ? '#ffd27a' : '#e08a3c'; o.fillRect(X, Y, w, 1); o.fillStyle = 'rgba(224,138,60,0.5)'; o.fillRect(X + 1 + Math.round(Math.sin(t / 300 + k)), Y + 2, w - 1, 1); }
   const ph = G.phase; G.phase = 'day'; hiPortrait(o, ox, vx * 2, 36 * 2, p, p && p.faction); G.phase = ph;
   o.drawImage(HK.front, 0, 0);
+  marketState(id).stalls[si].offers.forEach((of, i) => { if (of.q <= 0 || i >= STALL_SPOTS.length) return; const f = foot(ITEMS[of.id]), art = itemArt(of.id, f[1] > f[0] ? 1 : 0), [sx, sy] = STALL_SPOTS[i], cx = (sx + 12) * 2 + ox, by = (sy + 22) * 2;
+    o.fillStyle = 'rgba(10,6,4,0.55)'; o.beginPath(); o.ellipse(cx, by - 1, 22, 3, 0, 0, 6.29); o.fill();
+    if (of.lot && of.q > 1) hiArtDraw(o, art, cx + 6, by - 6, 60, 48); hiArtDraw(o, art, cx, by, 60, 48); });
   // свет: фонарь на навесе, у теней лиловая ниша, у ярмарки огни пристани; небо над рекой не темнеет
   const l = HK.lm.getContext('2d'), fl = Math.sin(t / 97) * 0.04 + Math.sin(t / 233) * 0.05;
   l.globalCompositeOperation = 'source-over'; l.fillStyle = teni ? 'rgb(70,64,100)' : 'rgb(84,88,124)'; l.fillRect(0, 0, RW, RH); if (!teni) { l.fillStyle = '#fff'; l.fillRect(0, 0, RW, 92); }
@@ -3308,9 +3343,11 @@ function renderMarket(t) {
     if (o.q <= 0 || i >= STALL_SPOTS.length) return;
     const tall = foot(ITEMS[o.id])[1] > foot(ITEMS[o.id])[0], art = fitArt(itemArt(o.id, tall ? 1 : 0), 30, 24), [sx, sy] = STALL_SPOTS[i];
     const x0 = X(sx) + Math.floor((24 - art.width) / 2), y0 = sy + 16 - art.height + 6;
+    if (!hi) {
     for (let yy = 0; yy < 3; yy++) for (let xx = 2; xx < art.width - 2; xx++) px(c, x0 + xx, y0 + art.height - 1 + yy, yy ? 'o' : 'W');
     c.drawImage(art, x0, y0);
     if (o.lot && o.q > 1) { c.drawImage(art, x0 + 3, y0 - 3); c.drawImage(art, x0, y0); }
+    }
     const pr = String(o.price), tw = pr.length * 4 + 3, tx = X(sx) + 12 - Math.floor(tw / 2);
     for (let yy = 0; yy < 7; yy++) for (let xx = 0; xx < tw; xx++) px(c, tx + xx, 100 + yy, yy === 0 || xx === 0 || xx === tw - 1 || yy === 6 ? 'h' : 'H');
     microText(c, pr, tx + 2, 101, 'r');
