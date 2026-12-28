@@ -5558,11 +5558,95 @@ function hiDetail(h, ox) {
   if (window.HI_PORTRAIT && scn.whoX != null && sceneMode() === 'shop') hiPortrait(h, ox, scn.whoX * HI, 34 * HI, G.cust ? personOf(G.cust) : null, G.cust && G.cust.faction);
 }
 // титул: сцена лавки на весь экран, целым шагом, с обрезкой по краям
+/* ---------- заставка меню: ночная улица у Кривого моста (этап 4е, часть 12) ---------- */
+// Своя картинка под размер экрана: небо и Холм за рекой, Подмостье на левом берегу, кривой каменный мост с фонарями, лавка
+// у его начала со светом в окне и фонарём над дверью, вода с отражениями, лодка, камыш. Небо чуть сдвигается (параллакс),
+// фонари мерцают, вода рябит, фонарь лавки покачивается.
+const TT = {key: '', sky: null, scene: null, AW: 0, AH: 0, lamps: [], wins: []};
+function ttPaint(AW, AH) {
+  const mkI = () => new ImageData(AW, AH), sky = mkI(), sc = mkI(); let d = sky.data;
+  const P = (X, Y, c, a) => { X = Math.round(X); Y = Math.round(Y); if (X < 0 || Y < 0 || X >= AW || Y >= AH || !c) return; const i = (Y * AW + X) * 4; if (a != null && a < 1) { d[i] += (c[0] - d[i]) * a; d[i + 1] += (c[1] - d[i + 1]) * a; d[i + 2] += (c[2] - d[i + 2]) * a; if (!d[i + 3]) d[i + 3] = 255; return; } d[i] = c[0]; d[i + 1] = c[1]; d[i + 2] = c[2]; d[i + 3] = 255; };
+  const R = R2, ST = HRP.stone, WD = HRP.wood, TP = HRP.top, r = rng(1207), WIN = [255, 206, 120], WIN2 = [214, 132, 62];
+  const land = AW > AH, hz = Math.round(AH * (land ? 0.6 : 0.47)), deckY = Math.round(AH * (land ? 0.66 : 0.53)), shopX = Math.round(AW * (AW < AH ? 0.08 : 0.2)), brX0 = shopX + 46;
+  TT.lamps = []; TT.wins = [];
+  // небо с запасом по ширине для сдвига
+  for (let Y = 0; Y < AH; Y++) for (let X = 0; X < AW; X++) P(X, Y, mixc([6, 7, 20], [40, 50, 86], Math.pow(Math.min(1, Y / hz), 1.7)));
+  for (let k = 0; k < AW * AH / 200; k++) { const X = Math.floor(r() * AW), Y = Math.floor(r() * hz * 0.85), b = r(); P(X, Y, b < 0.15 ? [250, 248, 255] : [110, 128, 180], b < 0.15 ? 1 : 0.6); if (b < 0.03) { P(X - 1, Y, [150, 160, 210], 0.6); P(X + 1, Y, [150, 160, 210], 0.6); P(X, Y - 1, [150, 160, 210], 0.6); P(X, Y + 1, [150, 160, 210], 0.6); } }
+  { const mx = Math.round(AW * 0.78), my = Math.round(hz * (land ? 0.22 : 0.55)); for (let Y = -30; Y <= 30; Y++) for (let X = -30; X <= 30; X++) { const q = Math.hypot(X, Y); if (q < 30 && q > 10) P(mx + X, my + Y, [170, 180, 220], (1 - (q - 10) / 20) * 0.22); if (q <= 10) P(mx + X, my + Y, X + Y < -8 ? [255, 252, 236] : q > 8.6 ? [190, 188, 176] : hash((X + 40) >> 1, (Y + 40) >> 1, 120) < 0.2 ? [196, 194, 182] : [232, 230, 212]); } }
+  for (let k = 0; k < 5; k++) { const cx = r() * AW, cy = hz * (0.15 + r() * 0.45), w = 30 + r() * 50; for (let Y = -6; Y <= 6; Y++) for (let X = -w; X <= w; X++) { const q = (X / w) ** 2 + (Y / 6) ** 2; if (q < 1 && vnoise((cx + X) * 0.08, (cy + Y) * 0.3, 121) > 0.45) P(cx + X, cy + Y, [60, 66, 100], 0.35 * (1 - q)); } }
+  // Холм за рекой: стены, башни, шпиль ратуши, окна
+  const SIL = [16, 16, 30], SIL2 = [24, 24, 42];
+  for (let X = 0; X < AW; X++) { const top = hz - 10 - Math.round(Math.sin(X / 37) * 6 + Math.sin(X / 11) * 2 + (hash(X >> 3, 1, 122) < 0.4 ? 5 : 0)); for (let Y = top; Y < hz + 2; Y++) P(X, Y, Y === top ? [44, 46, 70] : SIL); }
+  for (let k = 0; k < AW / 30; k++) { const X = Math.floor(r() * AW), h = 14 + Math.floor(r() * 14), w = 5 + Math.floor(r() * 3); for (let Y = hz - h; Y < hz; Y++) for (let i = 0; i < w; i++) P(X + i, Y, SIL); for (let j = 0; j < 5; j++) for (let i = j; i < w - j; i++) P(X + i, hz - h - 5 + j, SIL2); }
+  { const X = Math.round(AW * 0.62); for (let Y = hz - 44; Y < hz; Y++) for (let i = 0; i < 6; i++) P(X + i, Y, SIL); for (let j = 0; j < 14; j++) { P(X + 2, hz - 58 + j, SIL); P(X + 3, hz - 58 + j, SIL); if (j > 6) { P(X + 1, hz - 58 + j, SIL); P(X + 4, hz - 58 + j, SIL); } } }
+  for (let k = 0; k < AW / 5; k++) { const X = Math.floor(r() * AW), Y = hz - 4 - Math.floor(r() * 12); if (r() < 0.55) { P(X, Y, WIN); P(X, Y + 1, WIN2); TT.wins.push([X, Y]); } }
+  // переходим к ближнему слою
+  d = sc.data;
+  // вода: тёмная синь с полосами течения и отражениями окон
+  for (let Y = hz; Y < AH; Y++) for (let X = 0; X < AW; X++) { const n = vnoise(X * 0.04, Y * 0.6, 123); let c = mixc([18, 30, 58], [6, 10, 22], Math.pow((Y - hz) / (AH - hz), 0.7)); if (n > 0.7) c = mixc(c, [52, 74, 116], (n - 0.7) * 2.2); P(X, Y, c); }
+  for (const [x, y] of TT.wins) for (let j = 0; j < 10; j++) if (j % 2 === 0) P(x + (j % 4 ? 1 : 0), hz + 3 + (hz - y) + j, WIN2, 0.35);
+  // Подмостье на левом берегу: дома на сваях, крыши, окна
+  for (let k = 0; k < 8; k++) { const X = Math.round(shopX - 80 + k * 22 + r() * 6), w = 16 + Math.floor(r() * 6), h = 14 + Math.floor(r() * 10), base = deckY + 2; if (X + w > shopX - 4 && X < shopX + 44) continue;
+    for (let Y = base - h; Y < base; Y++) for (let i = 0; i < w; i++) P(X + i, Y, R(WD, i > w - 3 ? 0.12 : 0.3 + (i % 4 === 0 ? -0.08 : 0)));
+    for (let j = 0; j < 8; j++) for (let i = -2 + j; i < w + 2 - j; i++) P(X + i, base - h - 8 + j, R(WD, i < w / 2 ? 0.45 : 0.2));
+    if (r() < 0.7) { const wx = X + 4 + Math.floor(r() * (w - 10)); for (let j = 0; j < 4; j++) for (let i = 0; i < 3; i++) P(wx + i, base - h + 4 + j, j < 2 ? WIN : WIN2); TT.lamps.push([wx + 1, base - h + 6, 10, 0.25]); }
+    for (const sx of [2, w - 4]) for (let Y = base; Y < base + 14; Y++) { P(X + sx, Y, WD[2]); P(X + sx + 1, Y, WD[0]); } }
+  // набережная под лавкой
+  for (let Y = deckY + 2; Y < deckY + 16; Y++) for (let X = 0; X < brX0 + 6; X++) { const row = (Y - deckY - 2) >> 2, e = (Y - deckY - 2) % 4 === 3 || (X + row * 5) % 10 === 9; P(X, Y, e ? ST[1] : R(ST, 0.45 + hash(X / 10 | 0, row, 124) * 0.2 - (Y - deckY) * 0.01)); }
+  for (let X = 0; X < brX0 + 6; X++) { P(X, deckY + 1, ST[6]); P(X, deckY + 2, ST[4]); }
+  // кривой мост: настил с изломом, парапет, арки, опоры, фонари на столбах
+  const deck = X => { const u = (X - brX0) / (AW - brX0 + 40); return deckY - Math.round(Math.sin(Math.min(1, u * 1.6) * Math.PI) * 10 + (u > 0.55 ? (u - 0.55) * 18 : 0)); };
+  for (let X = brX0; X < AW; X++) { const y = deck(X);
+    for (let j = -8; j < 0; j++) P(X, y + j, j === -8 ? ST[6] : j === -7 ? ST[5] : R(ST, 0.4 + ((X >> 2) + (j >> 1)) % 3 * 0.05));
+    for (let j = 0; j < 16; j++) { const ar = ((X - brX0) % 46 + 46) % 46, inA = ar > 6 && ar < 40, top = 4 + Math.round(Math.pow(Math.abs(ar - 23) / 17, 2) * 9); P(X, y + j, inA && j > top ? [6, 8, 16] : R(ST, 0.5 - j * 0.02 + (j % 4 === 0 ? -0.1 : 0))); }
+    const ar = ((X - brX0) % 46 + 46) % 46; if (ar > 6 && ar < 40) for (let j = 16; j < 30; j++) if ((j % 3) && hash(X, j, 125) < 0.5) P(X, y + j + 2, [10, 14, 28], 0.6); }
+  for (let X = brX0 + 20; X < AW; X += 40) { const y = deck(X) - 8; for (let j = 0; j < 16; j++) { P(X, y - j, IRP(3)); P(X + 1, y - j, IRP(1)); } for (let i = -2; i <= 3; i++) P(X + i, y - 17, IRP(4)); TT.lamps.push([X, y - 20, 26, 0.6]); }
+  // лавка у начала моста: сруб, навес полосами, окно со светом, ставни открыты, вывеска, фонарь над дверью
+  { const X0 = shopX, Y0 = deckY - 34, W2 = 40;
+    for (let Y = Y0; Y < deckY + 1; Y++) for (let i = 0; i < W2; i++) P(X0 + i, Y, R(TP, i > W2 - 3 ? 0.15 : (Y - Y0) % 5 === 0 ? 0.28 : 0.48 + (vnoise(i * 0.5, Y * 0.2, 126) - 0.5) * 0.15));
+    for (let j = 0; j < 12; j++) for (let i = -3 + j; i < W2 + 3 - j; i++) P(X0 + i, Y0 - 12 + j, R(WD, i < W2 / 2 ? 0.55 - (j % 2) * 0.1 : 0.28 - (j % 2) * 0.08));
+    for (let i = -3; i < W2 + 3; i++) for (let j = 0; j < 6; j++) { const st = ((i + 30) >> 2) % 2; if (j === 5 && (i & 3) !== 1 && (i & 3) !== 2) continue; P(X0 + i, Y0 + j, st ? [176, 52, 40] : [214, 196, 150]); }
+    const wx = X0 + 6, wy = Y0 + 10, ww = 20, wh = 14;
+    for (let j = 0; j < wh; j++) for (let i = 0; i < ww; i++) { const fr = i === 0 || j === 0 || i === ww - 1 || j === wh - 1 || i === ww / 2; P(wx + i, wy + j, fr ? WD[1] : j < wh / 2 ? WIN : WIN2); }
+    for (let j = 0; j < wh; j++) for (let i = 0; i < 5; i++) { P(wx - 6 + i, wy + j, R(WD, i === 0 ? 0.2 : 0.5 - (j % 4 === 0 ? 0.1 : 0))); P(wx + ww + 1 + i, wy + j, R(WD, i === 4 ? 0.15 : 0.45 - (j % 4 === 0 ? 0.1 : 0))); }
+    for (let i = -1; i <= ww; i++) { P(wx + i, wy + wh, TP[6]); P(wx + i, wy + wh + 1, TP[2]); }
+    for (let j = 0; j < 22; j++) for (let i = 0; i < 8; i++) P(X0 + 30 + i, deckY - 22 + j, R(WD, i === 0 || j === 0 ? 0.15 : 0.35 + (i === 6 && j === 11 ? 0.5 : 0)));
+    for (let j = 0; j < 7; j++) for (let i = 0; i < 18; i++) P(X0 + 11 + i, Y0 - 20 + j, j === 0 || j === 6 || i === 0 || i === 17 ? WD[1] : R(TP, 0.7));
+    for (let i = 0; i < 12; i++) if (i % 3 !== 2) P(X0 + 14 + i, Y0 - 17, [70, 40, 24]);
+    TT.lamps.push([wx + ww / 2, wy + wh / 2, 46, 0.65]); TT.shop = [X0, Y0, W2]; }
+  // передний план: лодка с фонарём, сваи и камыш
+  { const bx = Math.round(AW * (AW < AH ? 0.55 : 0.42)), by = Math.round(hz + (AH - hz) * 0.55); for (let i = 0; i < 34; i++) { const dd = Math.abs(i - 17) / 17, h = 7 - Math.round(dd * dd * 4); for (let j = 0; j < h; j++) P(bx + i, by + j, R(WD, j === 0 ? 0.7 : 0.35 - j * 0.03)); }
+    for (let j = 0; j < 10; j++) P(bx + 26, by - j, WD[3]); TT.lamps.push([bx + 26, by - 11, 18, 0.45]); TT.boat = [bx, by]; }
+  for (let k = 0; k < AW / 9; k++) { const X = Math.floor(r() * AW * 0.35), h = 10 + r() * 20, Y = AH - Math.floor(r() * 10); for (let j = 0; j < h; j++) P(X + Math.round(Math.sin(j / 9) * (j / h) * 3), Y - j, [8, 12, 10]); if (r() < 0.4) for (let j = 0; j < 5; j++) P(X + Math.round(Math.sin(h / 9) * 3), Y - h - j, [40, 28, 18]); }
+  const cs = document.createElement('canvas'), cc = document.createElement('canvas'); cs.width = cc.width = AW; cs.height = cc.height = AH; cs.getContext('2d').putImageData(sky, 0, 0); cc.getContext('2d').putImageData(sc, 0, 0);
+  TT.hz = hz; return [cs, cc];
+}
+function IRP(i) { return HRP.iron[i]; }
+function titleArt(w, h, t) {
+  const k = Math.max(2, Math.round(h / (w > h ? 250 : 340))), AW = Math.ceil(w / k), AH = Math.ceil(h / k), key = AW + 'x' + AH;
+  if (TT.key !== key) { [TT.sky, TT.scene] = ttPaint(AW + 24, AH); TT.key = key; TT.out = document.createElement('canvas'); TT.out.width = AW; TT.out.height = AH; TT.AW = AW; TT.AH = AH; }
+  const o = TT.out.getContext('2d'); o.imageSmoothingEnabled = false;
+  const par = Math.round((Math.sin(t / 9000) + 1) * 6);   // небо и Холм медленно плывут
+  o.drawImage(TT.sky, -par, 0); o.drawImage(TT.scene, -12, 0);
+  o.globalCompositeOperation = 'lighter';
+  for (const [x, y, rad, a] of TT.lamps) { const f = a * (0.85 + Math.sin(t / 170 + x) * 0.08 + Math.sin(t / 61 + y) * 0.05), X = x - 12, g = o.createRadialGradient(X, y, 0, X, y, rad); g.addColorStop(0, 'rgba(255,170,90,' + f + ')'); g.addColorStop(0.4, 'rgba(255,150,70,' + f * 0.35 + ')'); g.addColorStop(1, 'rgba(255,150,70,0)'); o.fillStyle = g; o.fillRect(X - rad, y - rad, rad * 2, rad * 2); }
+  o.globalCompositeOperation = 'source-over';
+  for (const [x, y, rad] of TT.lamps) if (rad >= 18 && rad < 40) { o.fillStyle = Math.sin(t / 150 + x) > -0.7 ? '#ffe7a8' : '#e08a3c'; o.fillRect(x - 13, y - 1, 3, 3); for (let j = 4; j < 40; j += 3) { const X = x - 12 + Math.round(Math.sin(t / 260 + j + x) * 2); if (y + j * 2 > TT.hz) { o.fillStyle = 'rgba(255,170,90,' + (0.5 - j / 90) + ')'; o.fillRect(X - 1, y + j * 2 + 10, 3, 1); } } }
+  // рябь
+  for (let k2 = 0; k2 < 40; k2++) { const y = TT.hz + 4 + (k2 * 37) % (AH - TT.hz - 4), x = ((k2 * 71 + t / (60 + k2 % 5 * 20)) % (AW + 20)) - 10; o.fillStyle = 'rgba(110,140,190,0.35)'; o.fillRect(Math.round(x), y, 4 + k2 % 4, 1); }
+  // фонарь над дверью лавки покачивается
+  if (TT.shop) { const [X0, Y0] = TT.shop, px0 = X0 + 34 - 12, py0 = Y0 + 6, a = Math.sin(t / 900) * 0.25, lx = px0 + Math.round(Math.sin(a) * 9), ly = py0 + Math.round(Math.cos(a) * 9);
+    o.fillStyle = '#2b2b33'; for (let s = 0; s < 9; s++) o.fillRect(px0 + Math.round(Math.sin(a) * s), py0 + Math.round(Math.cos(a) * s), 1, 1);
+    const g = o.createRadialGradient(lx + 1, ly + 3, 0, lx + 1, ly + 3, 24); g.addColorStop(0, 'rgba(255,190,100,0.55)'); g.addColorStop(1, 'rgba(255,190,100,0)'); o.fillStyle = g; o.fillRect(lx - 24, ly - 21, 50, 50);
+    o.fillStyle = '#7a5222'; o.fillRect(lx - 1, ly, 5, 1); o.fillRect(lx - 1, ly + 6, 5, 1); o.fillStyle = Math.sin(t / 120) > 0 ? '#fff1b8' : '#ffd27a'; o.fillRect(lx, ly + 1, 3, 5); }
+  return [TT.out, k];
+}
 function titleBg(mode) {
   const cv = $('titleCv'), dpr = window.devicePixelRatio || 1, w = Math.round(innerWidth * dpr), h = Math.round(innerHeight * dpr);
   if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
-  const src = mode === 'shop' ? (hiCv.width ? hiCv : compCv) : sceneCv, k = Math.max(1, Math.ceil(Math.max(w / src.width, h / src.height)));
   const c = cv.getContext('2d'); c.imageSmoothingEnabled = false;
+  if (window.TITLE_ART !== false) { const [art, kk] = titleArt(w, h, performance.now()); c.drawImage(art, 0, 0, art.width * kk, art.height * kk); return; }
+  const src = mode === 'shop' ? (hiCv.width ? hiCv : compCv) : sceneCv, k = Math.max(1, Math.ceil(Math.max(w / src.width, h / src.height)));
   c.drawImage(src, Math.round((w - src.width * k) / 2), Math.round((h - src.height * k) / 2), src.width * k, src.height * k);
 }
 function blit(src, dst) {
