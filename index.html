@@ -7502,6 +7502,8 @@ function showMenu() {
     '<button class="px" id="mHints">Подсказки Наставника: ' + (SET.hints ? 'да' : 'нет') + '</button>' +
     '<button class="px" id="mTalk">Речь в облачке: ' + TALK_SPEED[SET.talk][0] + '</button>' +
     '<button class="px" id="mNew">Новая игра</button>' +
+    '<button class="px" id="mTitle">Выйти в главное меню</button>' +
+    (LAY.pc || /Electron/i.test(navigator.userAgent) ? '<button class="px" id="mQuit">Выйти на рабочий стол</button>' : '') +
     (LAY.pc ? '<p class="dim">Клавиши</p><div class="keys">' + keys.map(k => '<div><kbd style="display:inline-block;margin:0 .3rem 0 0">' + k[0] + '</kbd>' + k[1] + '</div>').join('') + '</div>' : '') +
     '<p class="dim" style="font-size:.85rem">Игра сохраняется после каждого действия, а каждое утро делает автосохранение. Свои сохранения подписываешь сам.</p>';
   $('menu').classList.remove('hidden');
@@ -7512,6 +7514,8 @@ function showMenu() {
   $('mSound').onclick = () => { SET.sound = !SET.sound; saveSet(); showMenu(); };
   $('mHints').onclick = () => { SET.hints = !SET.hints; saveSet(); showMenu(); };
   $('mTalk').onclick = () => { SET.talk = (SET.talk + 1) % TALK_SPEED.length; saveSet(); showMenu(); };
+  $('mTitle').onclick = toTitle;
+  if ($('mQuit')) $('mQuit').onclick = () => askQuit(showMenu);
   $('mNew').onclick = () => {
     $('menuBox').innerHTML = '<h2>Новая игра?</h2><p>Текущая лавка пропадёт.</p><button class="px" id="mYes">Да, начать заново</button><button class="px on" id="mNo">Нет</button>';
     $('mYes').onclick = () => showDiff(showMenu, (k, tr) => newGame(k, tr));
@@ -7519,6 +7523,22 @@ function showMenu() {
   };
 }
 function hideMenu() { $('menu').classList.add('hidden'); }
+// выход на рабочий стол (просьба владельца 28.12): с подтверждением, лавка сохраняется. В ПК-программе окно закрывается,
+// а браузер не даёт странице закрыть вкладку, тогда игра говорит об этом и уходит на заставку
+function askQuit(back) {
+  $('menuBox').innerHTML = '<h2>Выйти на рабочий стол?</h2><p>Лавка сохранится, продолжишь с того же места.</p><button class="px" id="qYes">Да, выйти</button><button class="px on" id="qNo">Нет</button>';
+  $('menu').classList.remove('hidden');
+  $('qNo').onclick = back;
+  $('qYes').onclick = () => { if ($('title').classList.contains('hidden')) save(); window.close();
+    setTimeout(() => { if (window.closed) return; if ($('title').classList.contains('hidden')) toTitle();
+      $('menuBox').innerHTML = '<h2>Лавка сохранена</h2><p>Браузер не даёт игре закрыть вкладку сам. Закрой её как обычно, а в ПК-программе эта кнопка закрывает окно.</p><button class="px on" id="qOk">Понятно</button>';
+      $('menu').classList.remove('hidden'); $('qOk').onclick = hideMenu; }, 300); };
+}
+// выход в главное меню (просьба владельца 28.12): лавка сохраняется, на заставке кнопка Продолжить возвращает в тот же момент
+function toTitle() {
+  save(); hideMenu(); scn.say = null; $('say').classList.add('hidden');
+  showTitle();
+}
 $('bMenu').onclick = showMenu;
 function showTitle() {
   const s = loadSave(), has = s && !s.ended, slots = slotsAll().length, desk = /Electron/i.test(navigator.userAgent);
@@ -7526,7 +7546,7 @@ function showTitle() {
     '<button class="tBtn' + (has ? '' : ' on') + '" id="tNew">Новая игра</button>' +
     (slots ? '<button class="tBtn" id="tLoad">Загрузить игру</button>' : '') +
     '<button class="tBtn dimB" id="tEnd">Бесконечный режим</button><button class="tBtn" id="tSet">Настройки</button><button class="tBtn" id="tAch">Достижения</button><button class="tBtn" id="tAuth">Авторы</button>' +
-    (desk ? '<button class="tBtn" id="tQuit">Выйти из игры</button>' : '');
+    (desk || LAY.pc ? '<button class="tBtn" id="tQuit">Выйти на рабочий стол</button>' : '');
   $('title').classList.remove('hidden');
   if ($('tCont')) $('tCont').onclick = () => { audio(); G = s; G.uid = G.uid || 999; $('title').classList.add('hidden'); afterLoad(); };
   $('tNew').onclick = () => {
@@ -7542,7 +7562,7 @@ function showTitle() {
     $('menuBox').innerHTML = '<h2>Авторы</h2><p>Замысел, мир и руководство: Константин Ларичев.</p><p>Код, пиксель-арт и звук написаны кодом с помощью Claude.</p><p class="dim" style="font-size:.85rem">Игра в жанре лавочника, мир и все герои свои.</p><button class="px on" id="aBack">Назад</button>';
     $('menu').classList.remove('hidden'); $('aBack').onclick = hideMenu;
   };
-  if ($('tQuit')) $('tQuit').onclick = () => window.close();
+  if ($('tQuit')) $('tQuit').onclick = () => askQuit(hideMenu);
 }
 // настройки отдельно от меню: звук, подсказки, скорость речи
 function showSettings(back) {
