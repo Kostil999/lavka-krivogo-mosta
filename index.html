@@ -294,12 +294,12 @@ body:not(.pc) #achPop{transform:translate(-50%,30%)}body:not(.pc) #achPop.on{tra
 #lupaOv.lpL{z-index:31}
 .lpMent{background:#efe0a8;color:#2e1d17;border:2px solid #9a6a3c;padding:.4rem .6rem;margin:0 0 .5rem;font-size:.95rem}
 .lpMent b{color:#5c1d1f}
-#lupaBox{max-width:34rem;width:100%}
+#lupaBox{max-width:34rem;width:100%;max-height:calc(100dvh - 1rem);overflow-y:auto}
 .lpHead{display:flex;justify-content:space-between;align-items:center;gap:.5rem;margin-bottom:.4rem}
 .lpHead button{min-height:44px;width:auto;flex:none;padding:.2rem .9rem}
 .lpRow{display:flex;gap:.6rem;justify-content:center}
 .lpCol{flex:1;display:flex;flex-direction:column;align-items:center;min-width:0}
-.lpCol canvas{width:100%;max-width:240px;aspect-ratio:120/140;image-rendering:pixelated;background:#d8c49a;border:3px solid #5a3a1e;box-shadow:inset 0 0 0 2px #e8d6a8}
+.lpCol canvas{width:100%;max-width:min(240px,30vh);aspect-ratio:120/140;image-rendering:pixelated;background:#d8c49a;border:3px solid #5a3a1e;box-shadow:inset 0 0 0 2px #e8d6a8}
 #lpIt{cursor:crosshair}
 .lpCol small{margin-top:.2rem;color:var(--dim)}
 .lpSel{margin:.5rem 0;text-align:center;min-height:1.4em}
@@ -7599,7 +7599,7 @@ function renderCustomer() {
     const all = G.counter.items.filter(i => i.offer).concat(c.bagGrid.items.filter(i => i.offer)), usual = all.reduce((t, i) => t + ITEMS[i.id].price, 0), ask = all.reduce((t, i) => t + (i.offer || 0), 0);
     const di = dealInfo();
     $('cInfo').innerHTML = (c.barter ? '<span class="dim">Взамен хочет:</span>' + c.wants.map(w => '<span class="chip">' + CATS[w] + '</span>').join('') + '<span class="dim">не дешевле ' + ask + ', денег не берёт</span>' :
-        '<span class="dim">Продаёт ' + all.length + ' шт., обычно за ' + usual + '. Можно отдать своё в обмен</span>') + (G.day >= 3 && lupaTargets().length ? '<button class="px lpBtn" id="bLupa">Проверить лупой' + (LAY.pc ? '<kbd>L</kbd>' : '') + '</button>' : '') +
+        '<span class="dim">Продаёт ' + all.length + ' шт., обычно за ' + usual + '. Можно отдать своё в обмен</span>') + (G.day >= 3 && lupaTargets().length ? '<button class="px lpBtn" id="bLupa">' + (lupaTargets().every(i => !CHK[i.id].tool) ? 'Проверить лупой' : 'Проверить') + (LAY.pc ? '<kbd>L</kbd>' : '') + '</button>' : '') +
       '<span class="budget"><span class="dim">' + (c.barter ? (personOf(c) && personOf(c).lash ? 'Её вещь' : 'Его вещь') : 'Просит') + '</span><span class="num">' + ask + '</span></span>' +
       (di.own && di.own.length ? '<span class="dim" style="width:100%">Твоё в обмен идёт за ' + di.val + ' (80% цены)' + (di.sum ? ', доплатить ' + di.sum : '') + '.</span>' : '');
   } else {
