@@ -4067,12 +4067,17 @@ const RECIPES = {
   fakesilver: {name: 'Фальшивое серебро', need: {scrap: 1, silverscrap: 1}, out: ['fakesilver', 3], side: 'незаконно, улики +10', req: 'forge', ev: 10},
   faketoken: {name: 'Фальшивые жетоны', need: {scrap: 1}, out: ['token', 4], side: 'незаконно, улики +5', req: 'forge', ev: 5, fake: 1},
   blankpass: {name: 'Пустая подорожная', need: {inkset: 1, fakeseal: 1}, out: ['blankpass', 2], side: 'незаконно'},
+  up_water: {name: 'Вода через уголь', need: {water: 2, ash: 1}, out: ['water', 2], qt: 2, side: 'честно'},
+  up_tobacco: {name: 'Выдержка табака', need: {tobacco: 2}, out: ['tobacco', 2], qt: 2, side: 'честно', night: 1},
+  up_potion: {name: 'Крепкое зелье', need: {potion: 1, palemush: 1}, out: ['potion', 1], qt: 2, side: 'честно', req: 'cube'},
+  up_bread: {name: 'Караваи с изюмом', need: {groats: 1, honey: 1}, out: ['bread', 5], qt: 2, side: 'честно'},
+  up_wine: {name: 'Выдержка вина', need: {wine: 1}, out: ['wine', 1], qt: 2, side: 'честно', req: 'cube', night: 1},
   relabel: {name: 'Перемаркировка табака', need: {tobacco: 1}, keep: 'fakeseal', relabel: 1, out: ['tobacco', 1], side: 'серо: покупатель с лупой поймает, Холм минус 10'}
 };
 const BENCH_REQ = {cube: 'перегонный куб', forge: 'горн'};
-function recipeStock(R, stock) { return R.relabel ? stock.filter(i => i.id !== 'tobacco' || i.fakeKnown) : stock; }   // перемаркировка берёт только уличённую подделку
+function recipeStock(R, stock) { return R.relabel ? stock.filter(i => i.id !== 'tobacco' || i.fakeKnown) : R.qt != null ? stock.filter(i => i.id !== R.out[0] || (qtOf(i) < R.qt && !i.fakeKnown && !i.stale)) : stock; }   // перемаркировка берёт только уличённую подделку
 function recipeOk(R, stock) { return haveFor(R.need, recipeStock(R, stock)) && !(R.keep && !stock.some(i => i.id === R.keep)) && !(R.req && !(G.tools && G.tools[R.req])); }
-function mkCraft(R, B) { const it = mkItem(R.out[0]); if (R.relabel && B && B.chk) { it.chk = B.chk; return it; } if (R.fake) { it.chk = genChk(R.out[0], rng(G.uid * 7 + G.day), 1, G.day); } return it; }
+function mkCraft(R, B, k) { const it = mkItem(R.out[0]); if (R.qt != null) { it.qt = R.qt; const pr = B && B.props && B.props[k]; if (pr) Object.assign(it, pr); return it; } if (R.relabel && B && B.chk) { it.chk = B.chk; return it; } if (R.fake) { it.chk = genChk(R.out[0], rng(G.uid * 7 + G.day), 1, G.day); } return it; }
 const STOVE = {
   brew: {name: 'Бодрящий отвар', need: {mint: 1}, out: ['brew', 2]},
   kvass: {name: 'Квас', need: {bread: 1}, out: ['kvass', 2]}
@@ -5045,7 +5050,7 @@ function resolveBarter(c) {
 }
 function barterVal(it) { return Math.floor(priceIt(it) * BARTER_VALUE); }
 // цена экземпляра: зачерствевшая еда вдвое дешевле (лор 6, пометка портится)
-function priceIt(it) { const p = Math.round(ITEMS[it.id].price * newsMul(it.id)); return it && it.fakeKnown ? Math.max(1, Math.round(p * fvOf(it.id))) : it && it.stale ? Math.max(1, Math.round(p / 2)) : p; }
+function priceIt(it) { const p = Math.max(1, Math.round(ITEMS[it.id].price * newsMul(it.id) * qk(it))); return it && it.fakeKnown ? Math.max(1, Math.round(p * fvOf(it.id))) : it && it.stale ? Math.max(1, Math.round(p / 2)) : p; }
 // подсказка к вещи: имя, цена, описание и пометки словами
 function catSelect() {
   const have = new Set(); for (const it of G.grids.main.items) { if (!it.box) have.add(ITEMS[it.id].cat); else it.box.items.forEach(b => have.add(ITEMS[b.id].cat)); }
@@ -5059,7 +5064,8 @@ function itemInfo(it) {
   if (d.fake) tags.push('Бывает подделкой'); if (d.hot) tags.push('Часто краденое'); if (d.contra) tags.push('Контрабанда'); if (d.broken) tags.push('Ломаное, в мастерской чинится'); if (d.wsp) tags.push('Нашёптанные скупают');
   if (CHK[it.id]) { const i0 = tags.indexOf('Бывает подделкой'); if (i0 >= 0) tags.splice(i0, 1); tags.unshift(it.fakeKnown ? fakeW(it.id, 1) + ', ты сам нашёл' : it.checked ? 'Проверено, похоже на настоящее' : 'Проверяется: ' + TOOL_N[CHK[it.id].tool || 'lupa'].toLowerCase()); }
   if (it.stolen && !it.secret) tags.unshift(it.heat ? 'Краденое, жар ' + it.heat + '%: стражник узнает с таким шансом' : 'Краденое, но уже остыло');
-  return d.name + ', ' + priceIt(it) + (it.stale || it.fakeKnown ? ' (было ' + d.price + ')' : '') + '. ' + d.d + (tags.length ? ' ' + tags.join('. ') + '.' : '');
+  if (QUAL[it.id]) tags.unshift('Качество ' + QUAL_W[qtOf(it)] + (qtOf(it) < 2 ? ', в мастерской можно улучшить' : '') + (qtOf(it) === 0 ? ', Холм такое не берёт' : ''));
+  return qName(it) + ', ' + priceIt(it) + (it.stale || it.fakeKnown ? ' (было ' + Math.round(d.price * qk(it)) + ')' : '') + '. ' + qDesc(it) + (tags.length ? ' ' + tags.join('. ') + '.' : '');
 }
 // порча: утром каждая скоропортящаяся вещь стареет на день, считая с дня, когда попала к тебе
 function spoilTick(nextDay) {
@@ -5231,7 +5237,7 @@ function renderScene(t) {
   // витрина: что лежит в её сетке 2x3, то и стоит на трёх полках шкафа, с ценником
   const shelfY = [52, 76, 100];
   for (const it of (G.flags.vitr ? G.grids.vitr.items : [])) {
-    const art = itemArt(it.id, it.r), X = 8 + it.x * CELL, Y = shelfY[Math.floor(it.y / SUB)] - art.height;
+    const art = itemArt(it.id, it.r, it.qt), X = 8 + it.x * CELL, Y = shelfY[Math.floor(it.y / SUB)] - art.height;
     lctx.drawImage(art, X, Y); castShadow(shadowMask, W, H, {w: art.width, h: art.height, rows: Array(art.height).fill('x'.repeat(art.width))}, X + 1, Y + 1);
   }
   if (G.flags.vitr) shelfY.forEach((y, row) => {
@@ -5651,7 +5657,7 @@ function hrBell() {   // колокольчик 28x30, качается цели
 function R2(ramp, v) { return ramp[Math.max(0, Math.min(ramp.length - 1, Math.round(v * (ramp.length - 1))))]; }
 // передний план в 180x160: вещи на полках, на прилавке, цифры счётчика и надписи плаката, поверх комнаты
 function hrForeground(fx, t) {
-  for (const it of (G.flags.vitr ? G.grids.vitr.items : [])) { const art = itemArt(it.id, it.r), shelfY = [52, 76, 100]; fx.drawImage(art, 8 + it.x * CELL, shelfY[Math.floor(it.y / SUB)] - art.height); }
+  for (const it of (G.flags.vitr ? G.grids.vitr.items : [])) { const art = itemArt(it.id, it.r, it.qt), shelfY = [52, 76, 100]; fx.drawImage(art, 8 + it.x * CELL, shelfY[Math.floor(it.y / SUB)] - art.height); }
   if (G.flags.vitr) [52, 76, 100].forEach((y, row) => {
     const items = G.grids.vitr.items.filter(i => Math.floor(i.y / SUB) === row && !ITEMS[i.id].sign); if (!items.length) return;
     const pr = String(items.reduce((s, i) => s + priceIt(i), 0));
@@ -6746,7 +6752,11 @@ function setupCustomer(c) {
     while (!p && bag.h < 4 * SUB) { bag.h += SUB; p = firstFit(bag, it); }
     if (p) { Object.assign(it, p); bag.items.push(it); }
   };
-  if (c.kind === 'sell') for (const o of c.lot) put(Object.assign({u: G.uid++, id: o.id, x: 0, y: 0, r: 0, offer: o.price}, o.stolen ? {stolen: true, heat: o.heat} : {}, CHK[o.id] ? {chk: genChk(o.id, rng((c.seed || 7) * 53 + G.uid * 7), G.day >= 3 && !c.honest ? 0.35 : 0, G.day)} : {}, markProps(o, c)));
+  if (c.kind === 'sell') for (const o of c.lot) { if (QUAL[o.id] && o.qt == null) { o.qt = rollQt(o.id, rng((c.seed | 0) * 13 + c.lot.indexOf(o) * 7 + 3)); o.price = Math.max(1, Math.round(o.price * QUAL[o.id].k[o.qt])); } }
+  if (c.kind === 'sell' && !G.lessons.qual && !c.tut && c.lot.some(o => QUAL[o.id] && o.qt !== 1)) { G.lessons.qual = true; const o = c.lot.find(x => QUAL[x.id] && x.qt !== 1);
+    if (!G.notes.some(n => n.id === 'qual')) G.notes.push({id: 'qual', title: 'День ' + G.day + '. Качество товара', text: 'У воды, табака, зелья, хлеба и вина три ступени: плохое, обычное, лучшее. Плохое тусклое, мутное, в пятнах, стоит вдвое дешевле, и Холм его не берёт. Лучшее яркое, с бликом и сургучной меткой, стоит в полтора-два раза дороже. Поднять ступень можно на верстаке: вода через уголь, выдержка табака и вина, крепкое зелье, караваи с изюмом.'});
+    setTimeout(() => toast('Наставник: глянь, ' + QUAL[o.id].n[o.qt].toLowerCase() + '. ' + (o.qt === 0 ? 'Плохое видно сразу: тусклое и в пятнах. Бери только задёшево, Холм такое не купит.' : 'Лучшее видно сразу: блестит и с сургучной меткой. Стоит дороже, Холм за него заплатит.') + ' Подробнее в Заметках.', 5200), 900); }
+  if (c.kind === 'sell') for (const o of c.lot) put(Object.assign({u: G.uid++, id: o.id, x: 0, y: 0, r: 0, offer: o.price}, QUAL[o.id] ? {qt: o.qt} : {}, o.stolen ? {stolen: true, heat: o.heat} : {}, CHK[o.id] ? {chk: genChk(o.id, rng((c.seed || 7) * 53 + G.uid * 7), G.day >= 3 && !c.honest ? 0.35 : 0, G.day)} : {}, markProps(o, c)));
   else if (!c.tut) {   // у покупателя в мешке уже что-то своё, места меньше
     const r = rng((c.seed || 7) * 31), n = Math.floor(r() * 3), pool = CARRY[c.faction] || ['bread'];
     for (let i = 0; i < n; i++) { const it = {u: G.uid++, id: pool[Math.floor(r() * pool.length)], x: 0, y: 0, r: 0, theirs: true}; const p = firstFit(bag, it); if (p) { Object.assign(it, p); bag.items.push(it); } }
@@ -6855,10 +6865,10 @@ function dealInfo() {
     return {ok: offers.length > 0 && G.coins >= pay && room && bagOk && !wrong && !(c.barter && (!own.length || pay)), label, sum: pay, val, own, why};
   }
   const own = G.counter.items.filter(i => !i.offer), sum = Math.ceil(own.reduce((s, it) => s + priceIt(it), 0) * (1 + (c.hag || 0)));
-  const bad = own.some(it => c.wantId ? it.id !== c.wantId : !c.wants.includes(ITEMS[it.id].cat));
+  const bad = own.some(it => c.wantId ? it.id !== c.wantId : !c.wants.includes(ITEMS[it.id].cat)), poor = c.faction === 'holm' && own.some(it => QUAL[it.id] && qtOf(it) === 0);
   const room = own.length && fitsBag(own);
-  return {ok: own.length > 0 && !bad && sum <= c.budget && room, label: 'Продать', sum, bad, over: sum > c.budget,
-    why: !own.length ? 'Выложи товар на прилавок.' : bad ? 'Это ему не интересно.' : sum > c.budget ? 'Дорого. У него столько нет.' : 'Не влезет к нему в мешок.'};
+  return {ok: own.length > 0 && !bad && !poor && sum <= c.budget && room, label: 'Продать', sum, bad: bad || poor, over: sum > c.budget,
+    why: !own.length ? 'Выложи товар на прилавок.' : bad ? 'Это ему не интересно.' : poor ? 'С Холма плохое не берут: ' + own.filter(it => QUAL[it.id] && qtOf(it) === 0).map(it => qName(it).toLowerCase()).join(', ') + '.' : sum > c.budget ? 'Дорого. У него столько нет.' : 'Не влезет к нему в мешок.'};
 }
 /* ---------- торг одной попыткой (требования 3.5, этап 7) ---------- */
 const HAG_P = [0.1, 0.25, 0.5], HAG_BASE = {0.1: 0.85, 0.25: 0.6, 0.5: 0.3};
@@ -7240,7 +7250,7 @@ function orderGen() {   // утром, с 3-го дня: если открыты
   G.orders.push({u: G.uid++, f, id, n, due: G.day + 2 + Math.floor(r() * 2), pay: Math.round(ITEMS[id].price * n * mk), mk, rep: 4});
 }
 function orderHave(o) {   // годные вещи: не испорченные, не уличённые подделки, не чужие
-  const out = [], ok = it => it.id === o.id && !it.stale && !it.fakeKnown && !it.theirs && !it.offer;
+  const out = [], ok = it => it.id === o.id && !it.stale && !it.fakeKnown && !it.theirs && !it.offer && qtOf(it) >= 1;
   for (const [, gr] of gridList()) for (const it of gr.items) if (ok(it)) out.push([gr.items, it]);
   for (const it of G.tray) if (ok(it)) out.push([G.tray, it]);
   return out;
@@ -7265,6 +7275,33 @@ function ordersHtml() {
   const L = (G.orders || []).filter(o => !o.done && !o.fail); if (!L.length) return '';
   return '<div class="news"><b>ЗАКАЗЫ</b>' + L.map(o => { const h = orderHave(o).length, left = o.due - G.day;
     return '<div class="aucLot"><span class="ic" data-ic="' + o.id + '"></span><span class="tx"><b>' + ORDER_WHO[o.f] + ' ' + ORDER_WHY[o.f] + ': ' + ITEMS[o.id].name.toLowerCase() + ', ' + o.n + ' шт.</b><br><span class="dim">до ' + o.due + '-го дня' + (left <= 0 ? ', последний срок сегодня' : left === 1 ? ', остался день' : '') + '. Заплатят ' + o.pay + ' (в лавке ' + ITEMS[o.id].price * o.n + ') и ' + FACTIONS[o.f].name + ' плюс ' + o.rep + '. Есть ' + h + ' из ' + o.n + '.</span></span><button class="px" data-order="' + o.u + '"' + (h < o.n ? ' disabled' : '') + '>Сдать</button></div>'; }).join('') + '</div>';
+}
+/* ---------- качество товаров (этап 11а, требования 3.22): три ступени у воды, табака, зелья, хлеба и вина ---------- */
+const QUAL = {
+  water: {n: ['Мутная вода', 'Очищенная вода', 'Вода через уголь'], k: [0.5, 1, 1.7], liq: [150, 120, 70], d: ['Речная вода в кувшине, на дне муть. Кипятить бы.', 'Кувшин кипячёной воды. Ветлу пить нельзя.', 'Вода через уголь и песок, прозрачная до дна. Холм пьёт только такую.']},
+  tobacco: {n: ['Сырой табак-самосад', 'Трубочный табак гильдейский', 'Выдержанный гильдейский табак'], k: [0.55, 1, 1.6], d: ['Самосад в тряпице, листья сырые и пахнут сеном.', null, 'Пачка с двойной печатью гильдии, табак пролежал зиму в погребе.']},
+  potion: {n: ['Слабое зелье', 'Целебное зелье', 'Крепкое зелье'], k: [0.6, 1, 1.7], liq: [110, 0, 0], d: ['Бурая жидкость, сургуч сколот. Помогает через раз.', null, 'Густое алое зелье, сургуч с золотой нитью. Ставит на ноги за ночь.']},
+  bread: {n: ['Чёрствый каравай', 'Ржаной каравай', 'Каравай с изюмом'], k: [0.5, 1, 2.5], d: ['Вчерашний, корка как камень. Размачивать в квасе.', null, 'Сдобный, с изюмом и мёдом. Такой несут на Холм к праздникам.']},
+  wine: {n: ['Кислое вино', 'Сорочинское вино', 'Выдержанное сорочинское'], k: [0.6, 1, 1.7], d: ['Скисло в бочке. Пьют те, кому всё равно.', null, 'Пролежало в погребе три года, пробка в воске.']}
+};
+const QUAL_W = ['плохое', 'обычное', 'лучшее'];
+function qtOf(it) { return it && QUAL[it.id] && it.qt != null ? it.qt : 1; }
+function qk(it) { return QUAL[it.id] ? QUAL[it.id].k[qtOf(it)] : 1; }
+function qDesc(it) { const Q = QUAL[it.id]; return Q && Q.d && Q.d[qtOf(it)] || ITEMS[it.id].d; }
+function qName(it) { return QUAL[it.id] ? QUAL[it.id].n[qtOf(it)] : ITEMS[it.id].name; }
+function rollQt(id, r) { if (!QUAL[id]) return undefined; const x = r(); return x < 0.28 ? 0 : x < 0.88 ? 1 : 2; }
+// как ступень выглядит: плохое тусклое, мутное, в пятнах; лучшее яркое, с бликом и сургучной меткой
+function qualPaint(c, id, qt) {
+  const x = c.getContext('2d'), d = x.getImageData(0, 0, c.width, c.height), a = d.data, Q = QUAL[id], rr = rng(id.length * 131 + qt * 17);
+  let minX = c.width, minY = c.height, maxX = 0, maxY = 0;
+  for (let y = 0; y < c.height; y++) for (let xx = 0; xx < c.width; xx++) { const i = (y * c.width + xx) * 4; if (a[i + 3] < 200) continue; minX = Math.min(minX, xx); maxX = Math.max(maxX, xx); minY = Math.min(minY, y); maxY = Math.max(maxY, y);
+    if (qt === 0) { const g = (a[i] + a[i + 1] + a[i + 2]) / 3; const t = Q.liq ? [Q.liq[0], 0.75 * Q.liq[0], 0.4 * Q.liq[0]] : [g * 0.9, g * 0.82, g * 0.7]; a[i] = a[i] * 0.45 + t[0] * 0.4; a[i + 1] = a[i + 1] * 0.45 + t[1] * 0.4; a[i + 2] = a[i + 2] * 0.45 + t[2] * 0.4; }
+    else { a[i] = Math.min(255, a[i] * 1.12 + 10); a[i + 1] = Math.min(255, a[i + 1] * 1.1 + 8); a[i + 2] = Math.min(255, a[i + 2] * 1.06 + 4); } }
+  const put = (X, Y, col) => { if (X < 0 || Y < 0 || X >= c.width || Y >= c.height) return; const j = (Y * c.width + X) * 4; a[j] = col[0]; a[j + 1] = col[1]; a[j + 2] = col[2]; a[j + 3] = 255; };
+  const solid = (X, Y) => a[(Y * c.width + X) * 4 + 3] > 200;
+  if (qt === 0) for (let n = 0; n < 6; n++) { const X = minX + 1 + Math.floor(rr() * Math.max(1, maxX - minX - 1)), Y = minY + 1 + Math.floor(rr() * Math.max(1, maxY - minY - 1)); if (solid(X, Y)) put(X, Y, [52, 40, 30]); }
+  if (qt === 2) { const sx = maxX - 3, sy = maxY - 3; [[0, 0], [1, 0], [2, 0], [0, 1], [1, 1], [2, 1], [1, 2]].forEach(([u, v]) => put(sx + u, sy + v, [156, 47, 42])); put(sx + 1, sy, [244, 194, 90]); put(minX + 2, minY + 2, [255, 250, 220]); put(minX + 3, minY + 3, [255, 236, 180]); }
+  x.putImageData(d, 0, 0); return c;
 }
 function heatNow() { let m = 0; for (const [g, gr] of allGrids()) if (g !== 'cust') for (const it of gr.items) { if (it.stolen && !it.theirs && !it.offer) m = Math.max(m, it.heat || 0); } G.tray.forEach(it => { if (it.stolen) m = Math.max(m, it.heat || 0); }); return m; }
 /* ---------- лупа и подделки (этап 8, требования 3.6 и 3.32, лор 6.1) ---------- */
@@ -7864,16 +7901,18 @@ function benchWork(rid) {
   const night = G.phase === 'night', N = G.night;
   if (night ? !(N && N.at === 'shop' && N.inside) : !(G.phase === 'day' || G.phase === 'evening')) { toast('Верстак стоит в лавке.'); return false; }
   if (!night && G.cust) { toast('У окна человек. Сначала отпусти или обслужи.'); return false; }
+  if (!night && R.night) { toast(R.name + ' идёт только до утра: поставь на ночь.'); return false; }
   const two = G.tools && G.tools.bench2;
   if (night && G.bench && (!two || G.benchB)) { toast(two ? 'Оба верстака заняты до утра.' : 'На верстаке уже работа до утра.'); return false; }
   if (R.req && !(G.tools && G.tools[R.req])) { toast('Для этого нужен ' + BENCH_REQ[R.req] + '. Его делает Гордей.'); return false; }
   const stock = shopStock(); if (R.keep && !stock.some(i => i.id === R.keep)) { toast('Нужна ' + ITEMS[R.keep].name.toLowerCase() + ': она не тратится, но должна быть под рукой.', 3000); return false; }
   if (!haveFor(R.need, recipeStock(R, stock))) { toast(R.relabel ? 'Нужен табак, уже уличённый как подделка: его и перемаркируют.' : 'Не хватает сырья.', 3000); return false; }
   const B = {}; if (R.relabel) { const t = recipeStock(R, stock).find(i => i.id === 'tobacco'); B.chk = t.chk; }
+  if (R.qt != null && R.need[R.out[0]]) B.props = recipeStock(R, stock).filter(i => i.id === R.out[0]).slice(0, R.need[R.out[0]]).map(i => { const o = {}; ['chk', 'stolen', 'heat', 'secret', 'mark'].forEach(k => { if (i[k] != null) o[k] = i[k]; }); return o; });   // улучшение не отмывает подделку и краденое
   takeFor(R.need, recipeStock(R, stock));
   if (R.ev) crime(R.ev);
   if (night) { if (G.bench) G.benchB = Object.assign({id: rid}, B); else G.bench = Object.assign({id: rid}, B); toast(R.name + ': работа поставлена, к утру будет готово.'); tone([180, 240], 0.3, 0.05, 'square'); return 'bench'; }
-  let tray = 0; for (let k = 0; k < R.out[1]; k++) { const it = mkCraft(R, B), w = autoStore(it); if (w === 'tray') tray++; if (!w) { G.tray.push(it); tray++; } }
+  let tray = 0; for (let k = 0; k < R.out[1]; k++) { const it = mkCraft(R, B, k), w = autoStore(it); if (w === 'tray') tray++; if (!w) { G.tray.push(it); tray++; } }
   G.clock = Math.min(20 * 60, G.clock + 60 - 15 * sk('hands'));
   toast(R.name + ': готово, ' + R.out[1] + ' шт. Ушло ' + (60 - 15 * sk('hands')) + ' мин.' + (tray ? ' В лотке: ' + tray + '.' : ''), 2600); tone([180, 240, 320], 0.3, 0.05, 'square');
   if (G.phase === 'day' && G.clock >= 19 * 60 + 30 && !G.cust) { G.queue = []; toEvening(); }
@@ -7890,7 +7929,7 @@ function stoveWork(rid) {
 // во сне: работа верстака ложится на склад лавки, горшок с печи в погреб
 function finishCrafts() {
   const made = [];
-  for (const BB of [G.bench, G.benchB]) if (BB && RECIPES[BB.id]) { const R = RECIPES[BB.id]; G.st = G.st || {}; G.st.craft = (G.st.craft || 0) + R.out[1]; let tray = 0; for (let k = 0; k < R.out[1]; k++) { const it = mkCraft(R, BB); const w = autoStore(it); if (w === 'tray') tray++; if (!w) G.tray.push(it); } made.push('верстак: ' + R.name.toLowerCase() + ', ' + R.out[1] + ' шт.' + (tray ? ' (в лотке ' + tray + ')' : '')); }
+  for (const BB of [G.bench, G.benchB]) if (BB && RECIPES[BB.id]) { const R = RECIPES[BB.id]; G.st = G.st || {}; G.st.craft = (G.st.craft || 0) + R.out[1]; let tray = 0; for (let k = 0; k < R.out[1]; k++) { const it = mkCraft(R, BB, k); const w = autoStore(it); if (w === 'tray') tray++; if (!w) G.tray.push(it); } made.push('верстак: ' + R.name.toLowerCase() + ', ' + R.out[1] + ' шт.' + (tray ? ' (в лотке ' + tray + ')' : '')); }
   G.bench = null; G.benchB = null;
   const h = homeState();
   if (h.cook) { const R = STOVE[h.cook]; for (let k = 0; k < R.out[1]; k++) { const it = mkItem(R.out[0]); const p = firstFit(h.cellar, it); if (p) { Object.assign(it, p); h.cellar.items.push(it); } else if (!autoStore(it)) G.tray.push(it); } made.push('печь: ' + R.name.toLowerCase() + ', ' + R.out[1] + ' шт.'); h.cook = null; }
@@ -7900,7 +7939,7 @@ function finishCrafts() {
 function recipeRow(key, R, stock, btn) {
   const ok = recipeOk(R, stock); stock = recipeStock(R, stock);
   const need = Object.keys(R.need).map(id => { const have = stock.filter(i => i.id === id).length; return '<span' + (have >= R.need[id] ? '' : ' class="late"') + '>' + ITEMS[id].name.toLowerCase() + ' ' + have + '/' + R.need[id] + '</span>'; }).join(', ');
-  return '<div class="sh"><span class="ic" data-ic="' + R.out[0] + '"></span><span class="tx"><b>' + R.name + '</b>' + (R.side && R.side !== 'честно' ? ' <span class="late">' + R.side + '</span>' : '') + '<br><span class="dim">' + (R.req ? '<span' + (G.tools && G.tools[R.req] ? '' : ' class="late"') + '>' + BENCH_REQ[R.req] + '</span>' + (Object.keys(R.need).length ? ', ' : '') : '') + (Object.keys(R.need).length ? '' : 'сырья не нужно, только огонь') + (R.keep ? '<span' + (shopStock().some(i => i.id === R.keep) ? '' : ' class="late"') + '>' + ITEMS[R.keep].name.toLowerCase() + ' (не тратится)</span>, ' : '') + (R.relabel ? 'уличённый ' : '') + need + '. Выйдет: ' + ITEMS[R.out[0]].name.toLowerCase() + ', ' + R.out[1] + ' шт.</span></span>' + btn(key, ok) + '</div>';
+  return '<div class="sh"><span class="ic" data-ic="' + R.out[0] + '"></span><span class="tx"><b>' + R.name + '</b>' + (R.side && R.side !== 'честно' ? ' <span class="late">' + R.side + '</span>' : '') + '<br><span class="dim">' + (R.req ? '<span' + (G.tools && G.tools[R.req] ? '' : ' class="late"') + '>' + BENCH_REQ[R.req] + '</span>' + (Object.keys(R.need).length ? ', ' : '') : '') + (Object.keys(R.need).length ? '' : 'сырья не нужно, только огонь') + (R.keep ? '<span' + (shopStock().some(i => i.id === R.keep) ? '' : ' class="late"') + '>' + ITEMS[R.keep].name.toLowerCase() + ' (не тратится)</span>, ' : '') + (R.relabel ? 'уличённый ' : '') + need + '. Выйдет: ' + (R.qt != null && QUAL[R.out[0]] ? QUAL[R.out[0]].n[R.qt] : ITEMS[R.out[0]].name).toLowerCase() + ', ' + R.out[1] + ' шт.' + (R.night ? ' Только на ночь.' : '') + '</span></span>' + btn(key, ok) + '</div>';
 }
 function sceneMode() {
   if (G.phase !== 'night' || !G.night) return 'shop';
@@ -8133,7 +8172,7 @@ function renderCustomer() {
   }
   $('cInfo').dataset.ap = '';
   if (c.kind === 'sell') {
-    const all = G.counter.items.filter(i => i.offer).concat(c.bagGrid.items.filter(i => i.offer)), usual = all.reduce((t, i) => t + ITEMS[i.id].price, 0), ask = all.reduce((t, i) => t + (i.offer || 0), 0);
+    const all = G.counter.items.filter(i => i.offer).concat(c.bagGrid.items.filter(i => i.offer)), usual = all.reduce((t, i) => t + priceIt(i), 0), ask = all.reduce((t, i) => t + (i.offer || 0), 0);
     const di = dealInfo();
     $('cInfo').innerHTML = (c.barter ? '<span class="dim">Взамен хочет:</span>' + c.wants.map(w => '<span class="chip">' + CATS[w] + '</span>').join('') + '<span class="dim">не дешевле ' + ask + ', денег не берёт</span>' :
         '<span class="dim">Продаёт ' + all.length + ' шт., обычно за ' + usual + '. Можно отдать своё в обмен</span>') + (G.day >= 3 && lupaTargets().length ? '<button class="px lpBtn" id="bLupa">' + (lupaTargets().every(i => CHK[i.id] && !CHK[i.id].tool) ? 'Проверить лупой' : 'Проверить') + (LAY.pc ? '<kbd>L</kbd>' : '') + '</button>' : '') +
@@ -8557,7 +8596,8 @@ function fitArt(art, mw, mh) {
   const c = document.createElement('canvas'); c.width = Math.ceil(art.width / 2); c.height = Math.ceil(art.height / 2);
   const x = c.getContext('2d'); x.imageSmoothingEnabled = false; x.drawImage(art, 0, 0, c.width, c.height); return c;
 }
-function itemArt(id, r) {
+function itemArt(id, r, qt) {
+  if (qt != null && qt !== 1 && QUAL[id]) { const kq = id + '|' + (r ? 1 : 0) + '|q' + qt; let cq = ART_CACHE.get(kq); if (cq) return cq; const src = itemArt(id, r); cq = document.createElement('canvas'); cq.width = src.width; cq.height = src.height; cq.getContext('2d').drawImage(src, 0, 0); qualPaint(cq, id, qt); ART_CACHE.set(kq, cq); return cq; }
   const key = id + '|' + (r ? 1 : 0);
   let c = ART_CACHE.get(key); if (c) return c;
   const d = ITEMS[id], sp = SP[d.sp], f = foot(d), BW = f[0] * CELL, BH = f[1] * CELL, w = r ? BH : BW, h = r ? BW : BH;
@@ -8611,7 +8651,7 @@ function gridEl(g, gr, look, k) {
     d.className = 'tile gi' + (it.theirs ? ' theirs' : '') + (it.offer ? ' offer' : '') + (it.box ? ' boxi' : '') + (openBox === it.u ? ' opened' : '') + (it.stale ? ' stale' : '') + (it.stolen && it.heat && !it.secret ? ' hotI' : '') + (it.offer && !it.checked && ((CHK[it.id] && haveTool(it.id)) || (it.mark && G.tools && G.tools.eye)) ? ' chkI' : '') + (it.fakeKnown ? ' fakeI' : '') + (stockCat && ['main', 'box', 'hidden'].includes(look) && !it.box && ITEMS[it.id].cat !== stockCat ? ' fdim' : '');
     d.dataset.u = it.u; d.dataset.id = it.id;
     d.style.left = it.x * cell + 'px'; d.style.top = it.y * cell + 'px'; d.style.width = w * cell + 'px'; d.style.height = h * cell + 'px';
-    d.appendChild(scaled(itemArt(it.id, it.r), k));
+    d.appendChild(scaled(itemArt(it.id, it.r, it.qt), k));
     const pr = it.offer || priceIt(it);
     if (!it.theirs) d.insertAdjacentHTML('beforeend', '<span class="pr">' + pr + '</span>');
     if (it.box) d.insertAdjacentHTML('beforeend', '<span class="bx">' + (it.box.items.length ? it.box.items.length : '') + (it.box.hidden ? ' тайно' : '') + '</span>');
@@ -8631,7 +8671,7 @@ function trayEl(k) {
   const el = document.createElement('div'); el.className = 'tray';
   G.tray.forEach(it => {
     const d = document.createElement('div'); d.className = 'tile gi trayi'; d.dataset.u = it.u; d.dataset.id = it.id;
-    const art = itemArt(it.id, it.r), kk = Math.max(1, Math.min(k, Math.floor(16 * k / Math.max(art.width, art.height))));
+    const art = itemArt(it.id, it.r, it.qt), kk = Math.max(1, Math.min(k, Math.floor(16 * k / Math.max(art.width, art.height))));
     d.appendChild(scaled(art, kk)); d.insertAdjacentHTML('beforeend', '<span class="pr">' + priceIt(it) + '</span>'); if (it.stale) d.classList.add('stale');
     d.title = ITEMS[it.id].name; bindDrag(d); el.appendChild(d);
   });
@@ -8661,7 +8701,7 @@ function dragDims(g) {   // на витрину вещь ложится сама
   return [r, ...fwh(d, r)];
 }
 function setGhost() {
-  const g = $('ghost'), k = cellK(), art = itemArt(drag.id, drag.r), cv = scaled(art, k);
+  const g = $('ghost'), k = cellK(), art = itemArt(drag.id, drag.r, drag.qt), cv = scaled(art, k);
   g.width = cv.width; g.height = cv.height; g.style.width = cv.style.width; g.style.height = cv.style.height;
   const c = g.getContext('2d'); c.imageSmoothingEnabled = false; c.clearRect(0, 0, g.width, g.height); c.drawImage(cv, 0, 0);
   drag.gw = art.width * k; drag.gh = art.height * k; drag.cellPx = CELL * k;
@@ -8699,7 +8739,7 @@ function bindDrag(el) {
     if (drag && drag.moved) { drag.r ^= 1; setGhost(); return; }   // второй палец поворачивает
     e.preventDefault();
     const u = +el.dataset.u, f = findAny(u); if (!f) return;
-    drag = {el, u, id: f.it.id, r: f.it.r || 0, x0: e.clientX, y0: e.clientY, moved: false, touch: e.pointerType === 'touch', pid: e.pointerId};
+    drag = {el, u, id: f.it.id, qt: f.it.qt, r: f.it.r || 0, x0: e.clientX, y0: e.clientY, moved: false, touch: e.pointerType === 'touch', pid: e.pointerId};
     try { el.setPointerCapture(e.pointerId); } catch (_) {}
   });
   el.addEventListener('pointermove', e => {
