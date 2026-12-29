@@ -4268,6 +4268,334 @@ const ART2 = (function () {
   return out;
 })();
 for (const id in ART2) if (ITEMS[id]) { SP[ART2[id].name] = ART2[id]; ITEMS[id].sp = ART2[id].name; ITEMS[id].art2 = true; }
+// этап 6: остальные товары каталога (лор 6). Помощники рисования: свет сверху слева, рампы [тень, основа, свет, блик]
+const RP = {wood: ['w', 'W', 'o', 'O'], pine: ['W', 'o', 'O', 'h'], copper: ['c', 'C', 'k', 'y'], gold: ['O', 'h', 'y', 'Y'], steel: ['q', 'b', 'B', 't'], iron: ['1', 'q', 'Q', 't'], stone: ['2', 'q', 'Q', 'x'],
+  parch: ['O', 'h', 'H', 'x'], red: ['r', 'R', 'p', 'k'], gglass: ['g', 'G', 'l', 'L'], burlap: ['u', 'O', 'h', 'H'], cherry: ['v', 'i', 'R', 'p'], purple: ['v', 'V', 'V', 'Q'], white: ['q', 'Q', 't', 'x'],
+  river: ['n', 'j', 'b', 'B'], skin: ['d', 's', 'S', 'a'], clay: ['w', 'c', 'C', 'k'], moss: ['g', 'G', 'l', 'L'], navy: ['n', 'N', 'b', 'B'], silver: ['q', 'Q', 't', 'x'], dark: ['0', '1', '2', 'q'], fur: ['c', 'C', 'k', 'H']};
+function shade(r, t) { return r[Math.max(0, Math.min(3, t))]; }
+function boxR(set, x0, y0, x1, y1, r, top) {   // брусок со светом слева и сверху
+  for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) set(x, y, y === y0 && top !== false ? r[3] : x === x0 ? r[2] : x === x1 || y === y1 ? r[0] : r[1]);
+}
+function ellR(set, cx, cy, rx, ry, r, flat) {   // эллипс с объёмом
+  for (let y = Math.floor(cy - ry); y <= Math.ceil(cy + ry); y++) for (let x = Math.floor(cx - rx); x <= Math.ceil(cx + rx); x++) {
+    const dx = (x - cx) / rx, dy = (y - cy) / ry; if (dx * dx + dy * dy > 1) continue;
+    const l = flat ? -dx * 0.9 - dy * 0.3 : -(dx + dy) / 1.42; set(x, y, l > 0.55 ? r[3] : l > 0.1 ? r[2] : l > -0.45 ? r[1] : r[0]);
+  }
+}
+function cylR(set, cx, y0, y1, hw, r) {   // вертикальный цилиндр: свет слева
+  for (let y = y0; y <= y1; y++) for (let x = Math.ceil(cx - hw); x <= Math.floor(cx + hw); x++) { const t = (x - cx) / hw; set(x, y, t < -0.55 ? r[2] : t < 0.35 ? r[1] : r[0]); }
+}
+function bottleR(set, cx, y0, y1, hw, neck, r, liq, cork) {   // бутыль: пробка, горлышко, плечи, жидкость
+  const sh = y0 + neck + 2;
+  for (let y = y0 + 1; y < y0 + neck + 1; y++) { set(cx, y, r[1]); set(cx + 1, y, r[0]); set(cx - 1, y, r[2]); }
+  for (let y = y0 + neck + 1; y <= y1; y++) { const w = y < sh + 1 ? Math.min(hw, 1.5 + (y - y0 - neck) * 1.4) : hw;
+    for (let x = Math.ceil(cx - w); x <= Math.floor(cx + w); x++) { const t = (x - cx) / w; let c = t < -0.5 ? r[2] : t < 0.4 ? r[1] : r[0]; if (liq && y > sh + 1 && Math.abs(t) < 0.8) c = t < -0.3 ? liq[1] : liq[0]; set(x, y, c); } }
+  set(Math.round(cx - hw + 1), sh + 2, r[3]); set(Math.round(cx - hw + 1), sh + 3, r[3]);
+  if (cork) { set(cx, y0, cork); set(cx - 1, y0, cork); set(cx + 1, y0, 'w'); }
+}
+function pouchR(set, cx, y0, y1, hw, r, tie) {   // мешочек, перевязанный у горла
+  const neck = y0 + 3;
+  for (let y = y0; y <= y1; y++) { const w = y < neck ? 1.2 + (neck - y) * 0.6 : y === neck ? 1.5 : Math.min(hw, 2 + (y - neck) * 1.6) - Math.max(0, (y - y1 + 2) * 1.2);
+    for (let x = Math.ceil(cx - w); x <= Math.floor(cx + w); x++) { const t = (x - cx) / Math.max(1, w); set(x, y, t < -0.45 ? r[2] : t < 0.4 ? r[1] : r[0]); } }
+  set(cx - 1, neck, tie || 'C'); set(cx, neck, tie || 'C'); set(cx + 1, neck, tie || 'C'); set(Math.round(cx - hw + 2), neck + 3, r[3]);
+}
+function barrelR(set, x0, y0, x1, y1, r, hoop) {   // бочонок стоя: клёпки и обручи
+  const cx = (x0 + x1) / 2, hw = (x1 - x0) / 2;
+  for (let y = y0; y <= y1; y++) { const k = (y - y0) / (y1 - y0), w = hw - 1 + Math.sin(k * Math.PI) * 1.2;
+    for (let x = Math.ceil(cx - w); x <= Math.floor(cx + w); x++) { const t = (x - cx) / w; let c = t < -0.55 ? r[2] : t < 0.4 ? r[1] : r[0]; if (Math.round(x - cx) % 3 === 0 && Math.abs(t) < 0.8) c = r[0]; set(x, y, c); } }
+  const hy = [y0 + 2, y1 - 2, Math.round((y0 + y1) / 2)].slice(0, y1 - y0 > 12 ? 3 : 2);
+  hy.forEach(y => { const k = (y - y0) / (y1 - y0), w = hw - 1 + Math.sin(k * Math.PI) * 1.2; for (let x = Math.ceil(cx - w); x <= Math.floor(cx + w); x++) set(x, y, x < cx - w / 2 ? (hoop || RP.iron)[2] : (hoop || RP.iron)[1]); });
+  for (let x = Math.ceil(cx - hw + 1); x <= Math.floor(cx + hw - 1); x++) set(x, y0, r[3]);
+}
+function clothR(set, x0, y0, x1, y1, r, fold) {   // сложенная ткань: складки поперёк
+  for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { const f = (y - y0) % (fold || 4); set(x, y, f === 0 ? r[3] : f === (fold || 4) - 1 ? r[0] : x === x0 ? r[2] : x === x1 ? r[0] : r[1]); }
+}
+function coinR(set, cx, cy, r, ramp) { ellR(set, cx, cy, r, r * 0.8, ramp); set(Math.round(cx), Math.round(cy), ramp[0]); }
+function gemR(set, cx, cy, c) { set(cx, cy, c[1]); set(cx + 1, cy, c[0]); set(cx, cy + 1, c[0]); set(cx + 1, cy + 1, c[0]); set(cx, cy, c[2]); }
+const ITEM_PAINT = {
+  // еда
+  salt: [16, 16, set => { pouchR(set, 8, 2, 14, 5.5, RP.burlap, 'r'); for (let x = 5; x < 11; x++) set(x, 1, x % 2 ? 'x' : 't'); set(7, 0, 'x'); }],
+  token: [16, 16, set => { coinR(set, 7, 8, 5.5, RP.copper); for (let k = -2; k <= 2; k++) set(7, 8 + k, 'c'); set(6, 6, 'k'); set(8, 7, 'k'); set(6, 8, 'k'); set(8, 9, 'k'); set(6, 10, 'k'); }],
+  sausage: [16, 16, set => { for (let a = 0; a < 80; a++) { const an = a / 80 * Math.PI * 1.75 + 0.6, x = 8 + Math.cos(an) * 5, y = 8 + Math.sin(an) * 4.4; for (const d of [-1, 0, 1]) set(Math.round(x + Math.cos(an) * d), Math.round(y + Math.sin(an) * d), d < 0 ? 'R' : d > 0 ? 'r' : 'R'); } set(5, 5, 'p'); set(4, 7, 'p'); set(3, 9, 'H'); set(4, 9, 'h'); set(12, 4, 'H'); set(13, 4, 'h'); }],
+  pickles: [16, 32, set => { barrelR(set, 2, 8, 13, 30, RP.wood); for (let x = 3; x < 13; x++) { set(x, 6, x % 3 ? 'l' : 'G'); set(x, 7, 'G'); } ellR(set, 6, 5, 2, 1.5, RP.burlap); ellR(set, 10, 5, 2.2, 1.6, RP.burlap); }],
+  crayfish: [16, 32, set => { for (let y = 14; y < 30; y++) { const w = 6.5 - Math.max(0, (y - 26)) * 1.1; for (let x = Math.ceil(7.5 - w); x <= Math.floor(7.5 + w); x++) { const t = (x - 7.5) / w, row = (y - 14) % 3; set(x, y, row === 2 ? 'W' : ((x + (Math.floor((y - 14) / 3) % 2) * 2) % 4 < 2) ? (t < -0.4 ? 'h' : 'O') : (t > 0.4 ? 'W' : 'o')); } }
+    for (let x = 1; x < 15; x++) { set(x, 13, 'h'); set(x, 14, 'O'); } for (let a = 0; a <= 24; a++) { const an = Math.PI + a / 24 * Math.PI; set(Math.round(7.5 + Math.cos(an) * 6.5), Math.round(13 + Math.sin(an) * 10), a < 12 ? 'O' : 'o'); }
+    ellR(set, 4.5, 11, 2.4, 1.8, RP.red); ellR(set, 10.5, 11.5, 2.6, 1.8, RP.red); ellR(set, 7.5, 10, 2, 1.5, RP.red);
+    seg(set, 3, 10, 1, 6, 'R'); set(0, 5, 'p'); set(2, 5, 'p'); seg(set, 12, 10, 14, 7, 'R'); set(15, 6, 'p'); set(13, 6, 'p'); set(4, 10, '0'); set(10, 11, '0'); seg(set, 7, 9, 6, 4, 'r'); seg(set, 8, 9, 10, 5, 'r'); }],
+  sugar: [16, 16, set => { for (let y = 1; y < 15; y++) { const w = 1 + (y - 1) * 0.42; for (let x = Math.ceil(7.5 - w); x <= Math.floor(7.5 + w); x++) set(x, y, x < 7.5 - w / 2 ? 'x' : x > 7.5 + w / 2 ? 'Q' : 't'); } for (let x = 2; x < 14; x++) { set(x, 11, 'N'); set(x, 12, 'n'); } set(7, 1, 'x'); }],
+  pie: [16, 16, set => { ellR(set, 8, 9, 7, 4.5, ['c', 'O', 'h', 'H'], true); for (let x = 3; x < 14; x += 2) set(x, 9 + (x % 4 ? 0 : 1), 'c'); set(5, 7, 'H'); set(6, 6, 'H'); seg(set, 4, 9, 12, 9, 'O'); for (let x = 5; x < 12; x += 3) set(x, 8, 'w'); }],
+  groats: [16, 32, set => { for (let y = 6; y < 31; y++) { const w = y < 9 ? 3 : 6.5 - Math.max(0, (y - 27) * 0.9); for (let x = Math.ceil(7.5 - w); x <= Math.floor(7.5 + w); x++) { const t = (x - 7.5) / w; set(x, y, t < -0.4 ? 'H' : t > 0.45 ? 'u' : 'h'); } }
+    for (let x = 4; x < 12; x++) set(x, 9, 'C'); set(7, 4, 'y'); set(8, 4, 'h'); set(6, 5, 'y'); set(9, 5, 'y'); set(8, 3, 'Y'); for (let y = 16; y < 22; y++) for (let x = 5; x < 10; x++) if ((x === 5 || x === 9 || y === 16 || y === 21)) set(x, y, 'R'); set(7, 18, 'r'); set(7, 19, 'R'); }],
+  eel: [16, 16, set => { for (let x = 1; x <= 12; x++) { const cy = 8 + Math.sin(x * 0.5) * 2.2, r = x < 3 ? 1 : 1.7; ellR(set, x, cy, r, r, ['c', 'C', 'k', 'y']); }
+    ellR(set, 13, 8 + Math.sin(6.5) * 2.2, 2, 1.8, ['c', 'C', 'k', 'y']); set(14, 8, '1'); set(15, 9, 'c'); set(0, 7, 'c'); set(0, 10, 'c'); for (let x = 3; x < 12; x += 2) set(x, Math.round(8 + Math.sin(x * 0.5) * 2.2) + 1, 'c'); }],
+  // напитки
+  water: [16, 32, set => { for (let y = 6; y < 30; y++) { const w = y < 9 ? 2.5 : y < 12 ? 2.5 + (y - 9) * 1.3 : 6 - Math.max(0, (y - 26) * 0.7); for (let x = Math.ceil(7.5 - w); x <= Math.floor(7.5 + w); x++) { const t = (x - 7.5) / w; set(x, y, t < -0.5 ? 'k' : t < 0.4 ? 'C' : 'c'); } }
+    for (let x = 5; x < 11; x++) set(x, 5, 'c'); seg(set, 4, 6, 3, 4, 'c'); for (let y = 12; y < 21; y++) set(14, y, 'c'); set(13, 12, 'c'); set(13, 21, 'c'); for (let x = 5; x < 10; x++) set(x, 7, 'b'); set(6, 7, 'B'); for (let x = 3; x < 12; x++) set(x, 17, 'w'); }],
+  wine: [16, 32, set => { bottleR(set, 7, 1, 30, 4.5, 7, RP.cherry, ['v', 'i'], 'O'); for (let y = 16; y < 22; y++) for (let x = 4; x < 11; x++) set(x, y, y === 16 || y === 21 ? 'O' : 'H'); set(7, 18, 'r'); set(6, 19, 'r'); set(8, 19, 'r'); }],
+  mead: [16, 32, set => { for (let y = 8; y < 30; y++) { const w = y < 11 ? 2 + (y - 8) : 5.5 - Math.max(0, (y - 27) * 0.8); for (let x = Math.ceil(7 - w); x <= Math.floor(7 + w); x++) { const t = (x - 7) / w; set(x, y, t < -0.5 ? 'k' : t < 0.4 ? 'C' : 'c'); } }
+    for (let y = 4; y < 8; y++) { set(6, y, 'C'); set(7, y, 'c'); set(8, y, 'c'); } set(6, 3, 'O'); set(7, 3, 'O'); set(8, 3, 'W'); for (let y = 12; y < 22; y++) { set(13, y, 'W'); } set(12, 12, 'W'); set(12, 21, 'W'); for (let x = 3; x < 12; x++) set(x, 15, x % 2 ? 'y' : 'h'); }],
+  beer: [32, 32, set => { const cx = 16; for (let y = 4; y < 30; y++) { const t0 = (y - 4) / 26; for (let x = 3; x < 29; x++) { const k = (x - cx) / 13, bul = Math.sin(t0 * Math.PI) * 0.15; if (Math.abs(k) > 0.95 + bul - 0.15) continue; set(x, y, k < -0.55 ? 'o' : k < 0.4 ? 'W' : 'w'); if ((x - 3) % 4 === 0 && Math.abs(k) < 0.85) set(x, y, 'w'); } }
+    for (const y of [7, 16, 26]) for (let x = 5; x < 27; x++) set(x, y, x < 12 ? 'Q' : 'q'); ellR(set, 16, 5, 11, 2.4, RP.pine, true); ellR(set, 16, 5, 2, 1.2, RP.wood); set(25, 18, 'h'); set(26, 18, 'O'); set(27, 19, 'y'); set(27, 21, 'y'); }],
+  tea: [16, 16, set => { boxR(set, 2, 4, 13, 12, ['w', 'G', 'l', 'L']); for (let y = 6; y < 11; y++) for (let x = 4; x < 12; x++) if ((x + y) % 3 === 0) set(x, y, 'g'); for (let x = 2; x < 14; x++) set(x, 8, 'C'); set(7, 8, 'r'); set(8, 8, 'r'); }],
+  sbiten: [16, 16, set => { ellR(set, 8, 9.5, 5.5, 5, RP.skin); for (let y = 6; y < 14; y++) set(8, y, 'd'); for (let y = 1; y < 5; y++) { set(7, y, 'O'); set(8, y, 'W'); } set(7, 0, 'w'); set(8, 0, 'w'); seg(set, 2, 7, 4, 1, 'w'); seg(set, 14, 7, 11, 1, 'w'); seg(set, 4, 1, 11, 1, 'w'); set(5, 7, 'a'); set(4, 8, 'a'); for (let x = 4; x < 13; x += 2) set(x, 13, 'O'); }],
+  cherry: [16, 16, set => { bottleR(set, 7, 1, 14, 4, 4, ['1', 'v', 'i', 'R'], ['0', 'v'], 'r'); for (let x = 5; x < 10; x++) { set(x, 10, 'H'); set(x, 11, 'h'); } set(6, 10, 'p'); set(8, 11, 'p'); }],
+  // снадобья
+  fat: [16, 16, set => { for (let y = 5; y < 14; y++) for (let x = 3; x < 13; x++) set(x, y, x < 5 ? 'C' : x > 11 ? 'w' : y === 13 ? 'c' : 'c'); ellR(set, 8, 5, 5, 1.6, ['O', 'h', 'H', 'x'], true); for (let x = 3; x < 13; x++) set(x, 8, 'W'); for (let x = 5; x < 11; x += 2) set(x, 9, 'O'); }],
+  salve: [16, 16, set => { ellR(set, 8, 9, 6.5, 4.5, ['O', 'h', 'H', 'x']); for (let y = 6; y < 12; y++) for (let x = 4; x < 12; x++) if (((x - 8) ** 2) / 16 + ((y - 9) ** 2) / 6 < 1) set(x, y, (x + y) % 4 ? 'y' : 'h'); for (let k = -5; k <= 5; k += 2) seg(set, 8, 13, 8 + k, 5, 'O'); set(5, 7, 'Y'); }],
+  fevertonic: [16, 16, set => { bottleR(set, 7, 1, 14, 3.5, 4, RP.gglass, ['g', 'G'], 'O'); for (let x = 5; x < 10; x++) { set(x, 9, 'H'); set(x, 10, 'H'); set(x, 11, 'h'); } set(6, 10, '1'); set(8, 10, '1'); }],
+  leeches: [16, 16, set => { for (let y = 3; y < 15; y++) for (let x = 3; x < 13; x++) { const t = (x - 7.5) / 5; set(x, y, t < -0.6 ? 'B' : t > 0.6 ? 'n' : y > 6 ? 'j' : 'b'); } for (let x = 3; x < 13; x++) { set(x, 2, 'u'); set(x, 3, 'O'); } [[5, 9], [8, 11], [10, 8], [6, 12]].forEach(([x, y]) => { set(x, y, '0'); set(x + 1, y, '1'); set(x + 1, y + 1, '0'); }); set(4, 5, 'x'); }],
+  splint: [16, 32, set => { for (let y = 2; y < 30; y++) { set(4, y, 'O'); set(5, y, 'o'); set(6, y, 'W'); set(9, y, 'O'); set(10, y, 'o'); set(11, y, 'W'); } for (const y of [7, 15, 23]) for (let x = 3; x < 13; x++) { set(x, y, 's'); set(x, y + 1, 'd'); } set(12, 8, 'y'); set(12, 16, 'y'); }],
+  antidote: [16, 16, set => { bottleR(set, 7, 1, 14, 3.5, 3, RP.white, ['u', 'G'], 'w'); seg(set, 4, 8, 10, 13, 'q'); for (let x = 5; x < 10; x++) set(x, 6, 'r'); }],
+  toothkit: [16, 32, set => { bottleR(set, 5, 9, 30, 3.5, 5, RP.gglass, null, 'O'); for (let y = 2; y < 18; y++) { set(11, y, y < 10 ? 'Q' : 'q'); set(13, y, y < 10 ? 't' : 'Q'); } set(12, 10, 'b'); set(12, 11, 'b'); set(10, 1, 'Q'); set(14, 1, 'Q'); for (let y = 18; y < 24; y++) { set(11, y, 'w'); set(13, y, 'w'); } }],
+  // травы
+  nettle: [16, 16, set => { for (let k = 0; k < 5; k++) { const x1 = 3 + k * 2.4; seg(set, 7 + k * 0.3, 14, x1, 2, 'G'); for (let j = 3; j < 11; j += 3) { set(Math.round(x1 + (7 - x1) * j / 12) - 1, 2 + j, 'l'); set(Math.round(x1 + (7 - x1) * j / 12) + 1, 3 + j, 'G'); } set(Math.round(x1), 1, 'L'); } for (let x = 5; x < 11; x++) set(x, 11, 'u'); }],
+  wolfsbane: [16, 16, set => { seg(set, 7, 14, 7, 3, 'G'); seg(set, 7, 10, 3, 6, 'G'); seg(set, 7, 10, 12, 6, 'G'); [[7, 2], [6, 4], [8, 5], [7, 6]].forEach(([x, y]) => { set(x, y, 'V'); set(x + 1, y, 'v'); }); ellR(set, 7, 13, 3, 1.8, RP.wood); set(5, 14, 'w'); set(9, 15, 'w'); set(3, 5, 'l'); set(12, 5, 'l'); }],
+  sulfur: [16, 16, set => { ellR(set, 7, 9, 5.5, 4.5, ['O', 'h', 'y', 'Y']); ellR(set, 11, 11, 3, 2.5, ['O', 'h', 'y', 'Y']); [[5, 8], [8, 11], [6, 11], [10, 7]].forEach(([x, y]) => set(x, y, 'O')); }],
+  saltpeter: [16, 16, set => { pouchR(set, 8, 2, 14, 5.5, ['w', 'W', 'o', 'O'], 'R'); for (let x = 5; x < 11; x++) set(x, 1, x % 2 ? 'x' : 'Q'); set(6, 9, 'x'); set(7, 9, 'x'); set(8, 10, 'x'); set(9, 9, 'x'); }],
+  // материалы
+  tar: [16, 32, set => { barrelR(set, 2, 8, 13, 30, ['1', 'w', 'W', 'o']); ellR(set, 7.5, 8, 5, 1.6, RP.dark, true); for (let y = 9; y < 17; y++) set(4, y, '0'); set(4, 17, '1'); set(10, 9, '0'); set(10, 10, '0'); }],
+  rope: [32, 32, set => { for (let ring = 0; ring < 4; ring++) for (let a = 0; a < 140; a++) { const an = a / 140 * Math.PI * 2, r = 12 - ring * 2.6, x = 16 + Math.cos(an) * r, y = 16 + Math.sin(an) * r * 0.82; const l = -Math.cos(an) - Math.sin(an); set(Math.round(x), Math.round(y), (a + ring * 3) % 6 === 0 ? 'u' : l > 0.6 ? 'H' : l > -0.4 ? 'h' : 'O'); set(Math.round(x + 0.6), Math.round(y + 0.6), l > 0 ? 'h' : 'O'); }
+    seg(set, 24, 22, 29, 29, 'h'); seg(set, 25, 22, 30, 29, 'O'); set(30, 30, 'u'); }],
+  fur: [16, 32, set => { for (let y = 3; y < 26; y++) { const w = y < 6 ? 2 + (y - 3) : y < 20 ? 5.5 - Math.abs(y - 13) * 0.08 : 5 - (y - 20) * 0.7; for (let x = Math.ceil(7.5 - w); x <= Math.floor(7.5 + w); x++) { const t = (x - 7.5) / w; set(x, y, t < -0.45 ? 'k' : t < 0.4 ? 'C' : 'c'); if ((x * 3 + y) % 7 === 0) set(x, y, 'c'); } }
+    set(5, 3, 'C'); set(10, 3, 'C'); set(5, 2, 'c'); set(10, 2, 'c'); set(6, 5, '0'); set(9, 5, '0'); for (let y = 26; y < 31; y++) { set(7, y, y > 28 ? 'x' : 'C'); set(8, y, y > 28 ? 't' : 'c'); } set(2, 10, 'c'); set(1, 11, 'c'); set(13, 10, 'c'); set(14, 11, 'c'); set(3, 20, 'c'); set(12, 20, 'c'); }],
+  // металл
+  ironbar: [16, 32, set => { for (let y = 4; y < 29; y++) for (let x = 4; x < 12; x++) { const t = (x - 7.5) / 4; let c = t < -0.5 ? 'Q' : t < 0.4 ? 'q' : '2'; if (hash(x, y, 7) < 0.18) c = '2'; if (hash(x, y, 9) < 0.06) c = 'R'; set(x, y, c); } for (let x = 5; x < 11; x++) set(x, 4, 't'); set(4, 4, '.'); set(11, 28, '.'); }],
+  silverscrap: [16, 16, set => { for (let y = 3; y < 13; y++) for (let x = 2; x < 9; x++) if (y > 3 + (x - 2) * 0.4 || x < 6) set(x, y, x < 4 ? 'x' : x > 7 ? 'Q' : 't'); ellR(set, 11, 9, 3.5, 3, RP.silver); seg(set, 7, 13, 14, 14, 'Q'); seg(set, 8, 14, 14, 15, 't'); set(3, 5, 'x'); set(11, 9, 'q'); }],
+  nails: [16, 16, set => { boxR(set, 2, 7, 13, 14, RP.pine); for (let x = 3; x < 13; x += 2) { seg(set, x, 2 + (x % 3), x + 1, 7, 'q'); set(x, 2 + (x % 3), 'Q'); set(x - 1, 2 + (x % 3), 'Q'); } }],
+  leadshot: [16, 16, set => { pouchR(set, 8, 3, 14, 5.5, ['w', 's', 'S', 'a'], 'O'); [[4, 13], [6, 14], [10, 14], [12, 13], [8, 15]].forEach(([x, y]) => { set(x, y, 'q'); set(x + 1, y, '2'); }); set(5, 13, 'Q'); }],
+  // механизмы
+  clockwork: [16, 16, set => { const gear = (cx, cy, r, ramp, n) => { for (let y = Math.floor(cy - r - 2); y <= cy + r + 2; y++) for (let x = Math.floor(cx - r - 2); x <= cx + r + 2; x++) { const dx = x - cx, dy = y - cy, d = Math.hypot(dx, dy), an = Math.atan2(dy, dx), tooth = Math.cos(an * n) > 0.2;
+      if (d > r + 1.6 || (d > r && !tooth)) continue; if (d < r * 0.3) { set(x, y, '1'); continue; } const l = -(dx + dy) / (r * 1.4); set(x, y, d > r ? ramp[1] : l > 0.4 ? ramp[3] : l > -0.2 ? ramp[2] : ramp[1]); if (d > r * 0.45 && d < r * 0.75 && Math.cos(an * 3) < -0.5) set(x, y, ramp[0]); } };
+    gear(6, 6.5, 4, RP.gold, 8); gear(11.5, 11.5, 2.6, RP.copper, 6); }],
+  musicbox: [16, 32, set => { boxR(set, 1, 14, 14, 29, ['w', 'i', 'R', 'p']); for (let y = 6; y < 14; y++) { const k = (y - 6) / 8; for (let x = 1; x < 15; x++) if (x > 1 + (1 - k) * 2) set(x, y, y === 13 ? 'h' : x < 3 ? 'p' : 'i'); } for (let x = 2; x < 14; x++) set(x, 14, 'h'); set(7, 20, 'h'); set(8, 20, 'y'); set(7, 21, 'O'); set(8, 21, 'h'); for (let x = 3; x < 13; x++) set(x, 27, 'h'); seg(set, 14, 18, 15, 16, 'Q'); set(15, 15, 't'); }],
+  lockmech: [16, 16, set => { for (let a = 0; a < 40; a++) { const an = Math.PI + a / 40 * Math.PI; for (const d of [0, 1]) set(Math.round(8 + Math.cos(an) * (3.5 + d)), Math.round(7 + Math.sin(an) * (4 + d)), d ? 'q' : 'Q'); } boxR(set, 2, 7, 13, 14, RP.gold); set(7, 10, '1'); set(8, 10, '1'); set(7, 11, '1'); set(7, 12, '1'); set(4, 9, 'Y'); }],
+  spyglass: [16, 32, set => { const seg2 = (y0, y1, hw, r) => { for (let y = y0; y <= y1; y++) for (let x = Math.ceil(7.5 - hw); x <= Math.floor(7.5 + hw); x++) { const t = (x - 7.5) / hw; set(x, y, t < -0.4 ? r[2] : t < 0.4 ? r[1] : r[0]); } };
+    seg2(2, 12, 3, RP.gold); seg2(12, 22, 2.5, RP.wood); seg2(22, 29, 2, RP.gold); for (const y of [2, 12, 22]) for (let x = 4; x < 12; x++) set(x, y, 'y'); for (let x = 5; x < 11; x++) set(x, 1, 'B'); set(6, 1, 'x'); }],
+  scales: [16, 32, set => { seg(set, 7, 6, 7, 26, 'C'); seg(set, 8, 6, 8, 26, 'c'); seg(set, 1, 7, 14, 7, 'k'); seg(set, 1, 8, 14, 8, 'c'); set(7, 4, 'y'); set(8, 5, 'C'); for (const cx of [2, 13]) { seg(set, cx, 8, cx - 2, 16, 'q'); seg(set, cx, 8, cx + 2, 16, 'q'); for (let x = cx - 3; x <= cx + 3; x++) { set(x, 16, 'k'); set(x, 17, 'c'); } }
+    for (let x = 3; x < 13; x++) { set(x, 27, 'C'); set(x, 28, 'c'); } ellR(set, 12, 24, 1.5, 1.5, RP.iron); boxR(set, 2, 23, 4, 25, RP.iron); }],
+  gnomelamp: [16, 32, set => { boxR(set, 3, 24, 12, 29, RP.gold); for (let y = 8; y < 24; y++) for (let x = 4; x < 12; x++) set(x, y, x === 4 || x === 11 ? 'h' : (y + x) % 5 === 0 ? 'Y' : y < 12 ? 'x' : 'B'); for (let y = 10; y < 22; y++) for (let x = 6; x < 10; x++) set(x, y, Math.abs(x - 7.5) < 1 && y > 13 && y < 19 ? 'Y' : 'B'); for (let x = 3; x < 13; x++) { set(x, 7, 'O'); set(x, 6, 'h'); } for (let y = 2; y < 6; y++) set(7, y, 'C'); set(6, 1, 'C'); set(7, 1, 'k'); set(8, 1, 'C'); }],
+  automaton: [16, 16, set => { ellR(set, 7, 9, 4.5, 3.5, RP.gold); ellR(set, 11, 5, 2.5, 2.3, RP.gold); set(12, 4, '1'); seg(set, 13, 5, 15, 6, 'C'); seg(set, 2, 7, 0, 5, 'O'); seg(set, 3, 8, 1, 6, 'h'); for (let x = 4; x < 10; x += 2) set(x, 9, 'O'); seg(set, 6, 12, 5, 15, 'q'); seg(set, 9, 12, 10, 15, 'q'); set(7, 8, 'Y'); }]
+};
+Object.assign(ITEM_PAINT, {
+  // обереги и диковины
+  dice: [16, 16, set => { const bone = (x0, y0) => { boxR(set, x0, y0, x0 + 4, y0 + 4, ['u', 'h', 'H', 'x']); set(x0 + 2, y0 + 2, 'r'); set(x0 + 1, y0 + 1, 'O'); }; bone(2, 6); bone(8, 3); bone(7, 9); set(10, 5, 'r'); set(9, 11, 'r'); set(11, 13, 'r'); }],
+  silveramulet: [16, 16, set => { for (let a = 0; a < 30; a++) { const an = Math.PI + a / 30 * Math.PI; set(Math.round(8 + Math.cos(an) * 6), Math.round(7 + Math.sin(an) * 6), a % 2 ? 't' : 'Q'); } ellR(set, 8, 10, 4, 4, RP.silver); ellR(set, 8, 10, 1.6, 1.6, ['n', 'j', 'b', 'B']); set(5, 8, 'x'); }],
+  lightstone: [16, 16, set => { for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) { const d = Math.hypot(x - 8, y - 9); if (d < 7.5 && d > 5 && (x + y) % 3 === 0) set(x, y, 'y'); } ellR(set, 8, 9, 4.5, 4, ['k', 'y', 'Y', 'x']); set(6, 7, 'x'); }],
+  runeshard: [16, 32, set => { for (let y = 2; y < 30; y++) { const x0 = 3 + Math.round(Math.sin(y * 0.7) * 1) + (y < 6 ? 6 - y : 0), x1 = 12 - (y > 25 ? y - 25 : 0) + (y % 5 === 0 ? -1 : 0); for (let x = x0; x <= x1; x++) set(x, y, x === x0 ? 'Q' : x === x1 ? '2' : 'q'); }
+    [[7, 8], [7, 9], [7, 10], [7, 11], [6, 9], [8, 10], [7, 15], [6, 16], [8, 16], [7, 17], [6, 21], [7, 22], [8, 23], [7, 24]].forEach(([x, y]) => set(x, y, 'B')); set(7, 12, 'x'); }],
+  dowsing: [16, 16, set => { seg(set, 8, 15, 8, 9, 'W'); seg(set, 8, 9, 3, 1, 'o'); seg(set, 8, 9, 13, 1, 'o'); seg(set, 9, 9, 14, 1, 'W'); seg(set, 9, 15, 9, 9, 'w'); set(2, 0, 'O'); set(13, 0, 'O'); set(5, 4, 'l'); set(11, 4, 'l'); }],
+  scrymirror: [16, 16, set => { ellR(set, 7, 7, 6, 6, ['u', 'h', 'H', 'x']); ellR(set, 7, 7, 4.2, 4.2, ['N', 'b', 'B', 'x']); set(5, 5, 'x'); set(6, 4, 'x'); seg(set, 11, 11, 14, 14, 'h'); seg(set, 12, 11, 15, 14, 'u'); }],
+  amber: [16, 16, set => { ellR(set, 8, 8.5, 5.5, 4.5, ['c', 'k', 'y', 'Y']); set(8, 8, '1'); set(7, 8, '1'); set(9, 8, '1'); set(7, 7, 'q'); set(9, 7, 'q'); set(8, 9, '1'); set(5, 6, 'Y'); }],
+  blackcandle: [16, 16, set => { for (let y = 5; y < 14; y++) for (let x = 6; x < 10; x++) set(x, y, x === 6 ? '2' : x === 9 ? '0' : '1'); set(8, 4, 'q'); set(8, 3, 'y'); set(8, 2, 'Y'); set(7, 2, 'k'); set(8, 1, 'y'); for (let x = 4; x < 12; x++) { set(x, 14, 'q'); set(x, 15, '2'); } set(10, 7, '1'); set(10, 8, '1'); }],
+  // оружие
+  smallbow: [16, 32, set => { for (let y = 8; y < 30; y++) { set(7, y, 'o'); set(8, y, 'W'); } for (let a = 0; a <= 20; a++) { const x = 1 + a * 0.7, y = 9 - Math.sin(a / 20 * Math.PI) * 4; set(Math.round(x), Math.round(y), 'O'); set(Math.round(x), Math.round(y) + 1, 'w'); } seg(set, 1, 10, 15, 10, 'H'); for (let y = 2; y < 12; y++) set(8, y, y < 4 ? 'B' : 'q'); set(8, 1, 'x'); for (let y = 18; y < 22; y++) { set(9, y, 'q'); } }],
+  flail: [16, 16, set => { for (let y = 8; y < 16; y++) { set(2, y, 'o'); set(3, y, 'W'); } for (let k = 0; k < 6; k++) set(4 + k, 7 - Math.round(Math.sin(k * 0.6) * 3), k % 2 ? 'Q' : 'q'); ellR(set, 11.5, 8, 3, 3, RP.iron); [[11, 4], [15, 8], [11, 12], [8, 8]].forEach(([x, y]) => set(x, y, 'Q')); }],
+  sword: [16, 48, set => { for (let y = 2; y < 33; y++) { set(7, y, 'x'); set(8, y, y % 6 === 0 ? 'B' : 't'); set(9, y, 'Q'); } set(8, 1, 't'); for (let y = 4; y < 31; y++) set(8, y, 'B'); for (let x = 2; x < 14; x++) { set(x, 33, x < 7 ? 'k' : 'C'); set(x, 34, 'c'); } set(1, 33, 'C'); set(14, 33, 'c'); for (let y = 35; y < 43; y++) { set(7, y, y % 2 ? 'W' : 'o'); set(8, y, y % 2 ? 'o' : 'W'); } ellR(set, 7.5, 44.5, 1.8, 1.8, RP.copper); }],
+  bolts: [16, 32, set => { for (let k = 0; k < 4; k++) { const x = 4 + k * 2; seg(set, x, 2, x, 12, 'q'); set(x, 1, 'Q'); set(x - 1, 2, 'q'); set(x + 1, 2, 'q'); seg(set, x, 12, x, 16, 'O'); set(x - 1, 2, 'Q'); } for (let y = 12; y < 30; y++) for (let x = 2; x < 13; x++) set(x, y, x === 2 ? 'S' : x === 12 ? 'd' : y % 5 === 0 ? 'd' : 's'); for (let x = 2; x < 13; x++) set(x, 12, 'a'); seg(set, 13, 14, 15, 26, 'w'); }],
+  powder: [32, 32, set => { barrelR(set, 5, 4, 26, 30, RP.wood); ellR(set, 15.5, 4, 9.5, 2.2, RP.pine, true); for (let y = 12; y < 22; y++) for (let x = 11; x < 21; x++) if (Math.abs(x - 15.5) + Math.abs(y - 16.5) < 5.5) set(x, y, Math.abs(x - 15.5) + Math.abs(y - 16.5) < 3.5 ? 'p' : 'r'); seg(set, 15, 4, 18, 0, 'h'); set(19, 0, 'y'); set(18, 1, 'Y'); }],
+  bow: [16, 48, set => { for (let y = 2; y < 46; y++) { const x = 4 + Math.round(Math.sin((y - 2) / 44 * Math.PI) * 6); set(x, y, 'o'); set(x + 1, y, 'W'); } for (let y = 21; y < 27; y++) { set(10, y, 's'); set(11, y, 'd'); } seg(set, 4, 2, 4, 45, 'H'); set(4, 1, 'O'); set(4, 46, 'O'); }],
+  // доспехи и одежда
+  boots: [16, 32, set => { const boot = (x0, y0, r) => { for (let y = y0; y < y0 + 16; y++) for (let x = x0; x < x0 + 4; x++) set(x, y, x === x0 ? r[2] : x === x0 + 3 ? r[0] : r[1]); for (let y = y0 + 12; y < y0 + 17; y++) for (let x = x0; x < x0 + 7; x++) if (!(x > x0 + 3 && y === y0 + 12)) set(x, y, y === y0 + 16 ? '1' : x === x0 ? r[2] : y === y0 + 13 && x > x0 + 3 ? r[2] : r[1]); for (let x = x0; x < x0 + 4; x++) set(x, y0, r[3]); set(x0 + 5, y0 + 16, 'Q'); set(x0 + 1, y0 + 16, 'Q'); };
+    boot(1, 8, ['w', 'W', 'o', 'O']); boot(8, 11, ['w', 'W', 'o', 'O']); }],
+  cloak: [16, 32, set => { for (let y = 3; y < 30; y++) { const w = 3 + (y - 3) * 0.17; for (let x = Math.ceil(7.5 - w); x <= Math.floor(7.5 + w); x++) { const t = (x - 7.5) / w, fold = Math.sin(x * 1.3 + y * 0.05) > 0.6; set(x, y, t < -0.5 ? 'l' : fold ? 'g' : t > 0.5 ? 'g' : 'G'); } } for (let x = 4; x < 12; x++) set(x, 3, 'l'); ellR(set, 7.5, 5, 1.5, 1.2, RP.copper); for (let y = 6; y < 30; y++) set(7, y, y % 7 ? 'g' : 'G'); }],
+  helmet: [16, 16, set => { for (let y = 3; y < 13; y++) for (let x = 2; x < 14; x++) { const dx = (x - 7.5) / 6, dy = (y - 10) / 7; if (dx * dx + dy * dy > 1) continue; const l = -(dx + dy); set(x, y, l > 0.6 ? 'x' : l > 0 ? 'Q' : l > -0.6 ? 'q' : '2'); } for (let x = 1; x < 15; x++) { set(x, 12, 'q'); set(x, 13, '2'); } set(9, 6, '2'); set(10, 7, '2'); set(9, 7, '1'); for (let y = 13; y < 15; y++) set(7, y, 'q'); }],
+  mail: [32, 32, set => { for (let y = 3; y < 30; y++) { const w = y < 8 ? 9 + (y - 3) * 1.2 : y < 14 ? 15 : 11; for (let x = Math.ceil(15.5 - w); x <= Math.floor(15.5 + w); x++) { if (y < 6 && Math.abs(x - 15.5) < 4) continue; const t = (x - 15.5) / w, ring = (x + (y % 2) * 1) % 2 === 0; set(x, y, ring ? (t < -0.3 ? 'x' : t < 0.4 ? 'Q' : 'q') : (t < 0 ? 'q' : '2')); } } [[12, 20], [20, 24], [8, 12]].forEach(([x, y]) => { set(x, y, '.'); set(x + 1, y, '.'); }); }],
+  guardcoat: [16, 32, set => { for (let y = 3; y < 30; y++) { const w = y < 6 ? 5 : 5.5 + (y - 6) * 0.08; for (let x = Math.ceil(7.5 - w); x <= Math.floor(7.5 + w); x++) { const t = (x - 7.5) / w; set(x, y, t < -0.5 ? 'b' : t > 0.5 ? 'n' : 'N'); } } for (let y = 3; y < 30; y++) set(8, y, 'n'); for (let y = 7; y < 28; y += 4) { set(6, y, 'y'); set(10, y, 'y'); } for (let x = 4; x < 12; x++) set(x, 3, 'y'); set(3, 6, 'y'); set(12, 6, 'y'); }],
+  gloves: [16, 16, set => { const glove = (x0, y0, r) => { for (let y = y0; y < y0 + 8; y++) for (let x = x0; x < x0 + 5; x++) set(x, y, x === x0 ? r[2] : x === x0 + 4 ? r[0] : r[1]); for (let k = 0; k < 4; k++) for (let y = y0 - 3 - (k === 1 || k === 2 ? 1 : 0); y < y0; y++) set(x0 + k + (k > 1 ? 1 : 0), y, r[1]); set(x0 - 1, y0 + 2, r[1]); set(x0 - 2, y0 + 1, r[1]); for (let x = x0; x < x0 + 5; x++) set(x, y0 + 8, 'h'); };
+    glove(3, 5, ['v', 'i', 'R']); glove(9, 7, ['v', 'i', 'i']); }],
+  fishcoat: [16, 32, set => { for (let y = 3; y < 30; y++) { const w = y < 7 ? 4 + (y - 3) : 6.5 + (y - 7) * 0.04; for (let x = Math.ceil(7.5 - w); x <= Math.floor(7.5 + w); x++) { const t = (x - 7.5) / w, fold = Math.sin(x * 1.1) > 0.7; set(x, y, t < -0.55 ? 'h' : fold || t > 0.5 ? 'W' : 'u'); } } for (let y = 7; y < 30; y++) set(7, y, 'w'); for (let x = 5; x < 11; x++) set(x, 3, 'W'); [[4, 12], [10, 18], [5, 24]].forEach(([x, y]) => { set(x, y, '1'); set(x + 1, y, 'w'); }); }],
+  beaverhat: [16, 16, set => { for (let y = 3; y < 12; y++) for (let x = 3; x < 13; x++) { const t = (x - 7.5) / 5; set(x, y, (x * 5 + y * 3) % 7 === 0 ? 'c' : t < -0.5 ? 'k' : t > 0.5 ? 'c' : 'C'); } for (let x = 2; x < 14; x++) { set(x, 11, 'W'); set(x, 12, 'w'); } for (let x = 4; x < 12; x++) set(x, 3, 'k'); set(3, 3, '.'); set(12, 3, '.'); }],
+  // инструменты
+  net: [32, 32, set => { for (let y = 4; y < 28; y++) for (let x = 3; x < 29; x++) { const dx = (x - 16) / 13, dy = (y - 16) / 12; if (dx * dx + dy * dy > 1) continue; if ((x + y) % 4 === 0 || (x - y + 40) % 4 === 0) set(x, y, dx + dy < -0.3 ? 'H' : dx + dy < 0.4 ? 'h' : 'u'); }
+    [[8, 10], [20, 8], [24, 20], [10, 22], [16, 15]].forEach(([x, y]) => ellR(set, x, y, 1.3, 1.3, RP.burlap)); seg(set, 26, 24, 30, 30, 'u'); }],
+  axe: [16, 32, set => { for (let y = 6; y < 30; y++) { set(8, y, 'o'); set(9, y, 'W'); } set(8, 5, 'O'); for (let y = 3; y < 13; y++) for (let x = 2; x < 9; x++) if (x > 2 + Math.abs(y - 8) * 0.5 - (y > 8 ? 0 : 0) && !(x < 5 && (y < 4 || y > 11))) set(x, y, x < 4 ? 'x' : x < 6 ? 'Q' : 'q'); for (let y = 5; y < 11; y++) set(10, y, 'q'); seg(set, 2, 4, 2, 11, 't'); }],
+  hammer: [16, 32, set => { for (let y = 10; y < 30; y++) { set(7, y, 'O'); set(8, y, 'o'); set(9, y, 'W'); } boxR(set, 2, 3, 13, 10, RP.iron); for (let x = 3; x < 13; x++) set(x, 3, 't'); set(2, 3, 'Q'); }],
+  shovel: [16, 48, set => { for (let y = 2; y < 32; y++) { set(7, y, 'o'); set(8, y, 'W'); } for (let x = 4; x < 12; x++) set(x, 2, 'O'); set(4, 3, 'W'); set(11, 3, 'W'); for (let y = 32; y < 46; y++) { const w = y < 34 ? 3 : 4.5 - Math.max(0, (y - 42) * 0.6); for (let x = Math.ceil(7.5 - w); x <= Math.floor(7.5 + w); x++) set(x, y, x < 6 ? 'Q' : x > 9 ? '2' : 'q'); } set(5, 45, '.'); set(9, 45, '.'); set(7, 46, 'q'); }],
+  saw: [16, 32, set => { for (let y = 2; y < 28; y++) for (let x = 5; x < 11; x++) set(x, y, x === 5 ? 'x' : x === 10 && y % 2 ? '.' : 'Q'); for (let y = 3; y < 28; y += 2) set(11, y, 'q'); for (let y = 27; y < 31; y++) for (let x = 3; x < 13; x++) set(x, y, x === 3 ? 'O' : 'o'); boxR(set, 3, 0, 12, 2, RP.wood); }],
+  hooks: [16, 16, set => { boxR(set, 2, 7, 13, 14, ['u', 'h', 'H', 'x']); for (let x = 3; x < 13; x += 2) set(x, 10, 'u'); for (const x of [4, 8, 11]) { seg(set, x, 2, x, 6, 'Q'); set(x - 1, 6, 'q'); set(x - 2, 5, 'q'); set(x, 1, 'Q'); } }],
+  jewelloupe: [16, 16, set => { for (let a = 0; a < 40; a++) { const an = a / 40 * Math.PI * 2; set(Math.round(7 + Math.cos(an) * 5), Math.round(7 + Math.sin(an) * 5), Math.cos(an) + Math.sin(an) < 0 ? 'k' : 'c'); } ellR(set, 7, 7, 4, 4, ['b', 'B', 'x', 'x']); set(5, 5, 'x'); seg(set, 11, 11, 14, 14, 'W'); seg(set, 11, 12, 13, 14, 'w'); }],
+  crowbar: [16, 32, set => { for (let y = 5; y < 29; y++) { set(8, y, 'Q'); set(9, y, 'q'); } for (let k = 0; k < 4; k++) { set(7 - k, 4 - Math.min(k, 2), 'q'); set(7 - k, 5 - Math.min(k, 2), 'q'); } set(4, 1, 'Q'); set(9, 29, 'q'); set(10, 30, 'q'); set(11, 30, '2'); }],
+  // роскошь
+  silk: [16, 16, set => { clothR(set, 2, 5, 13, 13, ['v', 'V', 'V', 'x'], 3); [[4, 7], [9, 10], [11, 6]].forEach(([x, y]) => { set(x, y, 'y'); set(x + 1, y, 'h'); }); seg(set, 13, 5, 15, 2, 'V'); }],
+  spoon: [16, 16, set => { seg(set, 4, 13, 10, 5, 't'); seg(set, 5, 13, 11, 5, 'Q'); ellR(set, 11.5, 3.5, 2.5, 2, RP.silver); set(3, 14, 'h'); set(4, 14, 'y'); set(3, 13, 'y'); }],
+  perfume: [16, 16, set => { for (let y = 6; y < 15; y++) { const w = y < 8 ? 2 + (y - 6) * 1.5 : 4.5 - Math.max(0, y - 13); for (let x = Math.ceil(7.5 - w); x <= Math.floor(7.5 + w); x++) set(x, y, x < 6 ? 'x' : x > 9 ? 'V' : 'p'); } set(7, 5, 'h'); set(8, 5, 'h'); ellR(set, 7.5, 3, 2, 1.5, ['O', 'h', 'y', 'Y']); set(5, 9, 'x'); }],
+  ring: [16, 16, set => { for (let a = 0; a < 40; a++) { const an = a / 40 * Math.PI * 2; for (const r of [3.5, 4.5]) set(Math.round(8 + Math.cos(an) * r), Math.round(10 + Math.sin(an) * r * 0.8), Math.cos(an) < 0 ? 'y' : 'h'); } ellR(set, 8, 4.5, 2.6, 2.4, ['v', 'i', 'p', 'x']); set(7, 4, 'x'); }],
+  snuffbox: [16, 16, set => { boxR(set, 2, 6, 13, 13, RP.silver); for (let x = 2; x < 14; x++) set(x, 8, 'q'); set(6, 10, 'h'); set(7, 10, 'y'); set(8, 11, 'h'); set(9, 10, 'y'); }],
+  porcelain: [16, 16, set => { for (let y = 5; y < 13; y++) { const w = 5 - Math.max(0, y - 10) * 1.2; for (let x = Math.ceil(7 - w); x <= Math.floor(7 + w); x++) set(x, y, x < 4 ? 'x' : x > 9 ? 'Q' : 't'); } for (let x = 2; x < 13; x++) set(x, 5, 'x'); for (let x = 4; x < 11; x++) set(x, 8, x % 2 ? 'N' : 'b'); for (let y = 7; y < 11; y++) set(13, y, 'Q'); set(12, 6, 'Q'); set(12, 11, 'Q'); for (let x = 4; x < 11; x++) set(x, 13, 'Q'); }],
+  portrait: [32, 32, set => { boxR(set, 1, 1, 30, 30, RP.gold); for (let y = 4; y < 28; y++) for (let x = 4; x < 28; x++) set(x, y, y < 16 ? 'w' : 'W'); ellR(set, 16, 13, 5, 6, RP.skin); for (let y = 6; y < 11; y++) for (let x = 10; x < 23; x++) if (Math.hypot(x - 16, y - 10) < 6.5 && y < 10) set(x, y, 'x'); set(10, 12, 'x'); set(22, 12, 'x'); set(14, 12, '1'); set(18, 12, '1'); set(16, 16, 'd'); for (let y = 20; y < 28; y++) for (let x = 8; x < 25; x++) if (Math.abs(x - 16) < 3 + (y - 20) * 1.2) set(x, y, Math.abs(x - 16) < 1.5 ? 'x' : 'i'); }],
+  lace: [16, 16, set => { for (let y = 3; y < 14; y++) for (let x = 2; x < 14; x++) { const d = Math.hypot(x - 8, y - 8.5); if (d > 6) continue; if ((x + y) % 2 === 0 || Math.round(d) % 3 === 0) set(x, y, d < 2 ? 't' : 'x'); } }],
+  candlestick: [16, 32, set => { for (let y = 10; y < 27; y++) { set(7, y, 't'); set(8, y, 'Q'); } for (let x = 2; x < 14; x++) set(x, 12, x < 7 ? 't' : 'Q'); for (const x of [2, 7, 13]) { for (let y = 8; y < 12; y++) set(x, y, 'Q'); set(x, 3, 'x'); for (let y = 4; y < 8; y++) set(x, y, 'x'); set(x, 2, 'y'); set(x, 1, 'Y'); } ellR(set, 7.5, 28, 5, 2.2, RP.silver); }],
+  spices: [16, 16, set => { pouchR(set, 8, 3, 14, 5.5, ['v', 'i', 'R', 'p'], 'h'); [[3, 14], [12, 13], [13, 14]].forEach(([x, y]) => set(x, y, 'w')); set(4, 15, 'R'); set(11, 15, '1'); }],
+  // бумаги
+  prayerbook: [16, 16, set => { boxR(set, 3, 2, 12, 14, ['w', 'W', 'o', 'O']); for (let y = 3; y < 14; y++) set(13, y, 'H'); for (let y = 6; y < 10; y++) set(11, y, 'C'); set(12, 7, 'k'); set(12, 8, 'C'); for (let y = 5; y < 11; y++) set(7, y, 'h'); for (let x = 5; x < 10; x++) set(x, 7, 'h'); }],
+  rivermap: [16, 16, set => { for (let y = 2; y < 14; y++) for (let x = 3; x < 13; x++) set(x, y, x === 3 ? 'O' : 'H'); for (let y = 2; y < 14; y++) { set(2, y, 'h'); set(1, y, 'O'); set(13, y, 'h'); set(14, y, 'O'); } for (let y = 3; y < 13; y++) set(7 + Math.round(Math.sin(y * 0.8) * 2), y, 'j'); set(10, 5, 'R'); set(5, 10, 'R'); }],
+  ledger: [16, 32, set => { boxR(set, 2, 3, 13, 29, ['1', 'w', 'W', 'o']); for (let y = 4; y < 29; y++) set(14, y, 'H'); for (let y = 6; y < 27; y += 3) set(14, y, 'h'); boxR(set, 5, 8, 10, 12, RP.parch); set(7, 10, '1'); set(8, 10, '1'); }],
+  leaflets: [16, 16, set => { for (let k = 0; k < 3; k++) for (let y = 4 + k; y < 13 + k; y++) for (let x = 2 + k * 2; x < 11 + k * 2; x++) set(x, y, x === 2 + k * 2 ? 'h' : 'H'); for (let y = 8; y < 14; y += 2) for (let x = 7; x < 13; x++) set(x, y, x % 3 ? '1' : 'H'); set(8, 7, 'R'); set(9, 7, 'R'); }],
+  blankpass: [16, 16, set => { for (let y = 3; y < 14; y++) for (let x = 2; x < 14; x++) set(x, y, x === 2 || y === 3 ? 'x' : 'H'); for (let x = 4; x < 12; x++) set(x, 6, 'h'); ellR(set, 10, 10.5, 2.2, 2.2, RP.red); set(9, 10, 'p'); }],
+  almanac: [16, 16, set => { boxR(set, 3, 2, 12, 14, ['v', 'N', 'b', 'B']); for (let y = 3; y < 14; y++) set(13, y, 'H'); set(7, 6, 'y'); set(6, 7, 'y'); set(8, 7, 'Y'); set(7, 8, 'y'); set(9, 10, 'h'); set(5, 11, 'h'); }],
+  inkset: [16, 16, set => { for (let y = 8; y < 15; y++) { const w = y < 9 ? 2 : 4; for (let x = Math.ceil(6 - w); x <= Math.floor(6 + w); x++) set(x, y, x < 5 ? 'b' : x > 8 ? '0' : '1'); } set(5, 7, 'q'); set(6, 7, 'q'); seg(set, 7, 8, 13, 0, 'x'); seg(set, 8, 8, 14, 1, 'Q'); seg(set, 9, 8, 12, 2, 'H'); set(13, 0, 'x'); }],
+  // реликвии
+  banner: [16, 32, set => { for (let y = 1; y < 31; y++) { set(2, y, 'o'); set(3, y, 'W'); } for (let y = 3; y < 24; y++) for (let x = 4; x < 15; x++) { if (y > 18 && (x + y) % 3 === 0) continue; if (x > 12 && y % 4 === 0) continue; set(x, y, (x + y * 2) % 9 === 0 ? 'r' : x < 6 ? 'p' : 'R'); } for (let y = 8; y < 14; y++) for (let x = 7; x < 11; x++) set(x, y, Math.abs(x - 8.5) + Math.abs(y - 10.5) < 2.5 ? '1' : 'R'); set(11, 15, 'r'); set(6, 17, 'r'); }],
+  rustybow: [16, 32, set => { for (let y = 8; y < 30; y++) { set(7, y, 'W'); set(8, y, 'w'); } for (let a = 0; a <= 20; a++) { const x = 1 + a * 0.7, y = 9 - Math.sin(a / 20 * Math.PI) * 4; set(Math.round(x), Math.round(y), a % 3 ? 'R' : 'r'); set(Math.round(x), Math.round(y) + 1, 'r'); } for (let y = 3; y < 11; y++) set(8, y, y % 2 ? 'R' : 'q'); for (let y = 18; y < 22; y++) set(9, y, 'R'); }],
+  arrowheads: [16, 16, set => { const head = (x, y) => { set(x, y, 'Q'); set(x - 1, y + 1, 'Q'); set(x, y + 1, 'q'); set(x + 1, y + 1, '2'); set(x - 1, y + 2, 'q'); set(x, y + 2, 'q'); set(x + 1, y + 2, '2'); set(x, y + 3, 'R'); }; head(4, 3); head(9, 2); head(7, 8); head(12, 9); head(3, 10); }],
+  // запретное
+  dope: [16, 16, set => { for (let k = 0; k < 4; k++) seg(set, 8, 6, 3 + k * 3, 14 - (k % 2), k % 2 ? 'H' : 'x'); ellR(set, 8, 5, 3, 2.5, ['u', 'h', 'H', 'x']); seg(set, 8, 3, 6, 0, 'G'); seg(set, 8, 3, 11, 0, 'l'); }],
+  poppy: [16, 16, set => { bottleR(set, 7, 1, 14, 3.5, 3, ['0', '1', 'v', 'V'], ['0', 'v'], 'w'); set(5, 8, 'p'); set(6, 7, 'p'); }],
+  rum: [32, 32, set => { barrelR(set, 4, 5, 27, 30, ['w', 'W', 'o', 'O'], RP.copper); ellR(set, 15.5, 5, 10.5, 2.4, RP.pine, true); for (let y = 14; y < 20; y++) for (let x = 11; x < 21; x++) set(x, y, (x + y) % 2 ? '1' : '0'); set(15, 16, 'x'); set(16, 16, 'x'); set(15, 17, 'x'); set(16, 18, 'x'); set(27, 20, 'O'); set(28, 20, 'h'); }],
+  smokeweed: [16, 16, set => { for (let k = 0; k < 5; k++) seg(set, 4 + k * 2, 13, 3 + k * 2.4, 4, k % 2 ? 'L' : 'l'); for (let x = 3; x < 13; x++) set(x, 10, 'R'); set(7, 2, 'Q'); set(8, 1, 'Q'); set(6, 0, 'q'); }],
+  witchhoney: [16, 16, set => { for (let y = 4; y < 15; y++) for (let x = 3; x < 13; x++) { const t = (x - 7.5) / 5; set(x, y, t < -0.6 ? 'L' : t > 0.6 ? 'g' : y < 7 ? 'G' : 'l'); } for (let x = 3; x < 13; x++) { set(x, 3, 'u'); set(x, 2, 'v'); } set(5, 8, 'L'); set(8, 11, 'V'); set(9, 9, 'V'); set(4, 6, 'x'); }],
+  fakecoin: [16, 16, set => { pouchR(set, 6, 3, 14, 4.5, RP.burlap, 'r'); coinR(set, 12, 11, 2.5, ['O', 'h', 't', 'x']); coinR(set, 11, 14, 2.2, ['O', 'h', 't', 'x']); }],
+  fakeseal: [16, 16, set => { for (let y = 2; y < 9; y++) { set(7, y, 'o'); set(8, y, 'W'); } ellR(set, 7.5, 2, 2, 1.5, RP.wood); for (let y = 9; y < 14; y++) for (let x = 3; x < 13; x++) set(x, y, x === 3 ? 'k' : x === 12 ? 'c' : 'C'); for (let x = 4; x < 12; x++) set(x, 13, 'r'); set(6, 14, 'r'); set(9, 14, 'r'); }]
+});
+// каталог лора 6 целиком: размеры, цены, пометки (spoil портится, fake подделка, hot часто краденое, contra контрабанда, broken ломаное, wsp нужно нашёптанным), src где взять
+const CATALOG = {
+  bread: {name: 'Ржаной каравай', cat: 'food', w: 1, h: 1, price: 4, d: 'Тяжёлый, с отрубями. В Подмостье его режут на шесть частей.', src: 'К Г М', spoil: 1},
+  roach: {name: 'Вяленая плотва', cat: 'food', w: 1, h: 1, price: 6, d: 'Связка из пяти рыбин, пахнет на всю лавку.', src: 'К О Вз'},
+  salt: {name: 'Мешочек соли', cat: 'food', w: 1, h: 1, price: 12, d: 'Серая речная соль. Летом без неё не сохранить рыбу.', src: 'Г О'},
+  honey: {name: 'Кадушка мёда', cat: 'food', w: 1, h: 2, price: 30, d: 'Тёмный гречишный мёд с пасек за Сорочьим полем.', src: 'К Г'},
+  cheese: {name: 'Головка сыра', cat: 'food', w: 2, h: 2, price: 45, d: 'Овечий сыр в воске. Слуги с Холма берут для господ.', src: 'Г О З'},
+  token: {name: 'Хлебный жетон', cat: 'food', w: 1, h: 1, price: 20, d: 'Медный кружок Хлебного приказа. Номиналы 5, 10, 20, 40.', src: 'К В Ч', fake: 1},
+  sausage: {name: 'Кровяная колбаса', cat: 'food', w: 1, h: 1, price: 9, d: 'Кольцо колбасы в чистой тряпице. Тряпица чистая, это главное.', src: 'К Г', spoil: 1},
+  pickles: {name: 'Бочонок солёных груздей', cat: 'food', w: 1, h: 2, price: 18, d: 'Грузди с болот, крепкие, хрустят на весь мост.', src: 'К Вб'},
+  crayfish: {name: 'Корзина раков', cat: 'food', w: 1, h: 2, price: 14, d: 'Шевелятся. Ловили у свай, лучше не думать, чем кормились.', src: 'Вз К', spoil: 1},
+  sugar: {name: 'Голова сахара', cat: 'food', w: 1, h: 1, price: 38, d: 'Заморская роскошь. На Холме её колют серебряными щипцами.', src: 'Г О В'},
+  pie: {name: 'Пирог с вязигой', cat: 'food', w: 1, h: 1, price: 7, d: 'Горячий, если покупать с утра. К вечеру просто пирог.', src: 'К М', spoil: 1},
+  groats: {name: 'Мешок пшена', cat: 'food', w: 1, h: 2, price: 11, d: 'Казённое пшено с клеймом приказа. Клеймо срезано.', src: 'Г О А'},
+  eel: {name: 'Копчёный угорь', cat: 'food', w: 1, h: 1, price: 16, d: 'Жирный, золотистый. Коптили на плавнике с Гнилой заводи.', src: 'Вз К'},
+  water: {name: 'Очищенная вода', cat: 'drink', w: 1, h: 2, price: 9, d: 'Кувшин кипячёной воды через уголь и песок. Ветлу пить нельзя.', src: 'М К'},
+  wine: {name: 'Сорочинское вино', cat: 'drink', w: 1, h: 2, price: 70, d: 'Вино из-за реки. После войны его не возят, тем дороже.', src: 'Г В Ч', hot: 1},
+  kvass: {name: 'Жбан кваса', cat: 'drink', w: 1, h: 2, price: 5, d: 'Кислый, ядрёный. Грузчики пьют его вместо воды.', src: 'К М', spoil: 1},
+  mead: {name: 'Медовуха', cat: 'drink', w: 1, h: 2, price: 22, d: 'Сладкая, коварная. Третья кружка всегда лишняя.', src: 'М К Г'},
+  beer: {name: 'Бочонок пива', cat: 'drink', w: 2, h: 2, price: 35, d: 'Пиво с Пивного двора. Бочонок тяжёлый, пиво лёгкое.', src: 'Г О'},
+  tea: {name: 'Плитка степного чая', cat: 'drink', w: 1, h: 1, price: 24, d: 'Спрессованный чай со степи. Заваривают с солью и жиром.', src: 'О Г'},
+  sbiten: {name: 'Сбитень в баклаге', cat: 'drink', w: 1, h: 1, price: 12, d: 'Горячий мёд с пряностями. Зимой на мосту его берут все.', src: 'М К'},
+  cherry: {name: 'Вишнёвая наливка', cat: 'drink', w: 1, h: 1, price: 28, d: 'Бутыль тёмного стекла. Вишня из сада, который сгорел в войну.', src: 'К М'},
+  potion: {name: 'Целебное зелье', cat: 'med', w: 1, h: 1, price: 35, d: 'Алая жидкость в склянке, пробка под сургучом Палаты целителей.', src: 'Г К Ч', fake: 1},
+  bandage: {name: 'Льняные бинты', cat: 'med', w: 1, h: 1, price: 8, d: 'Рулон чистого полотна. Чистого - громко сказано.', src: 'Г К М'},
+  fat: {name: 'Барсучий жир', cat: 'med', w: 1, h: 1, price: 14, d: 'От ожогов, обморожений и от всего, если верить продавцу.', src: 'К Вб'},
+  brew: {name: 'Бодрящий отвар', cat: 'med', w: 1, h: 1, price: 18, d: 'Горький отвар коры и мяты. Грузчики пьют перед ночной сменой.', src: 'М К'},
+  salve: {name: 'Мазь от ожогов', cat: 'med', w: 1, h: 1, price: 20, d: 'Жёлтая мазь в ракушке. Кузнецы берут по три.', src: 'М К'},
+  fevertonic: {name: 'Настойка от лихоманки', cat: 'med', w: 1, h: 1, price: 30, d: 'Горькая, как правда. Помогает лучше оберега.', src: 'Г К'},
+  leeches: {name: 'Банка пиявок', cat: 'med', w: 1, h: 1, price: 15, d: 'Живые и голодные. Лекари с Холма берут по десятку.', src: 'Вб К'},
+  splint: {name: 'Лубок и шины', cat: 'med', w: 1, h: 2, price: 12, d: 'Дощечки и ремни для сломанной руки. В Подмостье ходовой товар.', src: 'М К'},
+  antidote: {name: 'Противоядие', cat: 'med', w: 1, h: 1, price: 60, d: 'Мутная склянка. Помогает от трёх ядов из пяти.', src: 'Г Ч'},
+  toothkit: {name: 'Набор зубодёра', cat: 'med', w: 1, h: 2, price: 40, d: 'Щипцы и бутылка для храбрости. Бутылка пустая.', src: 'К А'},
+  sleepherb: {name: 'Сон-трава', cat: 'herb', w: 1, h: 1, price: 10, d: 'Сушёная трава для крепкого сна. Нашёптанные скупают её охапками.', src: 'Вб К'},
+  mint: {name: 'Мята и ивовая кора', cat: 'herb', w: 1, h: 1, price: 5, d: 'Пучок мяты и горсть коры. Основа для половины отваров.', src: 'Вб Г'},
+  nettle: {name: 'Жгучая крапива', cat: 'herb', w: 1, h: 1, price: 3, d: 'Жжётся даже сушёная. Из неё ткут грубое полотно и варят щи.', src: 'Вб'},
+  mandrake: {name: 'Корень мандрагоры', cat: 'herb', w: 1, h: 1, price: 65, d: 'Кричит, если выдернуть днём. Выдёргивали ночью.', src: 'Вб Ч'},
+  wolfsbane: {name: 'Волчий корень', cat: 'herb', w: 1, h: 1, price: 24, d: 'Яд. Знахари берут для мази, отравители для другого.', src: 'Вб Ч', contra: 1},
+  ash: {name: 'Рябиновая зола', cat: 'herb', w: 1, h: 1, price: 6, d: 'Зола от рябиновых веток. Для щёлока, мыла и обрядов.', src: 'М К'},
+  sulfur: {name: 'Комок серы', cat: 'herb', w: 1, h: 1, price: 18, d: 'Пахнет так, как в Подмостье пахнет каждая весна.', src: 'Г О'},
+  saltpeter: {name: 'Мешочек селитры', cat: 'herb', w: 1, h: 1, price: 22, d: 'Без грамоты Стражи её не продают. Грамот мало, селитры много.', src: 'Ч Вр', contra: 1},
+  palemush: {name: 'Бледный гриб', cat: 'herb', w: 1, h: 1, price: 9, d: 'Растёт под сваями. Есть нельзя, продавать можно.', src: 'Вб Вз'},
+  wax: {name: 'Свечной воск', cat: 'mat', w: 1, h: 1, price: 12, d: 'Жёлтые бруски со Свечной улицы.', src: 'Г К', wsp: 1},
+  thread: {name: 'Вощёная нить', cat: 'mat', w: 1, h: 1, price: 6, d: 'Катушка крепкой нити. Сапожники и швеи берут десятками.', src: 'Г К', wsp: 1},
+  planks: {name: 'Дубовые доски', cat: 'mat', w: 2, h: 2, price: 22, d: 'Связка досок от разобранного причала.', src: 'О Вр'},
+  oil: {name: 'Ламповое масло', cat: 'mat', w: 1, h: 1, price: 10, d: 'Кувшинчик масла для фонарей. Ночью без него лавку не видно.', src: 'Г К'},
+  pearl: {name: 'Речной жемчуг', cat: 'mat', w: 1, h: 1, price: 40, d: 'Мелкие кривые жемчужины из ракушек Ветлы.', src: 'Вз К', wsp: 1},
+  leather: {name: 'Выделанная кожа', cat: 'mat', w: 1, h: 2, price: 26, d: 'Свёрток телячьей кожи. Пахнет дубильней и деньгами.', src: 'О Г'},
+  linen: {name: 'Отрез льна', cat: 'mat', w: 1, h: 2, price: 15, d: 'Серое полотно. Из него шьют рубахи, бинты и саваны.', src: 'Г К'},
+  tar: {name: 'Бочонок дёгтя', cat: 'mat', w: 1, h: 2, price: 12, d: 'Для лодок, колёс и ворот тех, кто провинился.', src: 'О Г'},
+  rope: {name: 'Бухта каната', cat: 'mat', w: 2, h: 2, price: 18, d: 'Мокрый канат с пристаней. Высохнет, будет как новый.', src: 'Вз О К'},
+  glass: {name: 'Битое стекло', cat: 'mat', w: 1, h: 1, price: 4, d: 'Осколки цветных окон. Гордей плавит из них линзы.', src: 'Вр Вз'},
+  fur: {name: 'Лисья шкура', cat: 'mat', w: 1, h: 2, price: 48, d: 'Рыжая, с белым кончиком хвоста. С Холма приходят за такими.', src: 'К В', hot: 1},
+  bones: {name: 'Мешок костей', cat: 'mat', w: 1, h: 2, price: 5, d: 'Мука для пашни. Не спрашивай, чьи.', src: 'Вп'},
+  wire: {name: 'Медная проволока', cat: 'metal', w: 1, h: 1, price: 15, d: 'Моток тонкой меди. Из такой делают шнурки для оберегов.', src: 'Г К Мг', wsp: 1},
+  scrap: {name: 'Медный лом', cat: 'metal', w: 1, h: 2, price: 20, d: 'Гнутые котелки, пряжки, обрезки. Принимают на вес.', src: 'К Вр Вп', wsp: 1},
+  bogore: {name: 'Болотная руда', cat: 'metal', w: 1, h: 2, price: 8, d: 'Рыжие комья со дна болота. В них больше железа, чем кажется.', src: 'Вб'},
+  ironbar: {name: 'Железная крица', cat: 'metal', w: 1, h: 2, price: 30, d: 'Ноздреватый слиток. Кузнецы с Медной улицы ругаются, но берут.', src: 'Г О М'},
+  pewter: {name: 'Оловянная посуда', cat: 'metal', w: 1, h: 1, price: 10, d: 'Миска и две ложки. Олово мягкое, на ложках следы зубов.', src: 'К Вр'},
+  silverscrap: {name: 'Серебряный лом', cat: 'metal', w: 1, h: 1, price: 90, d: 'Сплющенные кубки и оборванные цепочки. Чей герб был, уже не видно.', src: 'В Вр Ч', hot: 1},
+  nails: {name: 'Ящик гвоздей', cat: 'metal', w: 1, h: 1, price: 9, d: 'Кованые гвозди. Половина прямые.', src: 'Г Вр'},
+  leadshot: {name: 'Свинцовая дробь', cat: 'metal', w: 1, h: 1, price: 14, d: 'Мешочек дроби для охотников. Тяжёлый, как совесть.', src: 'Г Вп'},
+  watch: {name: 'Карманные часы', cat: 'mech', w: 1, h: 1, price: 160, d: 'Тикают громко. Ни разу не показывали верного времени.', src: 'К В Мг М', hot: 1},
+  brokenwatch: {name: 'Сломанные часы', cat: 'mech', w: 1, h: 1, price: 25, d: 'Стекло треснуло, стрелки стоят. В мастерской их можно оживить.', src: 'Вп Вр К', broken: 1},
+  springs: {name: 'Часовые пружины', cat: 'mech', w: 1, h: 1, price: 12, d: 'Коробочка тонких пружин. Без них ни один механизм не идёт.', src: 'Мг Вр'},
+  clockwork: {name: 'Заводной механизм', cat: 'mech', w: 1, h: 1, price: 45, d: 'Шестерни и пружина от неизвестно чего. Если завести, куда-то идёт.', src: 'Мг Вр'},
+  musicbox: {name: 'Музыкальная шкатулка', cat: 'mech', w: 1, h: 2, price: 85, d: 'Играет колыбельную с Холма. В Подмостье такую не поют.', src: 'К В Мг', hot: 1},
+  lockmech: {name: 'Замок с секретом', cat: 'mech', w: 1, h: 1, price: 55, d: 'Открывается тремя поворотами в разные стороны. Или ломом.', src: 'Мг Г'},
+  spyglass: {name: 'Подзорная труба', cat: 'mech', w: 1, h: 2, price: 120, d: 'Видно Холм так близко, что хочется отвернуться.', src: 'К В А', hot: 1},
+  compass: {name: 'Компас речника', cat: 'mech', w: 1, h: 1, price: 50, d: 'Стрелка дрожит у моста. Речники говорят, это не к добру.', src: 'К Вз'},
+  scales: {name: 'Весы с гирями', cat: 'mech', w: 1, h: 2, price: 40, d: 'Гири честные. Проверяли. Дважды.', src: 'Г К'},
+  gnomelamp: {name: 'Гномий светильник', cat: 'mech', w: 1, h: 2, price: 140, d: 'Светит без масла. Как, не знает даже Гордей.', src: 'Вр Ч'},
+  automaton: {name: 'Заводная птичка', cat: 'mech', w: 1, h: 1, price: 95, d: 'Поёт три песни, четвёртую забыла.', src: 'Мг В'},
+  charm: {name: 'Медный оберег по грошу', cat: 'arcane', w: 1, h: 1, price: 3, d: 'Бляшка со знаком на шнурке. Сорокины продают их тысячами.', src: 'К Г', wsp: 1},
+  handcharm: {name: 'Оберег-самоделка', cat: 'arcane', w: 1, h: 1, price: 14, d: 'Оберег из кости и нити, без знака. Пустой, зато честный.', src: 'М'},
+  dice: {name: 'Гадальные кости', cat: 'arcane', w: 1, h: 1, price: 20, d: 'Бараньи бабки с вырезанными рунами. Врут ровно наполовину.', src: 'К Вп'},
+  dbell: {name: 'Утопленный колокольчик', cat: 'arcane', w: 1, h: 1, price: 55, d: 'Медный колокольчик со дна Ветлы. Звенит, только когда его не трогают.', src: 'Вз'},
+  silveramulet: {name: 'Серебряный амулет с Холма', cat: 'arcane', w: 1, h: 1, price: 120, d: 'Гладкий серебряный круг без знака. Знать носит такие вместо меди.', src: 'В Ч З', hot: 1},
+  lightstone: {name: 'Светокамень', cat: 'arcane', w: 1, h: 1, price: 75, d: 'Тёплый камень, светится в темноте. Тускнеет, если на него ругаться.', src: 'Вр Ч'},
+  runeshard: {name: 'Обломок рунного камня', cat: 'arcane', w: 1, h: 2, price: 110, d: 'Отколот от парапета Кривого моста. Стража ищет такие, Сорокины скупают.', src: 'Вз Ч', contra: 1},
+  dowsing: {name: 'Лоза водоискателя', cat: 'arcane', w: 1, h: 1, price: 30, d: 'Раздвоенная ветка. Над Ветлой дёргается так, что руки болят.', src: 'Вб К'},
+  scrymirror: {name: 'Гадальное зеркальце', cat: 'arcane', w: 1, h: 1, price: 70, d: 'Мутное, в оправе из рога. Показывает то, что хочешь увидеть.', src: 'Мг К'},
+  amber: {name: 'Янтарь с мухой', cat: 'arcane', w: 1, h: 1, price: 40, d: 'Муха внутри сидит тысячу лет. Ей тоже некуда спешить.', src: 'К Вз'},
+  blackcandle: {name: 'Чёрная свеча', cat: 'arcane', w: 1, h: 1, price: 25, d: 'Для обрядов, которые Совет запретил. Горит без дыма.', src: 'Ч', contra: 1},
+  dagger: {name: 'Кинжал', cat: 'arms', w: 1, h: 2, price: 45, d: 'Простой кинжал в ножнах. В Подмостье спрашивают чаще, чем хлеб.', src: 'К Г А'},
+  smallbow: {name: 'Короткий самострел', cat: 'arms', w: 1, h: 2, price: 110, d: 'Ручной самострел для ближнего боя. Стража отбирает сразу.', src: 'Ч М', contra: 1},
+  flail: {name: 'Кистень', cat: 'arms', w: 1, h: 1, price: 30, d: 'Гиря на цепи. Оружие грабителей и сторожей.', src: 'В Ч', contra: 1},
+  spear: {name: 'Рогатина', cat: 'arms', w: 1, h: 3, price: 35, d: 'Охотничья рогатина на медведя. Медведей у моста нет, рогатины есть.', src: 'Г Вп'},
+  sword: {name: 'Кованый меч', cat: 'arms', w: 1, h: 3, price: 130, d: 'Добрый клинок длиннее локтя. Без грамоты Стражи за него колодки.', src: 'Вп Ч А', contra: 1},
+  bolts: {name: 'Колчан болтов', cat: 'arms', w: 1, h: 2, price: 20, d: 'Двадцать болтов с железными жалами. К самострелу или к арбалету.', src: 'Ч М', contra: 1},
+  sling: {name: 'Праща', cat: 'arms', w: 1, h: 1, price: 6, d: 'Ремень и камень. Мальчишки Подмостья бьют из неё чаек и окна.', src: 'К М'},
+  powder: {name: 'Бочонок пороха', cat: 'arms', w: 2, h: 2, price: 150, d: 'Хватит, чтобы мост стал прямым. Держать подальше от фонаря.', src: 'Ч', contra: 1},
+  bow: {name: 'Охотничий лук', cat: 'arms', w: 1, h: 3, price: 60, d: 'Тисовый лук с новой тетивой. Законно, пока стреляешь в уток.', src: 'Г К'},
+  boots: {name: 'Сапоги', cat: 'armor', w: 1, h: 2, price: 40, d: 'Добротные, с подковками. Прежний хозяин в них уже не пойдёт.', src: 'К Г А'},
+  cloak: {name: 'Шерстяной плащ', cat: 'armor', w: 1, h: 2, price: 30, d: 'Тёплый, тяжёлый, пахнет овцой и дождём.', src: 'К Г'},
+  helmet: {name: 'Помятый шлем', cat: 'armor', w: 1, h: 1, price: 25, d: 'Сорочинский шлем с вмятиной. Того, кто его носил, вмятина не спасла.', src: 'Вп А'},
+  mail: {name: 'Кольчуга', cat: 'armor', w: 2, h: 2, price: 160, d: 'Кольца местами порваны. Кузнец залатает за неделю.', src: 'Вп Ч А'},
+  guardcoat: {name: 'Кафтан стражника', cat: 'armor', w: 1, h: 2, price: 70, d: 'Синий кафтан мостовой стражи. Носить его чужому нельзя, а хочется многим.', src: 'В Ч', contra: 1},
+  gloves: {name: 'Бархатные перчатки', cat: 'armor', w: 1, h: 1, price: 45, d: 'Перчатки с Холма, мягкие, как голос Сорокина.', src: 'К В', hot: 1},
+  fishcoat: {name: 'Рыбацкая роба', cat: 'armor', w: 1, h: 2, price: 12, d: 'Просмолённая роба. Не промокает, не греет, не снимается.', src: 'К Вз'},
+  beaverhat: {name: 'Бобровая шапка', cat: 'armor', w: 1, h: 1, price: 55, d: 'Шапка как у купца. Купцом от неё не станешь, но похож.', src: 'К Г'},
+  lockpick: {name: 'Отмычка', cat: 'tool', w: 1, h: 1, price: 28, d: 'Набор изогнутых крючков в кожаной скрутке.', src: 'М Ч', contra: 1},
+  net: {name: 'Рыболовная сеть', cat: 'tool', w: 2, h: 2, price: 26, d: 'Старая, но целая. Подмостье живёт этой сетью.', src: 'К Вз'},
+  axe: {name: 'Плотницкий топор', cat: 'tool', w: 1, h: 2, price: 32, d: 'Топор с новым топорищем и старым лезвием.', src: 'Г К'},
+  lantern: {name: 'Медный фонарь', cat: 'tool', w: 1, h: 2, price: 38, d: 'Фонарь с цветным стеклом, такие висят на мосту.', src: 'Г К Мг'},
+  hammer: {name: 'Кузнечный молот', cat: 'tool', w: 1, h: 2, price: 24, d: 'Тяжёлый молот. Ручка отполирована чужими ладонями.', src: 'Г О'},
+  shovel: {name: 'Лопата старьёвщика', cat: 'tool', w: 1, h: 3, price: 15, d: 'Короткая, с зазубренным краем. Такой ты копал поле пятнадцать лет.', src: 'Г К'},
+  saw: {name: 'Пила', cat: 'tool', w: 1, h: 2, price: 20, d: 'Двуручная пила. Найди второго, и можно работать.', src: 'Г Вр'},
+  hooks: {name: 'Рыболовные крючки', cat: 'tool', w: 1, h: 1, price: 5, d: 'Горсть крючков в берестяной коробке.', src: 'Г К'},
+  jewelloupe: {name: 'Ювелирная лупа', cat: 'tool', w: 1, h: 1, price: 80, d: 'Видно трещину в сургуче и ложь в глазах продавца.', src: 'Мг'},
+  crowbar: {name: 'Фомка', cat: 'tool', w: 1, h: 2, price: 22, d: 'Законная вещь. Стражник всё равно спросит, зачем она.', src: 'Г В'},
+  tobacco: {name: 'Трубочный табак гильдейский', cat: 'lux', w: 1, h: 1, price: 25, d: 'Пачка в бурой бумаге с сургучной печатью Табачной гильдии.', src: 'Г К Ч', fake: 1},
+  silk: {name: 'Шёлковый платок', cat: 'lux', w: 1, h: 1, price: 60, d: 'Заморский шёлк с узором из птиц.', src: 'К О'},
+  spoon: {name: 'Серебряная ложка с гербом', cat: 'lux', w: 1, h: 1, price: 50, d: 'Ложка с гербом одного из домов Холма. Чей герб, лучше не спрашивать.', src: 'В Вз', hot: 1},
+  perfume: {name: 'Духи с Холма', cat: 'lux', w: 1, h: 1, price: 90, d: 'Флакон с притёртой пробкой. Пахнет садом, в который тебя не пустят.', src: 'Г К'},
+  ring: {name: 'Перстень с камнем', cat: 'lux', w: 1, h: 1, price: 180, d: 'Тяжёлый перстень с тёмным камнем. Снят, скорее всего, вместе с пальцем.', src: 'В Ч', hot: 1},
+  snuffbox: {name: 'Серебряная табакерка', cat: 'lux', w: 1, h: 1, price: 110, d: 'Табакерка с вензелем. Внутри ещё пахнет хозяином.', src: 'В К', hot: 1},
+  porcelain: {name: 'Фарфоровая чашка', cat: 'lux', w: 1, h: 1, price: 65, d: 'Одна. Блюдце разбили при переезде.', src: 'К А'},
+  portrait: {name: 'Портрет в раме', cat: 'lux', w: 2, h: 2, price: 140, d: 'Чей-то прадед в парике. Глядит с укором на всех, кто его несёт.', src: 'В К', hot: 1},
+  lace: {name: 'Кружево', cat: 'lux', w: 1, h: 1, price: 50, d: 'Тонкое кружево. Плела слепнущая мастерица из Подмостья.', src: 'К Г'},
+  candlestick: {name: 'Серебряный подсвечник', cat: 'lux', w: 1, h: 2, price: 130, d: 'Подсвечник на три свечи. Тяжелее, чем кажется, и дороже, чем стоит.', src: 'В Ч А', hot: 1},
+  spices: {name: 'Перец и гвоздика', cat: 'lux', w: 1, h: 1, price: 60, d: 'Мешочек заморских пряностей. Чихать от них - тоже роскошь.', src: 'О Ч'},
+  prayerbook: {name: 'Молитвенник с застёжкой', cat: 'paper', w: 1, h: 1, price: 45, d: 'Медная застёжка, на полях чьи-то подсчёты долгов.', src: 'К А'},
+  rivermap: {name: 'Карта Ветлы', cat: 'paper', w: 1, h: 1, price: 70, d: 'Старая лоция с мелями и протоками. На ней моста ещё нет.', src: 'К Вр'},
+  ledger: {name: 'Долговая книга', cat: 'paper', w: 1, h: 2, price: 30, d: 'Кто кому должен. Дорого стоит для тех, кто должен.', src: 'В', hot: 1},
+  leaflets: {name: 'Пачка листовок', cat: 'paper', w: 1, h: 1, price: 10, d: 'Листовки Вольных. За такую пачку неделя в колодках.', src: 'К Ч', contra: 1},
+  blankpass: {name: 'Пустая подорожная', cat: 'paper', w: 1, h: 1, price: 85, d: 'Бумага с печатью, но без имени. С ней уходят из города те, кому нельзя.', src: 'Ч М', contra: 1},
+  almanac: {name: 'Альманах звездочёта', cat: 'paper', w: 1, h: 1, price: 35, d: 'Предсказания на год. Прошлогодние сбылись наполовину.', src: 'К Г'},
+  inkset: {name: 'Чернильница с перьями', cat: 'paper', w: 1, h: 1, price: 15, d: 'Чернила из чернильного орешка. Писари с Холма берут коробками.', src: 'Г К'},
+  oldblade: {name: 'Ржавый клинок с поля', cat: 'relic', w: 1, h: 2, price: 16, d: 'Меч Сорочьей войны, годится только на перековку.', src: 'Вп'},
+  buckle: {name: 'Пряжка с гербом Сорочинска', cat: 'relic', w: 1, h: 1, price: 12, d: 'Позеленевшая пряжка с вороной. Коллекционеры берут дюжинами.', src: 'Вп'},
+  banner: {name: 'Обрывок знамени', cat: 'relic', w: 1, h: 2, price: 55, d: 'Коллекционеры с Холма платят за пятна крови отдельно.', src: 'Вп К'},
+  medal: {name: 'Медаль за Сорочье поле', cat: 'relic', w: 1, h: 1, price: 30, d: 'Медь с позолотой. Её давали живым, а находят у мёртвых.', src: 'Вп К'},
+  warhorn: {name: 'Боевой рог', cat: 'relic', w: 1, h: 2, price: 65, d: 'Рог, которым звали в атаку. Дунешь, и на мосту оборачиваются все.', src: 'Вп'},
+  rustybow: {name: 'Ржавый самострел', cat: 'relic', w: 1, h: 2, price: 20, d: 'Сорочинский самострел без тетивы. В мастерской из него можно сделать короткий самострел.', src: 'Вп', broken: 1},
+  oldcoins: {name: 'Сорочинские монеты', cat: 'relic', w: 1, h: 1, price: 40, d: 'Серебра в них меньше, чем истории.', src: 'Вп Вр'},
+  arrowheads: {name: 'Наконечники стрел', cat: 'relic', w: 1, h: 1, price: 8, d: 'Горсть гранёных наконечников. Некоторые ещё в кости.', src: 'Вп'},
+  dope: {name: 'Дурман-корень', cat: 'vice', w: 1, h: 1, price: 40, d: 'Белый корень, от которого перестаёт болеть всё, включая совесть.', src: 'Ч Вб', contra: 1},
+  poppy: {name: 'Маковая настойка', cat: 'vice', w: 1, h: 1, price: 55, d: 'Тёмная склянка без этикетки. Грузчики пьют, чтобы спать.', src: 'Ч М', contra: 1},
+  rum: {name: 'Бочонок контрабандного рома', cat: 'vice', w: 2, h: 2, price: 90, d: 'С таможней не встречался. В Подмостье за него убивают.', src: 'Ч О', contra: 1},
+  smokeweed: {name: 'Дым-трава', cat: 'vice', w: 1, h: 1, price: 30, d: 'Курят под мостом, чтобы не слышать, как он гудит.', src: 'Ч Вб', contra: 1},
+  witchhoney: {name: 'Ведьмин мёд', cat: 'vice', w: 1, h: 1, price: 70, d: 'От него видят мёртвых. Некоторые потом просят ещё.', src: 'Ч', contra: 1},
+  fakecoin: {name: 'Мешочек фальшивого серебра', cat: 'vice', w: 1, h: 1, price: 60, d: 'Звенит почти как настоящее. Почти - это и есть разница между лавкой и колодками.', src: 'Ч М', contra: 1},
+  fakeseal: {name: 'Поддельная гильдейская печать', cat: 'vice', w: 1, h: 1, price: 120, d: 'Табак становится гильдейским, если очень попросить.', src: 'Ч', contra: 1}
+};
+Object.assign(CATS, {drink: 'напитки', armor: 'доспехи и одежда', paper: 'бумаги и книги', vice: 'запретное'});
+for (const id in CATALOG) { const C = CATALOG[id];
+  if (!ITEMS[id] && ITEM_PAINT[id]) { const [pw, ph, fn] = ITEM_PAINT[id], sp = fromGrid('i2_' + id, itemG(pw, ph, (g, set) => fn(set))); SP[sp.name] = sp; ITEMS[id] = Object.assign({sp: sp.name, art2: true}, C); }
+  else if (ITEMS[id]) for (const k of ['spoil', 'fake', 'hot', 'contra', 'broken', 'wsp', 'src']) if (C[k] != null) ITEMS[id][k] = C[k]; }
 
 // кампания на 30 дней в три действия (требования 3.28): аренда каждые три дня, выкуп в те же дни, выкуп не заканчивает игру
 const RENT0 = {3: 150, 6: 220, 9: 300, 12: 340, 15: 380, 18: 420, 21: 460, 24: 500, 27: 540, 30: 600};
@@ -4380,8 +4708,8 @@ const LINES = {
   volnye: {buy: ['Читал листок? Не наш, а настоящий? Ладно, потом прочтёшь.', 'Масло для фонарей бы. Много. Ну нет, так нет, давай что есть.'],
     sell: ['Отдам за серебро, нам на бумагу не хватает.']}
 };
-const WANTS = {podmoste: ['food', 'food', 'arcane', 'tool', 'herb', 'mat'], holm: ['lux', 'food', 'arcane', 'relic', 'mech'], strazha: ['food', 'med', 'arms', 'metal'],
-  teni: ['lux', 'arms', 'tool', 'mech'], volnye: ['arms', 'tool', 'food', 'metal', 'mat']};
+const WANTS = {podmoste: ['food', 'food', 'arcane', 'tool', 'herb', 'mat', 'drink', 'med'], holm: ['lux', 'food', 'arcane', 'relic', 'mech', 'drink', 'paper'], strazha: ['food', 'med', 'arms', 'metal', 'armor', 'drink'],
+  teni: ['lux', 'arms', 'tool', 'mech', 'drink'], volnye: ['arms', 'tool', 'food', 'metal', 'mat', 'paper', 'armor']};
 const BYE = {buy: ['Спасибо. Бывай.', 'Ну, пойду.', 'Пригодится.'], no: ['Ну и ладно.', 'Пойду в другую лавку.', 'Жадный ты.']};
 // дополнительный учебный клиент для урока 1
 CAST.push({id: 'drunk', name: 'Пьяный грузчик', faction: 'podmoste', seed: 23, role: 'Продаёт фонарь втрое дороже цены.',
@@ -4527,7 +4855,7 @@ function makeQueue(day) {
 const APPR_Q = [{k: 0.6, n: 'потёртая'}, {k: 1, n: 'обычная'}, {k: 1.45, n: 'добротная'}];
 const APPR_LINES = ['Не продаю. Скажи только, сколько это стоит.', 'От деда осталось. Хочу знать цену, а то обманут.', 'Сосед говорит, это дорого. Врёт или нет?', 'Оцени, а? Мне в заклад нести, хочу знать, сколько просить.'];
 function makeAppr(c, r) {
-  const ids = Object.keys(ITEMS).filter(k => !ITEMS[k].shop && !ITEMS[k].box && CATS[ITEMS[k].cat] && ITEMS[k].price >= 8);
+  const ids = Object.keys(ITEMS).filter(k => !ITEMS[k].shop && !ITEMS[k].box && !ITEMS[k].contra && CATS[ITEMS[k].cat] && ITEMS[k].price >= 8);
   c.kind = 'appr'; c.item = ids[Math.floor(r() * ids.length)]; c.q = Math.floor(r() * 3);
   c.truth = Math.max(1, Math.round(ITEMS[c.item].price * APPR_Q[c.q].k)); c.guess = ITEMS[c.item].price;
   c.line = APPR_LINES[Math.floor(r() * APPR_LINES.length)];
@@ -4560,7 +4888,7 @@ function appraise() {
 }
 function makeSeller(c, r) {
   const lines = LINES[c.faction];
-  const ids = Object.keys(ITEMS).filter(k => !ITEMS[k].shop);
+  const ids = Object.keys(ITEMS).filter(k => !ITEMS[k].shop && !ITEMS[k].contra);   // контрабанду днём в окно не несут, она придёт вместе со Стражей и рынком Теней
   c.kind = 'sell'; c.lot = []; delete c.wants; delete c.budget;
   const n = 1 + (r() < 0.4 ? 1 : 0) + (r() < 0.15 ? 1 : 0), same = r() < 0.5;   // бывает оптовый лот одного товара
   let id = ids[Math.floor(r() * ids.length)];
@@ -4606,7 +4934,10 @@ const WANT_LINES = {   // просьба по разряду: подойдёт �
   mat: ['Мастерская стоит, материала нет. Возьму что есть.', 'Мне для работы. Сырьё, любое, лишь бы годное.'],
   metal: ['Кузнец меня послал за металлом. Сколько дашь?', 'Нужно железо или медь. На вес возьму.'],
   mech: ['Часовщик я. Что есть по моей части?', 'Шестерёнки, пружины, любая механика. Беру.'],
-  herb: ['Травница я. Покажи, что из трав есть.', 'Мне на отвары. Травы, коренья, что найдётся.']
+  herb: ['Травница я. Покажи, что из трав есть.', 'Мне на отвары. Травы, коренья, что найдётся.'],
+  drink: ['Горло пересохло. Что есть попить, кроме Ветлы?', 'Праздник у нас. Чего-нибудь налить найдётся?', 'Хозяин гостей ждёт. Дай выпить, да не кислятины.'],
+  armor: ['Зима идёт. Мне бы одёжу потеплее.', 'Есть что надеть? Сапоги прохудились, плащ сгнил.', 'В охрану нанялся. Что есть из доспеха?'],
+  paper: ['Книги есть? Любые, лишь бы с буквами.', 'Мне бы бумагу какую. Записать, что помню.', 'Ищу чтение. Хоть альманах, хоть молитвенник.']
 };
 // просьба конкретной вещи: можно продать одну или несколько таких, сколько хватит денег. {n} - название вещи с маленькой буквы
 const ITEM_LINES = ['Есть {n}? Возьму, сколько денег хватит.', 'Ищу одно: {n}. Найдётся?', 'Говорят, у тебя бывает {n}. Правда?', 'Жена прислала, на бумажке написано: {n}. Есть такое?', 'Хозяин велел взять, а что - вот: {n}. Можно и не одно, если недорого.', 'Только за этим пришёл: {n}. Есть?', 'Слышал, у Кривого моста можно взять {n}. Это к тебе?', 'Нужна вещь, а именно {n}. Остальное не показывай.'];
@@ -6556,6 +6887,8 @@ const RAIDS = {
     empty: ['Торф. Мокрый, чёрный, пустой.', 'Пусто. Вода сразу заливает ямку.', 'Корни ивы, крепкие, не взять.'],
     haz: {text: 'Нога ушла в топь по колено. Выбрался, но к утру заколотит лихоманка.', min: 20, oil: 1, ague: true}}
 };
+// находки по каталогу: всё, что лор кладёт в это место (Вп поле, Вр посад, Вз заводь, Вб болота), кроме контрабанды
+for (const [pl, L] of [['field', 'Вп'], ['posad', 'Вр'], ['zavod', 'Вз'], ['boloto', 'Вб']]) for (const id in ITEMS) { const it = ITEMS[id]; if (RAIDS[pl] && it.src && it.src.split(' ').includes(L) && !it.contra && !RAIDS[pl].loot.some(l => l[0] === id)) RAIDS[pl].loot.push([id, it.price >= 80 ? 1 : 2]); }
 /* ---------- учителя (просьба владельца 22.12): дерево из трёх ветвей, учёба за деньги ночью ---------- */
 // Каждая ветвь - свой учитель и свой стиль игры. Следующий урок открывается, только когда взят предыдущий.
 // Учат по ночам: урок отнимает час ночи и стоит денег. Навыки мягкие: облегчают, но не ломают игру.
@@ -6680,11 +7013,11 @@ function takeAll() {
 // Купленное ночью ложится только в сумку и карманы. Обход рядов отнимает полчаса при входе.
 const MARKET = {
   fair: {stalls: [
-    {who: 'Разносчик', d: 'сырьё для мастерской', pool: ['wax', 'thread', 'wire', 'linen', 'leather', 'oil', 'oil'], n: 4, mul: [0.9, 1.15]},
-    {who: 'Лодочник', d: 'что река принесла', pool: ['roach', 'roach', 'pearl', 'glass', 'palemush', 'compass', 'scrap'], n: 3, mul: [0.75, 1.0]},
+    {who: 'Разносчик', d: 'сырьё для мастерской', pool: ['wax', 'thread', 'wire', 'linen', 'leather', 'oil', 'oil', 'tar', 'nails', 'salt', 'rope'], n: 4, mul: [0.9, 1.15]},
+    {who: 'Лодочник', d: 'что река принесла', pool: ['roach', 'roach', 'pearl', 'glass', 'palemush', 'compass', 'scrap', 'eel', 'crayfish'], n: 3, mul: [0.75, 1.0]},
     {who: 'Оптовик с баржи', d: 'лот одним куском, дешевле на четверть', lot: ['bread', 'roach', 'bandage', 'thread', 'charm', 'glass'], n: 1}]},
   teni: {stalls: [
-    {who: 'Скупщица в капюшоне', d: 'вещи без хозяев, тёплые', pool: ['watch', 'dagger', 'oldcoins', 'compass', 'tobacco', 'lockpick', 'pearl'], n: 4, mul: [0.45, 0.6], hot: true},
+    {who: 'Скупщица в капюшоне', d: 'вещи без хозяев, тёплые', pool: ['watch', 'dagger', 'oldcoins', 'compass', 'tobacco', 'lockpick', 'pearl', 'silverscrap', 'musicbox', 'spyglass'], n: 4, mul: [0.45, 0.6], hot: true},
     {who: 'Человек без лица', d: 'то, о чём не спрашивают', pool: ['lockpick', 'wire', 'potion', 'mandrake'], n: 2, mul: [0.6, 0.8], hot: true}]}
 };
 const RUMORS = [['food', 'Завтра на мосту будут спрашивать еду: баржа с хлебом села на мель.'], ['med', 'Говорят, в Подмостье опять кашляют. Завтра пойдут за снадобьями.'],
