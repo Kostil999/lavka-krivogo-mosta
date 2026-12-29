@@ -79,6 +79,7 @@ kbd{display:none;font-family:"PT Sans",sans-serif;font-size:.72rem;font-weight:7
 #cust .head{display:flex;align-items:baseline;gap:.5rem;flex-wrap:wrap}
 #cName{font-size:1.05rem}
 #cFac{font-size:.85rem}
+.aucLot{display:flex;align-items:center;gap:.4rem;margin:.35rem 0;flex-wrap:wrap}.aucLot .tx{flex:1;min-width:6rem}.aucLot{border-top:1px solid #c9a65a;padding-top:.35rem}.aucBids{display:grid;grid-template-columns:repeat(3,1fr);gap:.3rem;width:100%}.aucBids button{min-height:44px;font-size:.85rem;padding:.15rem .4rem;display:flex;flex-direction:column;align-items:center;line-height:1.1}.aucBids small{font-size:.66rem;opacity:.8;font-family:inherit}.aucRes{font-weight:700}
 #bMirror{font-size:.78rem;min-height:40px;padding:.1rem .5rem}
 #cType{margin-left:auto;font-size:.78rem;padding:.05rem .35rem;border:2px solid #9a6a3c;color:var(--flame)}
 #cType.sell{border-color:var(--strazha);color:var(--strazha)}
@@ -6574,6 +6575,8 @@ function perform(type, d) {
     case 'bribe': return bribe();
     case 'guard': return callGuard();
     case 'mirror': return mirrorLook();
+    case 'guild': return guildOrder(d);
+    case 'auc': return aucBid(d);
     case 'shoot': return shoot();
     case 'owner': return ownerAct(d);
     case 'lupa': return lupaOpen(d);
@@ -6646,7 +6649,7 @@ function startDay() {
   delete G.actEnd;
   G.vitrDay = vitrineEffect(); G.rumorDay = G.rumor || null; G.rumorLeft = G.rumorDay ? 2 : 0; G.rumor = null;
   const nf = newsFx(); if (nf && !G.rumorDay) { G.rumorDay = nf.cat; G.rumorLeft = 2; }
-  G.wwLog = [];
+  G.wwLog = []; G.guildGot = null;
   G.phase = 'day'; G.clock = G.wake === 'rested' ? 8 * 60 + 30 : G.wake === 'cold' ? 9 * 60 + 30 : 9 * 60; G.queue = makeQueue(G.day);
   G.log = {earned: 0, spent: 0, sold: 0, bought: 0, served: 0}; G.repDay = {};
   if (G.day >= 2 && !G.tray.length && usedCells(G.grids.main) >= G.grids.main.w * G.grids.main.h * 0.75) ach('tidy');
@@ -7133,6 +7136,62 @@ function shoot() {
   if (G.falseShots >= 2) { toast('Второй невинный. Стража уводит тебя с моста.', 4000); clearCounterFor(c); leave(''); setTimeout(() => endGame('jail'), 1600); return 'shot'; }
   toast('Это был обычный человек. Суд: штраф ' + fine + ', Подмостье и Стража минус 15. Ещё раз - колодки.', 5200);
   clearCounterFor(c); leave(''); return 'shot';
+}
+/* ---------- гильдейский склад и аукцион конфиската (этап 11, лор 6.2) ---------- */
+const GUILD_CATS = ['food', 'drink', 'med', 'mat', 'tool', 'herb', 'paper'], GUILD_MAX = 6;
+function legalItem(id) { const d = ITEMS[id]; return d && CATS[d.cat] && !d.shop && !d.box && !d.contra && !d.hot && !d.tool && !d.sign && d.cat !== 'vice' && d.cat !== 'gear' && d.cat !== 'store'; }
+function guildList() {   // 8-10 законных товаров на вечер, по базовой цене плюс 10%, с Холмом от 30 без наценки
+  const r = rng(G.seed + G.day * 131 + 7), pool = Object.keys(ITEMS).filter(id => legalItem(id) && GUILD_CATS.includes(ITEMS[id].cat) && ITEMS[id].price <= 90), out = [];
+  const n = 8 + Math.floor(r() * 3); while (out.length < n && pool.length) out.push(pool.splice(Math.floor(r() * pool.length), 1)[0]);
+  return out.sort((a, b) => ITEMS[a].cat.localeCompare(ITEMS[b].cat) || ITEMS[a].price - ITEMS[b].price);
+}
+function guildPrice(id) { return Math.ceil(ITEMS[id].price * ((G.rep.holm || 0) >= 30 ? 1 : 1.1)); }
+function guildOrder(id) {
+  if (G.phase !== 'night' || G.day < 2) { toast('Гильдия принимает заказы вечером, после закрытия.'); return false; }
+  G.guildOrd = G.guildOrd || [];
+  if (id === 'undo') { const x = G.guildOrd.pop(); if (!x) return false; G.coins += x.p; G.log.spent -= x.p; fillDrawer(); return true; }
+  if (!guildList().includes(id)) return false;
+  if (G.guildOrd.length >= GUILD_MAX) { toast('Больше ' + GUILD_MAX + ' вещей за ночь гильдия не возит: одна тележка.'); return false; }
+  const p = guildPrice(id); if (G.coins < p) { toast('Не хватает монет: гильдия берёт вперёд.'); return false; }
+  G.coins -= p; G.log.spent += p; G.guildOrd.push({id, p}); sndCoin(); fillDrawer(); return true;
+}
+function guildDeliver() {   // утром тележка гильдии: на склад, что не влезло - на лоток, остальное деньгами назад
+  const got = [], back = []; let refund = 0;
+  for (const o of (G.guildOrd || [])) { const it = mkItem(o.id); if (autoStore(it)) got.push(ITEMS[o.id].name); else { refund += o.p; back.push(ITEMS[o.id].name); } }
+  G.coins += refund; G.guildGot = got.length || back.length ? {got, back, refund} : null; G.guildOrd = [];
+}
+function guildHtml() {
+  const L = guildList(), ord = G.guildOrd || [], holm = (G.rep.holm || 0) >= 30;
+  return '<h3>Гильдейский склад</h3><p class="dim">Приказчик с конторкой у моста. Законный товар, ' + (holm ? 'для друзей Холма без наценки' : 'базовая цена плюс десятая часть') + '. Платишь сейчас, тележка придёт к открытию. До ' + GUILD_MAX + ' вещей за ночь.</p><div class="shop">' +
+    L.map(id => '<div class="sh"><span class="ic" data-ic="' + id + '"></span><span class="tx"><b>' + ITEMS[id].name + '</b><br><span class="dim">' + CATS[ITEMS[id].cat] + ', ' + ITEMS[id].w + 'x' + ITEMS[id].h + ', в лавке ' + ITEMS[id].price + '</span></span><button class="px" data-guild="' + id + '"' + (G.coins < guildPrice(id) || ord.length >= GUILD_MAX ? ' disabled' : '') + '>' + guildPrice(id) + '</button></div>').join('') + '</div>' +
+    '<p>' + (ord.length ? 'В заказе: ' + ord.map(o => ITEMS[o.id].name).join(', ') + ', всего ' + ord.reduce((a, o) => a + o.p, 0) + '.' : 'Заказ пуст.') + '</p>' +
+    '<div class="btnRow">' + (ord.length ? '<button class="px" id="gUndo">Убрать последнее</button>' : '') + '<button class="px on" id="gBack">Готово<kbd>Backspace</kbd></button></div>';
+}
+// аукцион Стражи: утром в дни аренды три отобранных лота, одна ставка на лот, чем ниже ставка, тем вероятнее перебьют
+const AUC_BIDS = [{k: 0.5, ch: 0.35, w: 'шанс мал'}, {k: 0.6, ch: 0.7, w: 'скорее да'}, {k: 0.7, ch: 1, w: 'наверняка'}];
+function aucState() {
+  if (!RENT_DAYS.includes(G.day) || G.day < 3) return null;
+  if (G.auc && G.auc.day === G.day) return G.auc;
+  const r = rng(G.seed + G.day * 977), pool = Object.keys(ITEMS).filter(id => { const d = ITEMS[id]; return ['arms', 'armor', 'mech', 'tool', 'lux'].includes(d.cat) && !d.shop && !d.box && !d.tool && !d.sign && d.price >= 40 && d.price <= 320; }), lots = [];
+  if (ITEMS.spyglass && r() < 0.5) lots.push({id: 'spyglass'});
+  while (lots.length < 3 && pool.length) { const id = pool.splice(Math.floor(r() * pool.length), 1)[0]; if (!lots.some(l => l.id === id)) lots.push({id}); }
+  G.auc = {day: G.day, lots, rs: Math.floor(r() * 1e9)}; return G.auc;
+}
+function aucBid(d) {
+  const A = aucState(); if (!A || G.phase !== 'morning') { toast('Аукцион уже закрылся.'); return false; }
+  if ((G.rep.strazha || 0) <= -30) { toast('Стража тебя на аукцион не пускает.'); return false; }
+  const [li, bi] = String(d).split(':').map(Number), lot = A.lots[li], B = AUC_BIDS[bi]; if (!lot || !B || lot.res) return false;
+  const price = Math.round(ITEMS[lot.id].price * B.k); if (G.coins < price) { toast('Не хватает монет на такую ставку.'); return false; }
+  const roll = rng(A.rs + li * 31 + 1)();   // исход лота решён заранее: перезагрузка не помогает
+  if (roll < B.ch) { const it = mkItem(lot.id); if (!autoStore(it)) { toast('Выигрыш некуда поставить: освободи место.'); return false; } G.coins -= price; G.log.spent += price; lot.res = 'won'; lot.p = price; sndCoin(); toast('Твоя ставка взяла: ' + ITEMS[lot.id].name + ' за ' + price + '. Бумага со штампом Стражи, вещь чистая.', 3600); }
+  else { lot.res = 'lost'; toast('Перебили: ' + ITEMS[lot.id].name + ' ушёл к другому. Деньги при тебе.', 3200); }
+  fillDrawer(); return true;
+}
+function aucHtml() {
+  const A = aucState(); if (!A) return '';
+  if ((G.rep.strazha || 0) <= -30) return '<div class="news"><b>АУКЦИОН КОНФИСКАТА</b><p>Сегодня Стража продаёт отобранное, но тебя туда не пустят: Стража тебе не доверяет.</p></div>';
+  return '<div class="news"><b>АУКЦИОН КОНФИСКАТА</b><p>Стража продаёт отобранное, по одной ставке на лот. Вещи с бумагой, законные.</p>' + A.lots.map((l, i) => '<div class="aucLot"><span class="ic" data-ic="' + l.id + '"></span><span class="tx"><b>' + ITEMS[l.id].name + '</b><br><span class="dim">в лавке ' + ITEMS[l.id].price + '</span></span>' +
+    (l.res === 'won' ? '<span class="aucRes" style="color:#3b6a2a">твоё за ' + l.p + '</span>' : l.res === 'lost' ? '<span class="aucRes" style="color:#9c2f2a">перебили</span>' : '<span class="aucBids">' + AUC_BIDS.map((B, bi) => { const pr = Math.round(ITEMS[l.id].price * B.k); return '<button class="px" data-auc="' + i + ':' + bi + '" title="' + B.w + '"' + (G.coins < pr ? ' disabled' : '') + '>' + pr + '<small>' + B.w + '</small></button>'; }).join('') + '</span>') + '</div>').join('') + '</div>';
 }
 function heatNow() { let m = 0; for (const [g, gr] of allGrids()) if (g !== 'cust') for (const it of gr.items) { if (it.stolen && !it.theirs && !it.offer) m = Math.max(m, it.heat || 0); } G.tray.forEach(it => { if (it.stolen) m = Math.max(m, it.heat || 0); }); return m; }
 /* ---------- лупа и подделки (этап 8, требования 3.6 и 3.32, лор 6.1) ---------- */
@@ -7753,6 +7812,7 @@ function finishCrafts() {
   const h = homeState();
   if (h.cook) { const R = STOVE[h.cook]; for (let k = 0; k < R.out[1]; k++) { const it = mkItem(R.out[0]); const p = firstFit(h.cellar, it); if (p) { Object.assign(it, p); h.cellar.items.push(it); } else if (!autoStore(it)) G.tray.push(it); } made.push('печь: ' + R.name.toLowerCase() + ', ' + R.out[1] + ' шт.'); h.cook = null; }
   G.made = made;
+  guildDeliver();
 }
 function recipeRow(key, R, stock, btn) {
   const ok = haveFor(R.need, stock);
@@ -8182,6 +8242,12 @@ function fillDrawer() {
     }
     if (!LAY.pc) dockTrade(true);
     if (L.id && L.spot) setTimeout(() => { const h = $('gHint'); if (h) h.scrollIntoView({block: 'nearest'}); }, 0);
+  } else if (k === 'guild') {
+    b.innerHTML = guildHtml();
+    b.querySelectorAll('[data-ic]').forEach(e => e.appendChild(scaled(itemArt(e.dataset.ic, 0), 2)));
+    b.querySelectorAll('[data-guild]').forEach(x => x.onclick = () => act('guild', x.dataset.guild));
+    if ($('gUndo')) $('gUndo').onclick = () => act('guild', 'undo');
+    $('gBack').onclick = () => openDrawer('summary');
   } else if (k === 'gordey') {
     const sh = SHELVES[G.shelves || 0];
     b.innerHTML = '<h3>Старая мельница, лавка Гордея</h3><p class="dim">Пахнет маслом и стружкой. Гордей не видит, но слышит, как ты считаешь монеты.</p><div class="shop" id="shopList">' +
@@ -8237,6 +8303,8 @@ function fillDrawer() {
       '<p>' + (G.stolen.length ? 'Ночью украли: ' + G.stolen.map(esc).join(', ') + '.' : 'Ночью ничего не пропало.') + '</p>' +
       (G.wake === 'cold' ? '<p style="color:#d9543f">Ночью ударил мороз, а печь не топлена. Продрог, встал поздно: откроешься в половине десятого, и покупателем меньше.</p>' : '') +
       ((G.made || []).length ? '<p>Готово к утру: ' + G.made.map(esc).join('; ') + '.</p>' : '') +
+      (G.guildGot ? '<p>' + (G.guildGot.got.length ? 'Тележка гильдии привезла: ' + G.guildGot.got.map(esc).join(', ') + '.' : '') + (G.guildGot.back.length ? ' Не влезло, деньги вернули (' + G.guildGot.refund + '): ' + G.guildGot.back.map(esc).join(', ') + '.' : '') + '</p>' : '') +
+      aucHtml() +
       ((G.lost || []).length ? '<p>' + G.lost.map(esc).join('. ').replace(/^./, c => c.toUpperCase()) + '.</p>' : '') +
       (G.officer ? '<p style="color:#d9543f">Улики дошли до порога. Сегодня первым к окну придёт офицер Стражи.</p>' : G.inspWarn ? '<p style="color:#d9543f">' + esc(G.inspWarn) + '</p>' : '') +
       (G.wake === 'rested' ? '<p>Выспался дома: откроешься на полчаса раньше, и подойдёт лишний покупатель.</p>' : G.wake === 'street' ? '<p style="color:#d9543f">Рассвет застал тебя в дороге, уснул под чужим забором. Встал разбитым: сегодня на покупателя меньше, а лавка ночью стояла без пригляда.</p>' : '') +
@@ -8249,6 +8317,8 @@ function fillDrawer() {
       '<div class="rows">' + (G.bought ? '<div><span>Лавка</span><span>выкуплена</span></div>' : nd ? '<div><span>Аренда на ' + nd + '-й день</span><span class="num">' + RENT[nd] + '</span></div><div><span>Выкуп в день аренды</span><span class="num">' + BUYOUT[nd] + '</span></div>' : '') + '</div>' +
       '<div class="btnRow"><button class="px on" id="bOpen">Начать день</button></div>';
     $('bOpen').onclick = () => act('start');
+    b.querySelectorAll('.aucLot [data-ic]').forEach(e => e.appendChild(scaled(itemArt(e.dataset.ic, 0), 2)));
+    b.querySelectorAll('[data-auc]').forEach(x => x.onclick = () => act('auc', x.dataset.auc));
   } else if (k === 'summary') {
     const rent = !G.bought && RENT[G.day], bp = !G.bought && BUYOUT[G.day];
     b.innerHTML = '<h3>Итог дня ' + G.day + '</h3><div class="rows">' +
@@ -8262,11 +8332,13 @@ function fillDrawer() {
       '<p class="dim">' + (G.night ? nightClockLine() : '') + (G.day === 1 ? ' Сегодня только домой.' : '') + '</p>' +
       '<div class="btnRow">' + (bp ? '<button class="px" id="bBuy"' + (G.coins < bp ? ' disabled' : '') + '>Выкупить лавку, ' + bp + '</button>' : '') +
       (!homeState().cat && !homeState().fedTonight && G.night ? '<button class="px" id="bCat">Оставить кошке еды</button>' : '') +
+      (G.night && G.day >= 2 ? '<button class="px" id="bGuild">Гильдия' + ((G.guildOrd || []).length ? ', ' + G.guildOrd.length : '') + '</button>' : '') +
       (G.night && G.day >= 2 ? '<button class="px" id="bBench">Верстак' + (G.bench ? ', занят' : '') + '<kbd>W</kbd></button>' : '') +
       '<button class="px on" id="bOut">Выйти в ночь<kbd>Enter</kbd></button></div>';
     $('bOut').onclick = () => act('out');
     if ($('bCat')) $('bCat').onclick = () => act('cat');
     if ($('bBench')) $('bBench').onclick = () => act('bench');
+    if ($('bGuild')) $('bGuild').onclick = () => openDrawer('guild');
     if ($('bBuy')) $('bBuy').onclick = () => act('buyout');
   } else if (k === 'map') {
     const N = G.night;
