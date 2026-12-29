@@ -101,6 +101,8 @@ kbd{display:none;font-family:"PT Sans",sans-serif;font-size:.72rem;font-weight:7
 .grid{position:relative;flex:0 0 auto;touch-action:none}
 .grid>canvas{position:absolute;left:0;top:0}
 .bookCat summary{cursor:pointer;padding:6px 0;color:#efe0a8;font-weight:700;min-height:28px}.bookCat .rows{margin-bottom:6px}
+.gi.chkI::before{content:'';position:absolute;left:1px;top:1px;width:9px;height:6px;border-radius:50%;background:radial-gradient(circle,#1a1622 0 1.6px,#5ea0c8 1.7px 2.6px,#e8dcb8 2.7px);box-shadow:0 0 0 1px #1a1622;z-index:1}
+.gi.fakeI{filter:grayscale(.85) brightness(.85)}
 .gi.hotI::after{content:'';position:absolute;right:1px;top:1px;width:5px;height:5px;background:#d9543f;box-shadow:0 0 0 1px #1a1622}
 .gi.fdim{opacity:.28}.catF{font:inherit;font-size:12px;background:#2e1d17;color:#efe0a8;border:1px solid #6e4428;padding:1px 2px;margin-right:6px;max-width:9.5em}
 .gi.stale canvas{filter:sepia(.7) saturate(.55) brightness(.8)}.gi.stale .pr{color:#b8c27a}
@@ -288,6 +290,26 @@ body:not(.pc) #achPop{transform:translate(-50%,30%)}body:not(.pc) #achPop.on{tra
 .achRow .ic{width:34px;height:34px;flex:0 0 34px;display:flex;align-items:center;justify-content:center;background:#1a1422;border:2px solid #4a3a5a}
 .achRow.got .ic{border-color:#c8963e}.achRow .tx{display:flex;flex-direction:column;font-size:.85rem}.achRow .tx b{font-size:.95rem}
 .achRow .lock{width:10px;height:12px;border:2px solid #8a7a9a;border-top-width:5px;border-radius:2px}
+#lupaOv{z-index:19}
+#lupaOv.lpL{z-index:31}
+.lpMent{background:#efe0a8;color:#2e1d17;border:2px solid #9a6a3c;padding:.4rem .6rem;margin:0 0 .5rem;font-size:.95rem}
+.lpMent b{color:#5c1d1f}
+#lupaBox{max-width:34rem;width:100%}
+.lpHead{display:flex;justify-content:space-between;align-items:center;gap:.5rem;margin-bottom:.4rem}
+.lpHead button{min-height:44px;width:auto;flex:none;padding:.2rem .9rem}
+.lpRow{display:flex;gap:.6rem;justify-content:center}
+.lpCol{flex:1;display:flex;flex-direction:column;align-items:center;min-width:0}
+.lpCol canvas{width:100%;max-width:240px;aspect-ratio:120/140;image-rendering:pixelated;background:#d8c49a;border:3px solid #5a3a1e;box-shadow:inset 0 0 0 2px #e8d6a8}
+#lpIt{cursor:crosshair}
+.lpCol small{margin-top:.2rem;color:var(--dim)}
+.lpSel{margin:.5rem 0;text-align:center;min-height:1.4em}
+.lpTip{font-size:.8rem;margin:.4rem 0 0;text-align:center}
+#lupaBox .btnRow{display:flex;gap:.5rem;justify-content:center;flex-wrap:wrap}
+#lupaBox .btnRow button{min-height:44px}
+.lpBtn{min-height:40px;font-size:.85rem;padding:.2rem .6rem}
+.bookRef{display:flex;gap:.6rem;align-items:flex-start;margin:.4rem 0}
+.bookRef canvas{width:90px;height:105px;image-rendering:pixelated;background:#d8c49a;border:2px solid #5a3a1e;flex:none}
+.bookRef ul{margin:0;padding-left:1rem;font-size:.85rem}
 #toast{position:fixed;left:50%;bottom:120px;transform:translateX(-50%);z-index:25;width:max-content;max-width:92vw;
   background:#1a1622;border:2px solid #9a6a3c;padding:.4rem .7rem;font-size:.95rem;pointer-events:none;text-align:center}
 #ghost{position:fixed;z-index:40;pointer-events:none;opacity:.9}
@@ -447,6 +469,7 @@ body:not(.pc) .gi .pr,body:not(.pc) .gi .bx,body:not(.pc) .sceneGrid .glab,body:
   <div class="tLogo"><span class="tSmall">Лавка у</span><span class="tBig">Кривого моста</span><span class="tEst">мостовая будка,<br>долг Наставнику и выкуп</span></div>
   <div id="titleBtns"></div>
 </div><div class="tVer">Кривомост, ночь</div></div>
+<div id="lupaOv" class="over hidden"><div class="box" id="lupaBox"></div></div>
 <div id="menu" class="over hidden"><div class="box" id="menuBox"></div></div>
 <div id="ending" class="over hidden"><div class="box" id="endBox"></div></div>
 <div id="toast" class="hidden"></div><div id="achPop" class="hidden"></div>
@@ -4936,7 +4959,7 @@ function resolveBarter(c) {
 }
 function barterVal(it) { return Math.floor(priceIt(it) * BARTER_VALUE); }
 // цена экземпляра: зачерствевшая еда вдвое дешевле (лор 6, пометка портится)
-function priceIt(it) { const p = ITEMS[it.id].price; return it && it.stale ? Math.max(1, Math.round(p / 2)) : p; }
+function priceIt(it) { const p = ITEMS[it.id].price; return it && it.fakeKnown ? Math.max(1, Math.round(p * 0.15)) : it && it.stale ? Math.max(1, Math.round(p / 2)) : p; }
 // подсказка к вещи: имя, цена, описание и пометки словами
 function catSelect() {
   const have = new Set(); for (const it of G.grids.main.items) { if (!it.box) have.add(ITEMS[it.id].cat); else it.box.items.forEach(b => have.add(ITEMS[b.id].cat)); }
@@ -4948,8 +4971,9 @@ function itemInfo(it) {
   const d = ITEMS[it.id], tags = [];
   if (d.spoil) tags.push(it.stale ? 'Зачерствело, цена вдвое ниже, через два дня выбросишь' : 'Портится: на третий день вдвое дешевле, на пятый выбросишь');
   if (d.fake) tags.push('Бывает подделкой'); if (d.hot) tags.push('Часто краденое'); if (d.contra) tags.push('Контрабанда'); if (d.broken) tags.push('Ломаное, в мастерской чинится'); if (d.wsp) tags.push('Нашёптанные скупают');
+  if (d.fake && CHK[it.id]) { tags.splice(tags.indexOf('Бывает подделкой'), 1, it.fakeKnown ? 'Подделка, уличённая лупой' : it.checked ? 'Проверено лупой' : 'Бывает подделкой, проверь лупой'); }
   if (it.stolen) tags.unshift(it.heat ? 'Краденое, жар ' + it.heat + '%: стражник узнает с таким шансом' : 'Краденое, но уже остыло');
-  return d.name + ', ' + priceIt(it) + (it.stale ? ' (было ' + d.price + ')' : '') + '. ' + d.d + (tags.length ? ' ' + tags.join('. ') + '.' : '');
+  return d.name + ', ' + priceIt(it) + (it.stale || it.fakeKnown ? ' (было ' + d.price + ')' : '') + '. ' + d.d + (tags.length ? ' ' + tags.join('. ') + '.' : '');
 }
 // порча: утром каждая скоропортящаяся вещь стареет на день, считая с дня, когда попала к тебе
 function spoilTick(nextDay) {
@@ -5514,6 +5538,7 @@ function wallTap(p) {
   if (inZone(WALLZ.wlearn, p.x, p.y)) { act('tab', 'learn'); return true; }
   if (inZone(WALLZ.wtools, p.x, p.y)) {
     const t = TOOLS.reduce((b, t) => Math.abs(t.x - p.x) < Math.abs(b.x - p.x) ? t : b);
+    if (t.id === 'lupa' && G.day >= 3) { act('lupa'); return true; }
     toast(G.day >= t.day ? t.name + ' на крюке. Осматривать вещи ею научишься позже.' : t.name + ' появится на ' + ['', '', '', 'третий', 'четвёртый', 'пятый', 'шестой'][t.day] + ' день.');
     return true;
   }
@@ -6482,6 +6507,10 @@ function perform(type, d) {
     case 'cat': return feedCat();
     case 'haggle': return haggle(d);
     case 'blackmail': return blackmail();
+    case 'lupa': return lupaOpen(d);
+    case 'lupaclose': return lupaClose();
+    case 'lzone': return lupaZone(d);
+    case 'accuse': return accuse();
     case 'hagmenu': return hagMenu();
     case 'deal': return deal();
     case 'release': return release();
@@ -6555,6 +6584,7 @@ function startDay() {
   if (G.day === 1 && !G.lessons.day1) setTimeout(() => startLesson('day1'), 50);
   else if (!G.lessons.rep && !sandbox && G.lessons.day2 && FAC5.some(f => mood(f) !== 'flat')) setTimeout(() => { if (!L.id && G.phase === 'day') startLesson('rep'); }, 400);
   if (G.day >= 2 && !G.lessons.day2 && !sandbox) setTimeout(beginStockLesson, 50);
+  else if (G.day >= 3 && !G.lessons.lupa && !sandbox) setTimeout(() => { if (!L.id && G.phase === 'day') startLesson('lupa'); }, 600);
   return true;
 }
 function toggleShutter(want) {
@@ -6606,7 +6636,7 @@ function setupCustomer(c) {
     while (!p && bag.h < 4 * SUB) { bag.h += SUB; p = firstFit(bag, it); }
     if (p) { Object.assign(it, p); bag.items.push(it); }
   };
-  if (c.kind === 'sell') for (const o of c.lot) put(Object.assign({u: G.uid++, id: o.id, x: 0, y: 0, r: 0, offer: o.price}, o.stolen ? {stolen: true, heat: o.heat} : {}));
+  if (c.kind === 'sell') for (const o of c.lot) put(Object.assign({u: G.uid++, id: o.id, x: 0, y: 0, r: 0, offer: o.price}, o.stolen ? {stolen: true, heat: o.heat} : {}, CHK[o.id] ? {chk: genChk(o.id, rng((c.seed || 7) * 53 + G.uid * 7), G.day >= 3 ? 0.35 : 0, G.day)} : {}));
   else if (!c.tut) {   // у покупателя в мешке уже что-то своё, места меньше
     const r = rng((c.seed || 7) * 31), n = Math.floor(r() * 3), pool = CARRY[c.faction] || ['bread'];
     for (let i = 0; i < n; i++) { const it = {u: G.uid++, id: pool[Math.floor(r() * pool.length)], x: 0, y: 0, r: 0, theirs: true}; const p = firstFit(bag, it); if (p) { Object.assign(it, p); bag.items.push(it); } }
@@ -6774,6 +6804,7 @@ function deal() {
     toast((info.own.length ? 'Обмен' + (info.sum ? ', доплата ' + info.sum : ' без доплаты') : 'Куплено на ' + info.sum) + '.' + (tray ? ' Не влезло, лежит в лотке: ' + tray + '.' : ''));
   } else {
     if (c.faction === 'strazha' && guardCheck(c)) return 'caught';
+    if (buyerLoupe(c)) return 'caught';
     const own = G.counter.items.filter(i => !i.offer);
     for (const o of own) { const it = detach(o.u); const p = firstFit(c.bagGrid, it); Object.assign(it, p, {theirs: true}); c.bagGrid.items.push(it); }
     const tip = Math.round(info.sum * 0.03 * sk('tongue')) + Math.round(info.sum * (dif().inc - 1)); G.coins += info.sum + tip; G.log.earned += info.sum + tip; G.log.sold += own.length; G.st = G.st || {}; G.st.sold = (G.st.sold || 0) + own.length; if (!c.hag) G.st.honest = (G.st.honest || 0) + 1; G.st.earned = (G.st.earned || 0) + info.sum + tip; G.st.cats = [...new Set([...(G.st.cats || []), ...own.map(i => ITEMS[i.id].cat)])]; if (tip) setTimeout(() => toast('Сверху за разговор: +' + tip + '.'), 500);
@@ -6797,6 +6828,139 @@ function guardCheck(c) {
   return true;
 }
 function heatNow() { let m = 0; for (const [g, gr] of allGrids()) if (g !== 'cust') for (const it of gr.items) { if (it.stolen && !it.theirs && !it.offer) m = Math.max(m, it.heat || 0); } G.tray.forEach(it => { if (it.stolen) m = Math.max(m, it.heat || 0); }); return m; }
+/* ---------- лупа и подделки (этап 8, требования 3.6 и 3.32, лор 6.1) ---------- */
+// у проверяемой вещи есть приметы chk: f - какая примета подделана (пусто у настоящей), b - клеймо партии, n - номинал жетона, rc - отозванная партия зелья
+const CHK = {
+  tobacco: {zones: {seal: 'печать', text: 'надпись', paper: 'цвет бумаги', batch: 'клеймо партии'}, catch: 0.45},
+  token: {zones: {nom: 'номинал', drop: 'сургучная капля', stamp: 'клеймо', metal: 'металл'}, catch: 0.5},
+  potion: {zones: {liquid: 'цвет жидкости', seal: 'сургуч', text: 'надпись', batch: 'номер партии'}, catch: 0.35}
+};
+const CHK_RULES = {
+  tobacco: ['Печать тёмно-красная, на оттиске трубка и три листа.', 'На обёртке: Табачная гильдия Кривомоста.', 'Бумага бурая.', 'Клеймо партии: буква от А до К и число от 1 до 12.'],
+  token: ['Номинал только 5, 10, 20 или 40.', 'Сургучная капля есть на 20 и 40, на 5 и 10 её нет.', 'На клейме колос, зёрен семь.', 'Металл - красная медь.'],
+  potion: ['Жидкость алая.', 'Сургуч на пробке зелёный, змея вокруг чаши.', 'На ярлыке: Палата целителей.', 'Номер партии от 1 до 40.']
+};
+const BATCH_L = 'АБВГДЕЖЗИК';
+function genChk(id, r, fakeP, day) {
+  const C = CHK[id]; if (!C) return null;
+  const o = {f: '', b: BATCH_L[Math.floor(r() * 10)] + (1 + Math.floor(r() * 12))};
+  if (id === 'token') o.n = [5, 10, 20, 40][Math.floor(r() * 4)];
+  if (id === 'potion') { o.b = String(1 + Math.floor(r() * 40)); if (day >= 5 && r() < 0.15) o.b = String(17 + Math.floor(r() * 3)); o.rc = +o.b >= 17 && +o.b <= 19; }
+  if (r() < fakeP) { const keys = Object.keys(C.zones); o.f = keys[Math.floor(r() * keys.length)];
+    if (id === 'tobacco' && o.f === 'batch') o.b = r() < 0.5 ? 'ЛМР'[Math.floor(r() * 3)] + (1 + Math.floor(r() * 12)) : BATCH_L[Math.floor(r() * 10)] + (13 + Math.floor(r() * 7));
+    if (id === 'token' && o.f === 'nom') o.n = [15, 25, 30, 50][Math.floor(r() * 4)];
+    if (id === 'potion' && o.f === 'batch') o.b = r() < 0.3 ? '0' : String(41 + Math.floor(r() * 40));
+    if (id === 'potion') o.rc = false;
+    o.v = Math.floor(r() * 2); }   // вариант подделки: алая печать или два листа, бурое или розовое зелье и так далее
+  return o;
+}
+function chkOf(it) { if (!CHK[it.id]) return null; if (!it.chk) it.chk = genChk(it.id, rng((it.u || 1) * 97 + 13), 0); return it.chk; }
+// рисунок вещи крупно: 120x140 в логических точках, S - во сколько раз крупнее. Возвращает зоны для нажатия
+function drawChk(x, id, o, S) {
+  const R = (X, Y, w, h, c) => { x.fillStyle = c; x.fillRect(X * S, Y * S, w * S, h * S); };
+  const E = (cx, cy, r, c) => { x.fillStyle = c; x.beginPath(); x.arc(cx * S, cy * S, r * S, 0, Math.PI * 2); x.fill(); };
+  const T = (s, X, Y, px, c, al) => { x.fillStyle = c; x.font = '700 ' + px * S + 'px "Fira Sans", sans-serif'; x.textAlign = al || 'center'; x.textBaseline = 'middle'; x.fillText(s, X * S, Y * S); };
+  x.clearRect(0, 0, 120 * S, 140 * S); x.imageSmoothingEnabled = false;
+  const Z = {};
+  if (id === 'tobacco') {
+    const paper = o.f === 'paper' ? ['#b8902e', '#d8b44a', '#8a6a20'] : ['#6e4428', '#8a5a34', '#4a2e20'];
+    R(10, 18, 100, 106, '#1a1622'); R(12, 20, 96, 102, paper[1]); R(12, 20, 4, 102, paper[0] === '#6e4428' ? '#9a6a3c' : '#e8c45a'); R(104, 20, 4, 102, paper[2]);
+    for (let k = 0; k < 9; k++) R(18 + k * 10, 24 + (k % 3) * 30, 6, 1, paper[2]);
+    R(16, 52, 88, 34, '#1a1622'); R(17, 53, 86, 32, '#e8dcb8');
+    T(o.f === 'text' ? 'Табачная гилдия' : 'Табачная гильдия', 60, 63, 9, '#2e1d17'); T('Кривомоста', 60, 76, 9, '#2e1d17');
+    R(18, 26, 34, 18, '#1a1622'); R(19, 27, 32, 16, '#d8ccaa'); T(o.b, 35, 35.5, 10, '#2e1d17');
+    const sc = o.f === 'seal' && o.v === 0 ? ['#d9443a', '#f07a5a'] : ['#5c1d1f', '#8c2f2a'];
+    E(60, 102, 13, '#1a1622'); E(60, 102, 12, sc[0]); E(57, 99, 6, sc[1]); E(60, 102, 8, sc[0]);
+    const ink = sc[0] === '#5c1d1f' ? '#2a0c0c' : '#8c1d1a';
+    R(53, 105, 10, 2, ink); R(61, 101, 3, 5, ink); R(60, 100, 5, 2, ink);   // трубка на оттиске
+    const leaves = o.f === 'seal' && o.v === 1 ? 2 : 3, lx = leaves === 3 ? [53, 58, 63] : [55, 61];
+    for (const X of lx) { R(X, 95, 3, 4, ink); R(X + 1, 94, 1, 1, ink); R(X + 1, 99, 1, 1, ink); }
+    Z.seal = [44, 86, 32, 32]; Z.batch = [16, 24, 38, 22]; Z.text = [16, 52, 88, 34]; Z.paper = [10, 18, 100, 106];
+  }
+  if (id === 'token') {
+    const m = o.f === 'metal' ? ['#8a7020', '#c9a640', '#efe08a'] : ['#7a3b1e', '#b5602e', '#e08a3c'];
+    E(60, 70, 47, '#1a1622'); E(60, 70, 45, m[0]); E(58, 68, 43, m[1]); E(48, 54, 14, m[2]); E(58, 68, 36, m[1]);
+    for (let a = 0; a < 48; a++) { const an = a / 48 * Math.PI * 2; R(60 + Math.cos(an) * 41 - 1, 70 + Math.sin(an) * 41 - 1, 2, 2, m[0]); }
+    T(String(o.n), 60, 76, 26, m[0]); T(String(o.n), 59, 75, 26, '#2e1d17');
+    R(59, 28, 2, 22, '#2e1d17'); const gr = o.f === 'stamp' ? (o.v ? 6 : 8) : 7;
+    for (let k = 0; k < gr; k++) { const side = k % 2 ? 1 : -1, y = 30 + Math.floor(k / 2) * 5 + (k % 2) * 2; R(60 + side * 3 - 1.5, y, 3, 4, '#2e1d17'); }
+    const needDrop = o.n >= 20, hasDrop = o.f === 'drop' ? !needDrop : needDrop;
+    if (hasDrop) { E(92, 98, 8, '#1a1622'); E(92, 98, 7, '#9c2f2a'); E(90, 96, 3, '#d9543f'); }
+    Z.nom = [38, 60, 44, 30]; Z.stamp = [46, 24, 28, 30]; Z.drop = [80, 86, 26, 26]; Z.metal = [13, 23, 94, 94];
+  }
+  if (id === 'potion') {
+    const liq = o.f === 'liquid' ? (o.v ? ['#d88a9a', '#f0b0c0'] : ['#5a3418', '#7a4a2a']) : ['#9c2f2a', '#d9543f'];
+    R(48, 28, 24, 26, '#1a1622'); R(50, 30, 20, 24, '#4d6a8c'); R(51, 30, 4, 24, '#8aa6c1');
+    E(60, 88, 38, '#1a1622'); E(60, 88, 36, '#2f4266'); E(60, 90, 32, liq[0]); E(54, 84, 18, liq[1]); E(60, 90, 25, liq[0]); E(44, 72, 5, '#e8e2d6');
+    const red = o.f === 'seal' && o.v === 1, wax = red ? ['#5c1d1f', '#9c2f2a'] : ['#1f2f22', '#3b5232'];
+    R(46, 10, 28, 20, '#1a1622'); R(47, 11, 26, 18, wax[1]); R(47, 11, 26, 3, wax[0]);
+    const cup = !(o.f === 'seal' && o.v === 0); if (cup) { R(56, 15, 8, 2, '#a7bd6a'); R(57, 17, 6, 4, '#a7bd6a'); R(59, 21, 2, 3, '#a7bd6a'); R(56, 24, 8, 1, '#a7bd6a'); }
+    for (let k = 0; k < 10; k++) R(51 + k * 2, 13 + Math.round(Math.sin(k * 0.9) * 5) + 5, 2, 2, '#efe0a8');   // змея
+    if (o.rc) { for (let k = 0; k < 9; k++) R(49 + k * 2.4, 12 + k * 1.8, 2, 2, '#0d0b10'); }
+    R(32, 82, 56, 26, '#1a1622'); R(33, 83, 54, 24, '#e8dcb8'); T('Палата', 60, 90, 8, '#2e1d17'); T(o.f === 'text' ? 'целитилей' : 'целителей', 60, 100, 8, '#2e1d17');
+    R(42, 110, 36, 14, '#1a1622'); R(43, 111, 34, 12, '#d8ccaa'); T('№ ' + o.b, 60, 117.5, 9, '#2e1d17');
+    Z.seal = [44, 8, 32, 24]; Z.text = [32, 82, 56, 26]; Z.batch = [40, 108, 40, 18]; Z.liquid = [22, 50, 76, 76];
+  }
+  return Z;
+}
+function zoneAt(Z, id, x, y) { const order = {tobacco: ['seal', 'batch', 'text', 'paper'], token: ['drop', 'nom', 'stamp', 'metal'], potion: ['seal', 'batch', 'text', 'liquid']}[id]; return order.find(k => { const [a, b, w, h] = Z[k]; return x >= a && y >= b && x < a + w && y < b + h; }) || null; }
+let LUPA = null;   // {u, id, chk, zone, lesson}
+function lupaTargets() { const c = G.cust; if (!c || c.kind !== 'sell') return []; return G.counter.items.filter(i => i.offer).concat(c.bagGrid.items.filter(i => i.offer)).filter(i => CHK[i.id] && !i.checked); }
+function lupaOpen(u) {
+  if (G.day < 3) { toast('Лупа появится на третий день.'); return false; }
+  let it = null;
+  if (u && u.lesson) LUPA = {u: 0, id: u.id, chk: u.chk, zone: null, lesson: true};
+  else { const list = lupaTargets(); it = u ? list.find(i => i.u === u) : list[0];
+    if (!it) { toast(G.cust && G.cust.kind === 'sell' ? 'Тут смотреть нечего: лупой проверяют табак, хлебные жетоны и зелья.' : 'Лупой проверяют то, что приносят продавцы.'); return false; }
+    LUPA = {u: it.u, id: it.id, chk: chkOf(it), zone: null}; }
+  renderLupa(); $('lupaOv').classList.remove('hidden'); return 'lupa';
+}
+function lupaClose() { LUPA = null; $('lupaOv').classList.add('hidden'); return 'lupaclose'; }
+function lupaZone(z) { if (!LUPA || !CHK[LUPA.id].zones[z]) return false; LUPA.zone = z; renderLupa(); return z; }
+function renderLupa() {
+  const L0 = LUPA, box = $('lupaBox'); if (!L0) return;
+  const C = CHK[L0.id], hasRef = G.day >= 3, S = 2;
+  $('lupaOv').classList.toggle('lpL', !!L0.lesson);
+  box.innerHTML = '<div class="lpHead"><b>Лупа: ' + esc(ITEMS[L0.id].name.toLowerCase()) + '</b>' + (L0.lesson ? '' : '<button class="px" id="lpX">Закрыть</button>') + '</div>' +
+    (L0.lesson ? '<p class="lpMent"><b>Наставник:</b> ' + (L0.msg || 'Вот пачка табака, мне её вчера всучили. Слева образец, справа она. Найди, что не так, нажми туда и жми Уличить.') + '</p>' : '') +
+    '<div class="lpRow">' + (hasRef ? '<div class="lpCol"><canvas id="lpRef" width="' + 120 * S + '" height="' + 140 * S + '"></canvas><small>Образец из справочника</small></div>' : '') +
+    '<div class="lpCol"><canvas id="lpIt" width="' + 120 * S + '" height="' + 140 * S + '"></canvas><small>' + (L0.lesson ? 'Пачка Наставника' : 'Его вещь') + '</small></div></div>' +
+    '<div class="lpSel">' + (L0.zone ? 'Не так: <b>' + C.zones[L0.zone] + '</b>' : 'Нажми на вещи туда, где видишь отличие от образца.') + '</div>' +
+    '<div class="btnRow"><button class="px on" id="lpAcc"' + (L0.zone ? '' : ' disabled') + '>Уличить' + (LAY.pc ? '<kbd>Enter</kbd>' : '') + '</button>' + (L0.lesson ? '' : '<button class="px" id="lpOk">Похоже на настоящее</button>') + '</div>' +
+    (L0.lesson ? '' : '<p class="dim lpTip">Уличить можно один раз. Верно - продавец отдаст за бесценок. Ошибёшься - обидишь его.</p>');
+  const ref = $('lpRef'); if (ref) drawChk(ref.getContext('2d'), L0.id, {f: '', b: L0.id === 'potion' ? '12' : 'Г7', n: L0.chk.n && [5, 10, 20, 40].includes(L0.chk.n) ? L0.chk.n : 20}, S);
+  const cv = $('lpIt'), Z = drawChk(cv.getContext('2d'), L0.id, L0.chk, S);
+  if (L0.zone) { const [a, b, w, h] = Z[L0.zone], g = cv.getContext('2d'); g.strokeStyle = '#f4c25a'; g.lineWidth = 2 * S; g.setLineDash([4 * S, 3 * S]); g.strokeRect(a * S, b * S, w * S, h * S); }
+  cv.onclick = e => { const r = cv.getBoundingClientRect(), x = (e.clientX - r.left) / r.width * 120, y = (e.clientY - r.top) / r.height * 140, z = zoneAt(Z, L0.id, x, y); if (z) act('lzone', z); };
+  if ($('lpX')) $('lpX').onclick = () => act('lupaclose'); if ($('lpOk')) $('lpOk').onclick = () => act('lupaclose'); $('lpAcc').onclick = () => act('accuse');
+}
+function accuse() {
+  const L0 = LUPA; if (!L0 || !L0.zone) return false;
+  const right = L0.chk.f === L0.zone, nm = CHK[L0.id].zones[L0.zone];
+  if (L0.lesson) { if (!right) { L0.msg = 'Нет, ' + nm + ' как у образца. Сравни ещё раз, отличие одно.'; L0.zone = null; renderLupa(); return false; } lupaClose(); toast('Верно: ' + nm + ' не та. Подделка.', 3000); return 'accok'; }
+  const f = findAny(L0.u), c = G.cust; lupaClose();
+  if (!f || !c) return false;
+  f.it.checked = true;
+  if (right) {
+    const was = f.it.offer; f.it.offer = Math.max(1, Math.round(ITEMS[f.it.id].price * 0.15)); f.it.fakeKnown = true;
+    G.st = G.st || {}; G.st.fakes = (G.st.fakes || 0) + 1;
+    say('Ну... бывает. Сам не знал. Отдам за бесценок.', personOf(c), c.name, 0);
+    toast('Подделка: ' + nm + ' не та. Цена ' + was + ' упала до ' + f.it.offer + '.', 3400); return 'accok';
+  }
+  addRep(c.faction, -3);
+  if (Math.random() < 0.5) { toast('Вещь настоящая. Обидел: ' + FACTIONS[c.faction].name + ' минус 3, продавец ушёл.', 3400); leave('Меня - в подделке? Ноги моей тут больше не будет.'); return 'accbad'; }
+  say('Настоящая она. Смотреть надо лучше.', personOf(c), c.name, 0);
+  toast('Вещь настоящая. ' + FACTIONS[c.faction].name + ' минус 3.', 3000); return 'accbad';
+}
+// покупатели с лупой (лор 6.4): все стражники и часть Холма смотрят товар, подделку замечают с шансом по товару
+function buyerLoupe(c) {
+  const checks = c.faction === 'strazha' || (c.faction === 'holm' && hash(c.seed | 0, 3, 41) < 0.3); if (!checks) return false;
+  const fakes = G.counter.items.filter(i => !i.offer && i.chk && i.chk.f), seen = fakes.find(i => Math.random() < CHK[i.id].catch);
+  if (!seen) return false;
+  addRep(c.faction, -10); G.st = G.st || {}; G.st.fakeCaught = (G.st.fakeCaught || 0) + 1;
+  toast('Покупатель посмотрел в лупу и нашёл подделку: ' + ITEMS[seen.id].name.toLowerCase() + '. ' + FACTIONS[c.faction].name + ' минус 10.', 4000);
+  leave('Подделку мне подсунуть? Я запомню эту лавку.'); return true;
+}
 function release() {
   const c = G.cust; if (!c) return false;
   leave(c.tut ? c.bye : BYE.no[G.log.served % BYE.no.length]);
@@ -7382,7 +7546,7 @@ function renderCustomer() {
     const all = G.counter.items.filter(i => i.offer).concat(c.bagGrid.items.filter(i => i.offer)), usual = all.reduce((t, i) => t + ITEMS[i.id].price, 0), ask = all.reduce((t, i) => t + (i.offer || 0), 0);
     const di = dealInfo();
     $('cInfo').innerHTML = (c.barter ? '<span class="dim">Взамен хочет:</span>' + c.wants.map(w => '<span class="chip">' + CATS[w] + '</span>').join('') + '<span class="dim">не дешевле ' + ask + ', денег не берёт</span>' :
-        '<span class="dim">Продаёт ' + all.length + ' шт., обычно за ' + usual + '. Можно отдать своё в обмен</span>') +
+        '<span class="dim">Продаёт ' + all.length + ' шт., обычно за ' + usual + '. Можно отдать своё в обмен</span>') + (G.day >= 3 && lupaTargets().length ? '<button class="px lpBtn" id="bLupa">Проверить лупой' + (LAY.pc ? '<kbd>L</kbd>' : '') + '</button>' : '') +
       '<span class="budget"><span class="dim">' + (c.barter ? (personOf(c) && personOf(c).lash ? 'Её вещь' : 'Его вещь') : 'Просит') + '</span><span class="num">' + ask + '</span></span>' +
       (di.own && di.own.length ? '<span class="dim" style="width:100%">Твоё в обмен идёт за ' + di.val + ' (80% цены)' + (di.sum ? ', доплатить ' + di.sum : '') + '.</span>' : '');
   } else {
@@ -7581,9 +7745,11 @@ function fillDrawer() {
     b.querySelectorAll('[data-buy]').forEach(x => x.onclick = () => act('shop', x.dataset.buy));
     $('bHome').onclick = () => act('out');
   } else if (k === 'book') {
-    b.innerHTML = '<h3>Справочник</h3><p class="dim">Пока пусто. Образцы табака, жетонов и зелий Наставник принесёт на третий день, вместе с лупой.</p>' +
+    b.innerHTML = '<h3>Справочник</h3>' + (G.day < 3 ? '<p class="dim">Образцы табака, жетонов и зелий Наставник принесёт на третий день, вместе с лупой.</p>' :
+      '<details class="bookCat" open><summary>Образцы для лупы</summary><p class="dim">Подделка отличается от образца ровно одним. Уличить можно раз на вещь.</p>' + Object.keys(CHK).map(id => '<div class="bookRef"><canvas data-ref="' + id + '" width="120" height="140"></canvas><div><b>' + esc(ITEMS[id].name) + '</b><ul>' + CHK_RULES[id].map(t => '<li>' + t + '</li>').join('') + (id === 'potion' && G.day >= 5 ? '<li><b>Отзыв:</b> партии 17, 18 и 19 отозваны, сургуч у них треснул. Это настоящие зелья, не обвиняй.</li>' : '') + '</ul></div></div>').join('') + '</details>') +
       Object.keys(CATS).filter(c => c !== 'store').map(c => { const ids = Object.keys(ITEMS).filter(id => ITEMS[id].cat === c).sort((x, y) => ITEMS[x].price - ITEMS[y].price); return ids.length ? '<details class="bookCat"><summary>' + CATS[c][0].toUpperCase() + CATS[c].slice(1) + ' <span class="dim">' + ids.length + '</span></summary><div class="rows">' + ids.map(id => { const d = ITEMS[id], m = (d.spoil ? ' портится' : '') + (d.fake ? ' подделки' : '') + (d.hot ? ' краденое' : '') + (d.contra ? ' контрабанда' : '') + (d.broken ? ' ломаное' : ''); return '<div><span>' + d.name + (m ? ' <span class="dim">' + m.trim() + '</span>' : '') + '</span><span class="num">' + d.price + '</span></div>'; }).join('') + '</div></details>' : ''; }).join('') +
       '<p class="dim">Обычные цены по мосту.</p>';
+    b.querySelectorAll('canvas[data-ref]').forEach(cv => { const id = cv.dataset.ref; drawChk(cv.getContext('2d'), id, {f: '', b: id === 'potion' ? '12' : 'Г7', n: 20}, 1); });
   } else if (k === 'notes') {
     b.innerHTML = '<h3>Заметки</h3>' + (G.notes.length ? G.notes.slice().reverse().map(n => '<div class="note"><small>' + esc(n.title) + '</small>' + esc(n.text) +
       (n.lesson ? '<div><button class="px" data-replay="' + n.lesson + '">Повторить урок</button></div>' : '') + '</div>').join('') : '<p class="dim">Записок пока нет.</p>');
@@ -7824,7 +7990,7 @@ function gridEl(g, gr, look, k) {
   const cust = G.cust;
   for (const it of gr.items) {
     const [w, h] = dims(it), d = document.createElement('div');
-    d.className = 'tile gi' + (it.theirs ? ' theirs' : '') + (it.offer ? ' offer' : '') + (it.box ? ' boxi' : '') + (openBox === it.u ? ' opened' : '') + (it.stale ? ' stale' : '') + (it.stolen && it.heat ? ' hotI' : '') + (stockCat && ['main', 'box', 'hidden'].includes(look) && !it.box && ITEMS[it.id].cat !== stockCat ? ' fdim' : '');
+    d.className = 'tile gi' + (it.theirs ? ' theirs' : '') + (it.offer ? ' offer' : '') + (it.box ? ' boxi' : '') + (openBox === it.u ? ' opened' : '') + (it.stale ? ' stale' : '') + (it.stolen && it.heat ? ' hotI' : '') + (it.offer && CHK[it.id] && !it.checked && G.day >= 3 ? ' chkI' : '') + (it.fakeKnown ? ' fakeI' : '') + (stockCat && ['main', 'box', 'hidden'].includes(look) && !it.box && ITEMS[it.id].cat !== stockCat ? ' fdim' : '');
     d.dataset.u = it.u; d.dataset.id = it.id;
     d.style.left = it.x * cell + 'px'; d.style.top = it.y * cell + 'px'; d.style.width = w * cell + 'px'; d.style.height = h * cell + 'px';
     d.appendChild(scaled(itemArt(it.id, it.r), k));
@@ -8005,6 +8171,7 @@ window.addEventListener('deviceorientation', e => {
 });
 $('bDeal').onclick = () => act('deal');
 $('bHag').onclick = () => act('hagmenu');
+$('cInfo').addEventListener('click', e => { if (e.target.closest('#bLupa')) act('lupa'); });
 function hagMenu() {
   if (!hagOpen()) return false;
   const box = $('hagBox');
@@ -8049,12 +8216,16 @@ const HOLD = {
 /* горячие клавиши ПК (раздел 3.21), переназначение будет в меню настроек на этапе 14 */
 const KEYS = {Space: 'bell', Enter: 'deal', NumpadEnter: 'deal', Backspace: 'release', KeyS: 'shutter',
   Digit1: 'tab:stock', Digit2: 'tab:book', Digit3: 'tab:notes', Digit4: 'tab:rep', Digit5: 'tab:learn', KeyW: 'bench'};
-const LATER = {KeyL: 'Лупа откроется на третий день.',
-  KeyZ: 'Зеркальце появится на шестой день.'};
+const LATER = {  KeyZ: 'Зеркальце появится на шестой день.'};
 document.addEventListener('keydown', e => {
   if (e.code === 'F11') { e.preventDefault(); toggleFull(); return; }
   if (e.code === 'F5') { e.preventDefault(); save(); toast('Сохранено.'); return; }
   if (e.target && e.target.tagName === 'INPUT' && e.code !== 'Escape') { if ((e.code === 'Enter' || e.code === 'NumpadEnter') && e.target.id === 'aIn') { e.preventDefault(); act('deal'); } return; }
+  if (LUPA && !$('lupaOv').classList.contains('hidden')) {
+    if (e.code === 'Escape' || e.code === 'KeyL') { e.preventDefault(); act('lupaclose'); }
+    else if ((e.code === 'Enter' || e.code === 'NumpadEnter') && LUPA.zone) { e.preventDefault(); act('accuse'); }
+    return;
+  }
   if (e.code === 'Escape') {
     e.preventDefault();
     if (!$('menu').classList.contains('hidden')) return hideMenu();
@@ -8084,6 +8255,7 @@ document.addEventListener('keydown', e => {
   }
   if (e.code === 'KeyR') { if (drag && drag.moved) { drag.r ^= 1; setGhost(); if (drag.last) showPreview(dragTarget(drag.last[0], drag.last[1])); } else if (hoverU) act('rotate', hoverU); return; }
   if (e.code === 'KeyV') { act('tab', 'stock'); return; }
+  if (e.code === 'KeyL') { act('lupa'); return; }
   if (e.code === 'KeyT') { if (G.day < 4) toast('Торг откроется на четвёртый день.'); else act('hagmenu'); return; }
   const k = KEYS[e.code];
   if (k) { e.preventDefault(); const [t, d] = k.split(':'); act(t, d); return; }
@@ -8346,6 +8518,13 @@ const LESSONS = {
       {say: () => 'С сегодняшнего дня можешь торговаться. Сначала выложи товар, потом жми Торг' + (LAY.pc ? ', клавиша T.' : '.') + ' Попытка одна на сделку.', target: {el: 'bHag'}, wait: 'next'},
       {say: 'Чем больше просишь, тем меньше шанс. Под ставкой написано, что он скорее всего скажет. Свои по фракции уступают охотнее. Перегнёшь - уйдёт и запомнит.', target: {el: 'bHag'}, wait: 'next'}
     ]},
+  lupa: {title: 'Лупа и подделки', note: 'С третьего дня продавцы иногда приносят поддельный табак, хлебные жетоны и зелья. Такие вещи помечены глазом. Нажми Проверить лупой или клавишу L, сравни с образцом, нажми туда, где не так, и уличи. Подделка отличается ровно одним, попытка одна. Угадал - продавец отдаёт за бесценок. Ошибся - его сила минус 3, может уйти. Неуличённую подделку можно продать, но стражники и часть Холма смотрят в лупу сами: заметят - уйдут, сила минус 10. Образцы в справочнике. С пятого дня там же отзыв: зелья партий 17-19 с треснувшим сургучом настоящие.',
+    steps: [
+      {say: 'Видел лупу на стене? Сегодня пригодится. Табак, хлебные жетоны и зелья подделывают, а платить за подделку как за настоящее - себе в убыток.', target: {el: 'bDeal'}, wait: 'next'},
+      {say: 'Вот пачка табака, мне её вчера всучили. Слева образец из справочника, справа она. Найди, что не так, нажми туда и жми Уличить.', target: {el: 'lpIt'}, wait: 'accuse', allow: ['lzone'], enter: () => lupaOpen({lesson: true, id: 'tobacco', chk: {f: 'seal', v: 0, b: 'Г7'}})},
+      {say: 'Верно, печать алая, а у гильдии тёмно-красная. Подделка всегда отличается одним. На вещах продавца, которые стоит проверить, будет глаз. Ошибёшься - продавец обидится, так что смотри внимательно.', target: {el: 'bDeal'}, wait: 'next'},
+      {say: 'И помни: стражники и часть Холма сами смотрят в лупу. Подсунешь подделку - заметят и уйдут злыми. Образцы всегда в справочнике.', target: {el: () => document.querySelector('#tabs [data-tab="book"]')}, wait: 'next'}
+    ]},
   thief: {title: 'Вор у окна', note: 'Вор приносит краденое за треть цены. Дёшево, но у краденой вещи есть жар, на складе это красная точка. Стражник, которому продашь такую вещь, узнает её с шансом, равным жару: изымет и возьмёт штраф в её цену. Жар остывает на 18 за ночь. С четвёртого дня вора можно шантажировать вместо торга: отдаст даром, но Тени запомнят.',
     steps: [
       {say: 'Глаза бегают, руки в рукавах. Вор. Краденое отдаёт за треть цены, это выгодно, если знать, кому потом продать.', target: {el: 'bDeal'}, wait: 'next'},
@@ -8450,6 +8629,7 @@ function endLesson(skipped) {
   const id = L.id; if (!id) return;
   const les = LESSONS[id];
   L.id = null; L.spot = null; hideLesson();
+  if (LUPA && LUPA.lesson) lupaClose();
   if (sandbox && sandboxKind === 'day2') {   // урок склада шёл на учебном складе: вернуть настоящий и выдать подарки
     const real = JSON.parse(sandbox); sandbox = null; sandboxKind = '';
     real.lessons = Object.assign(real.lessons, G.lessons, {day2: true});
