@@ -7149,7 +7149,7 @@ function lossListHtml() {   // опись пропаж: листок Страж�
 const WW_IDS = ['wire', 'scrap', 'wax', 'thread', 'pearl', 'potion', 'brew', 'fevertonic'];
 const WW_LINES = ['Нам нужна медь. Мне нужна медь. Одному мне.', 'У вас тут тихо. Здесь хорошо слышно.', 'Сколько стоит горло? Простите. Сколько стоит воск.', 'Я сам так решил. Я всегда сам решаю.',
   'Вы не носите оберега. Это ничего. Это поправимо.', 'Мост сегодня гудит. Вы слышите? Нет? Жаль.', 'Возьму всё. Цена не важна. Цена не говорит.', 'Моя жена передаёт привет. Она тоже здесь. Все здесь.'];
-function addWhisper(v) { G.whisper = Math.max(0, Math.min(100, (G.whisper || 0) + v)); }
+function addWhisper(v) { const cap = G.story && G.story.whisperCap || 100; G.whisper = Math.max(0, Math.min(cap, (G.whisper || 0) + v)); }
 function addWhispered(day, q, r) {   // с 6-го дня обычный покупатель иногда оказывается нашёптанным
   if (day < 6) return;
   const n = (r() < 0.55 ? 1 : 0) + ((G.whisper || 0) >= 50 && r() < 0.6 ? 1 : 0);
@@ -7353,6 +7353,9 @@ function addStory(day, q, r) {
   const MP = CAST_BY.mentor, mb = {cast: 'mentor', faction: 'mentor', seed: MP.seed, name: MP.name};
   if (day === 4 && !S.m4) put(Object.assign({}, mb, {story: 'mentor4', kind: 'buy', wants: [], budget: 0, talk: true, line: 'Подержи у себя неделю. Под прилавком, на складе, где хочешь. Не открывай.', greet: 'То, что лучше держать у моста. Если придёт стража, скажи, что это мой долг.', storyOpts: [['take', 'Взять ларец'], ['ask', 'Спросить, что там']]}), 2);
   if (day === 8 && S.m4 === 'took' && !S.m8) put(Object.assign({}, mb, {story: 'mentor8', kind: 'buy', wants: [], budget: 0, talk: true, line: 'Ларец цел? Хорошо. Ещё два дня, и я его заберу.', greet: 'Ты сегодня смотришь на меня странно.', storyOpts: [['asked', 'Спросить прямо'], ['silent', 'Промолчать'], ['open', 'Ночью проверить ларец']]}), 1);
+  if (day === 10 && S.m4 === 'took' && !S.seal) { const say = S.m8 === 'asked' ? 'Я тоже умру. Знак у меня на горле, ты видел шрам. Я не прошу меня жалеть. Я прошу решить.' : S.mOpened ? 'Ты читал тетрадь. Тогда ты знаешь, что можно иначе.' : 'Решай. Меня не спрашивай, я своё решил давно.';
+    const opts = [['use', 'Использовать Печать'], ['volnye', 'Отдать Вольным'], ['holm', 'Продать Холму']]; if (S.mOpened) opts.push(['stone', 'Вернуть в замковый камень']);
+    q.push(Object.assign({}, mb, {story: 'mentor10', kind: 'buy', wants: [], budget: 0, talk: true, line: 'Внутри Печать тишины. Сто девяносто лет назад она заставила его замолчать. Тогда же за одну ночь умерли все, кто носил его знак. Сейчас его знак носит полгорода.', greet: say, storyOpts: opts})); }
   if (day === 5 && !S.n5) { const c = Object.assign({}, base, {kind: 'buy', wants: ['food'], budget: 0, talk: true, line: 'Вы видели плакат. Это неправда. Он не жёг склад, он видел, кто жёг.', greet: 'Если он придёт к вам... Нет. Он не придёт.'}); q.push(c); }
 }
 function hasLetters() { return shopStock().some(i => i.id === 'letters'); }
@@ -7364,6 +7367,13 @@ function storyAct(k) {   // кнопка сюжета у посетителя
     if (k !== 'take') return false;
     const it = mkItem('casket'); if (!autoStore(it, true)) { toast('Ларцу нужно место 2x2 на складе. Освободи, Наставник подождёт.', 3600); return false; }
     c.storyUsed = true; S.m4 = 'took'; toast('Ларец лёг на склад. Тяжёлый, будто внутри камень.', 3200); renderUI(); setTimeout(() => { if (G.cust === c) leave('Не открывай. Я вернусь.'); }, 1200); return 'story'; }
+  if (c.story === 'mentor10') { const S = story(); if (!['use', 'volnye', 'holm', 'stone'].includes(k) || (k === 'stone' && !S.mOpened)) return false;
+    const it = shopStock().find(i => i.id === 'casket'); if (!it) { toast('Ларца на складе нет.'); return false; } detach(it.u); c.storyUsed = true; S.seal = k;
+    if (k === 'use') { G.whisper = 0; addRep('podmoste', -60); addRep('holm', 20); S.nikaDead = true; S.mentorDead = true; toast('Наставник взял Печать обеими руками и кивнул тебе. Ночью мост замолчит. И замолчат все, кто носил его знак. Шёпот 0, Подмостье минус 60, Холм плюс 20.', 7000); }
+    if (k === 'volnye') { addRep('volnye', 40); addRep('holm', -40); toast('Утром за ларцом придёт Агата с Медной улицы. Вольные плюс 40, Холм минус 40. Город теперь не успокоится.', 6000); }
+    if (k === 'holm') { const pay = S.letters === 'keep' && hasLetters() ? 1200 : 800; G.coins += pay; G.log.earned += pay; addRep('holm', 40); addRep('podmoste', -30); addRep('volnye', -40); toast('Сорокин платит ' + pay + (pay > 800 ? ': он знает, что письма у тебя' : '') + '. Холм плюс 40, Подмостье минус 30, Вольные минус 40.', 6000); }
+    if (k === 'stone') { G.whisper = Math.min(G.whisper || 0, 20); S.whisperCap = 20; toast('Ночью вы с Наставником лезете под свод и кладёте Печать в замковый камень. Шёпот засыпает: шкала 20 и выше не поднимется. Никто не гибнет.', 7000); }
+    renderUI(); setTimeout(() => { if (G.cust === c) leave(k === 'use' ? 'Спасибо, что решил за меня.' : 'Ты решил. Это главное.'); }, 1800); return 'story'; }
   if (c.story === 'mentor8') { const S = story(); if (!['asked', 'silent', 'open'].includes(k)) return false; c.storyUsed = true; S.m8 = k;
     if (k === 'asked') toast('Наставник долго молчит. Шестьдесят лет назад я слушал мост слишком долго. Он во мне, но тихо. Я не даю ему говорить. А в ларце то, что заставит его замолчать. Цену скажу на десятый день.', 7000);
     if (k === 'silent') toast('Наставник заметил твой взгляд. Ничего не сказал.', 3600);
@@ -7391,7 +7401,7 @@ function storyDeal(c, sold) {   // после сделки с сюжетным �
   if (c.story === 'nika10') S.n10 = 'sold';
   if (c.story === 'nika4') { S.n4 = 'bought'; if (c.hag) { S.robbed = true; addRep('podmoste', -5); toast('Ника взяла деньги и не подняла глаз. Подмостье минус 5: на мосту узнают, как ты сбил цену.', 4200); } }
 }
-function storyLeave(c) { const S = story(); if (c.story === 'mentor4' && !S.m4) S.m4 = 'left'; if (c.story === 'mentor8' && !S.m8) S.m8 = 'silent'; if (c.story === 'vega9' && !c.shot) { S.v9 = 'free'; if (isWhispered(c)) addWhisper(7); }   // отпущенный нашёптанный Вега: Шёпот +15 вместе с обычными +8
+function storyLeave(c) { const S = story(); if (c.story === 'mentor10' && !S.seal) { S.seal = 'kept'; } if (c.story === 'mentor4' && !S.m4) S.m4 = 'left'; if (c.story === 'mentor8' && !S.m8) S.m8 = 'silent'; if (c.story === 'vega9' && !c.shot) { S.v9 = 'free'; if (isWhispered(c)) addWhisper(7); }   // отпущенный нашёптанный Вега: Шёпот +15 вместе с обычными +8
   if (c.story === 'vega5' && !c.storyUsed && !S.vega) { S.vega = 'refused'; addRep('strazha', -5); } if (c.story === 'nika7' && !S.n7) S.n7 = 'no'; if (c.story === 'nika10') { if (c.shot) S.nikaDead = true; S.n10 = S.n10 || (c.wsp ? 'whisper' : 'bye'); } if (c.story === 'nika2' && !S.n2) S.n2 = 'no'; if (c.story === 'nika4' && !S.n4) S.n4 = 'no'; if (c.story === 'nika5') S.n5 = 'seen'; }
 // ночь пятого дня: Тимоха стучит в ставню
 function casketHtml() {
