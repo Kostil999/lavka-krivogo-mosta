@@ -4905,6 +4905,7 @@ function makeQueue(day) {
   addThiefAndBulk(day, q, r);
   addInspector(day, q, r);
   addWanted(day, q, r);
+  addOwner(day, q, r);
   if (day === 1) q.unshift(Object.assign({}, TUT.ryapa), Object.assign({}, TUT.savva), Object.assign({}, TUT.drunk));
   return q;
 }
@@ -6519,6 +6520,7 @@ function perform(type, d) {
     case 'blackmail': return blackmail();
     case 'bribe': return bribe();
     case 'guard': return callGuard();
+    case 'owner': return ownerAct(d);
     case 'lupa': return lupaOpen(d);
     case 'lupaclose': return lupaClose();
     case 'lzone': return lupaZone(d);
@@ -6625,6 +6627,7 @@ function ringBell() {
   if (G.cust.perk) toast(G.cust.perk, 2200);
   if (G.cust.kind === 'appr' && !G.lessons.appr && !sandbox) setTimeout(() => { if (!L.id && G.cust && G.cust.kind === 'appr') startLesson('appr'); }, 700);
   if (hagOpen() && !G.lessons.haggle && G.lessons.day2 && !sandbox) setTimeout(() => { if (!L.id && hagOpen()) startLesson('haggle'); }, 900);
+  if (G.cust.kind === 'owner' && !G.lessons.owner && !sandbox) setTimeout(() => { if (!L.id && G.cust && G.cust.kind === 'owner') startLesson('owner'); }, 700);
   if (G.cust.kind === 'insp' && !G.lessons.insp && !sandbox) setTimeout(() => { if (!L.id && G.cust && G.cust.kind === 'insp') startLesson('insp'); }, 700);
   if (G.cust.thief && !G.lessons.thief && !sandbox) setTimeout(() => { if (!L.id && G.cust && G.cust.thief) startLesson('thief'); }, 700);
   if (G.cust.barter && !G.lessons.barter && !sandbox) setTimeout(() => { if (!L.id && G.cust && G.cust.barter) startLesson('barter'); }, 700);
@@ -6743,6 +6746,7 @@ function dealInfo() {
   if (!c) return {ok: false, label: 'Продать'};
   if (c.kind === 'appr') return {ok: true, label: 'Назвать цену', sum: Math.round(+c.guess || 0)};
   if (c.kind === 'insp') return {ok: true, label: 'Пусть ищет', sum: 0};
+  if (c.kind === 'owner') return {ok: false, label: 'Ответь', sum: 0, why: 'Ответь ему: кнопки над прилавком.'};
   if (c.kind === 'officer') return {ok: true, label: 'Выслушать', sum: 0};
   if (c.kind === 'sell') {
     const sel = G.counter.items.some(i => i.offer), offers = offersForDeal(), price = offers.reduce((s, i) => s + i.offer, 0);
@@ -6765,7 +6769,7 @@ function dealInfo() {
 }
 /* ---------- торг одной попыткой (требования 3.5, этап 7) ---------- */
 const HAG_P = [0.1, 0.25, 0.5], HAG_BASE = {0.1: 0.85, 0.25: 0.6, 0.5: 0.3};
-function hagOpen() { const c = G.cust; return !!(c && G.day >= 4 && !trait('nohag') && !c.tut && !c.barter && c.kind !== 'appr' && c.kind !== 'insp' && c.kind !== 'officer' && c.hag == null && G.phase === 'day'); }
+function hagOpen() { const c = G.cust; return !!(c && G.day >= 4 && !trait('nohag') && !c.tut && !c.barter && c.kind !== 'appr' && c.kind !== 'insp' && c.kind !== 'officer' && c.kind !== 'owner' && c.hag == null && G.phase === 'day'); }
 function hagChance(p) { const c = G.cust; const r = (G.rep[c.faction] || 0); return Math.max(0.05, Math.min(0.95, HAG_BASE[p] + r / 200 + 0.03 * sk('tongue'))); }
 function hagWord(ch) { return ch >= 0.75 ? 'согласится скорее всего' : ch >= 0.5 ? 'может согласиться' : ch >= 0.3 ? 'рискованно' : 'почти наверняка откажет'; }
 function hagBase() { const c = G.cust; if (c.kind === 'sell') return offersForDeal().reduce((t, i) => t + i.offer, 0); return G.counter.items.filter(i => !i.offer).reduce((t, it) => t + priceIt(it), 0); }
@@ -6810,13 +6814,14 @@ function deal() {
   if (!c) return false;
   if (c.kind === 'appr') return appraise();
   if (c.kind === 'insp') return inspect();
+  if (c.kind === 'owner') { toast('Ответь ему: кнопки над прилавком.'); return false; }
   if (c.kind === 'officer') return officerVisit();
   if (!info.ok) { toast(info.why); return false; }
   if (c.kind === 'sell') {
     const offers = offersForDeal();
     G.coins -= info.sum; G.log.spent += info.sum; G.log.bought += offers.length;
     let tray = 0;
-    for (const o of offers) { const it = detach(o.u); delete it.offer; it.r = 0; if (autoStore(it) === 'tray') tray++; }
+    for (const o of offers) { const it = detach(o.u); delete it.offer; it.r = 0; if (it.stolen) logStolen(it, c.thief ? 'thief' : c.wanted || 'seller', c.name); if (autoStore(it) === 'tray') tray++; }
     for (const o of info.own) { const it = detach(o.u); const p = firstFit(c.bagGrid, it); Object.assign(it, p, {theirs: true}); c.bagGrid.items.push(it); }
     if (info.own.length) addRep(c.faction, 1);
     if (c.wanted) wantedDeal(c);
@@ -6964,6 +6969,56 @@ function posterHtml() {
   return '<details class="bookCat" open><summary>Плакат розыска</summary><p class="dim">Узнал лицо у окна - держи кнопку Позвать стражу. Ошибся - штраф 50 и Стража минус 8. Можно и не сдавать, а торговать.</p>' +
     Object.keys(WANTED).map(id => { const W = WANTED[id], st = (G.wanted || {})[id];
       return '<div class="bookRef"><canvas data-wp="' + id + '" width="112" height="150"></canvas><div><b>' + esc(CAST_BY[id].name) + '</b> <span class="num">' + W.reward + '</span><ul><li>' + W.crime + '</li>' + (st === 'caught' ? '<li><b>Пойман.</b></li>' : st === 'deal' ? '<li>Ты с ним торговал.</li>' : '') + '</ul></div></div>'; }).join('') + '</details>';
+}
+/* ---------- у вещи есть хозяин (этап 9, требования 3.31) и опись пропаж (3.32) ---------- */
+const OWNER_STORY = ['От отца осталось.', 'Полгода откладывать на это пришлось.', 'Это даже не моё, хозяйское, с меня спросят.', 'Память о сестре.', 'Без этого мне работы нет.', 'Дочке на приданое берегли.'];
+const OWNER_FACS = ['podmoste', 'podmoste', 'holm', 'holm', 'volnye', 'strazha'];
+function ownerSeed(fac, r) { for (let k = 0; k < 300; k++) { const sd = Math.floor(r() * 1e6) + 8000; if (townsfolkRec(sd).faction === fac) return sd; } return Math.floor(r() * 1e6) + 8000; }
+// запомнить купленное краденое: у кого куплено, когда, чьё оно
+function logStolen(it, from, thief) {
+  G.slog = G.slog || []; const r = rng((it.u || 1) * 131 + G.day * 7), fac = OWNER_FACS[Math.floor(r() * OWNER_FACS.length)];
+  G.slog.push({u: it.u, id: it.id, day: G.day, from, thief: thief || '', seed: ownerSeed(fac, r), fac, story: Math.floor(r() * OWNER_STORY.length), done: false});
+  if (G.slog.length > 40) G.slog.shift();
+}
+function ownerPlan() {   // ночью: придёт ли завтра хозяин
+  G.ownerNext = null; const nd = G.day + 1;
+  if (nd < 8 || nd - (G.ownerLast || -9) < 3) return;
+  const cand = (G.slog || []).filter(e => !e.done && nd - e.day >= 2 && nd - e.day <= 6);
+  if (!cand.length) return;
+  const r = rng(G.seed + nd * 3301); if (r() < 0.6) G.ownerNext = cand[Math.floor(r() * cand.length)].u;
+}
+function addOwner(day, q, r) {
+  const e = G.ownerNext != null && (G.slog || []).find(x => x.u === G.ownerNext); G.ownerNext = null; if (!e) return;
+  const c = townsfolkRec(e.seed); c.kind = 'owner'; c.ou = e.u; e.done = true; G.ownerLast = day;
+  c.line = 'Скажи честно. У меня на днях украли вещь - ' + ITEMS[e.id].name.toLowerCase() + '. ' + OWNER_STORY[e.story] + ' Не попадалось тебе?';
+  q.splice(Math.min(q.length, 1 + Math.floor(r() * Math.max(1, q.length - 1))), 0, c);
+}
+function ownerItem(c) { const f = findAny(c.ou); return f && f.g !== 'cust' ? f : null; }
+function ownerEntry(c) { return (G.slog || []).find(x => x.u === c.ou); }
+function ownerOpts(c) {
+  const f = ownerItem(c), price = ITEMS[ownerEntry(c).id].price, pay = Math.round(price * 0.6);
+  return f ? [['return', 'Вернуть даром'], ['sell', 'Продать за ' + pay], ['lie', 'Не видел'], ['name', 'Назвать вора']]
+    : [['pay', 'Признаться и заплатить ' + price], ['lie', 'Не видел'], ['name', 'Назвать вора']];
+}
+function ownerAct(k) {
+  const c = G.cust; if (!c || c.kind !== 'owner') return false;
+  const e = ownerEntry(c), f = ownerItem(c), D = ITEMS[e.id], price = D.price, F = FACTIONS[c.faction].name;
+  G.st = G.st || {};
+  if (k === 'return' && f) { detach(c.ou); addRep(c.faction, 5); G.st.returned = (G.st.returned || 0) + 1; toast('Вернул даром. ' + F + ' плюс 5. Деньги за покупку пропали.', 3600); leave('Век не забуду. Скажу своим, что у моста честная лавка.'); return 'owner'; }
+  if (k === 'sell' && f) { const pay = Math.round(price * 0.6); detach(c.ou); G.coins += pay; G.log.earned += pay; addRep(c.faction, -3); toast('Продал хозяину его же вещь за ' + pay + '. ' + F + ' минус 3.', 3600); leave('Своё же выкупаю. Ну спасибо, лавочник.'); return 'owner'; }
+  if (k === 'pay' && !f) { if (G.coins < price) { toast('Нужно ' + price + ', столько нет.'); return false; } G.coins -= price; G.log.spent += price; addRep(c.faction, 3); toast('Признался и отдал ' + price + '. ' + F + ' плюс 3.', 3600); leave('Вещь не вернуть, но хоть по-людски.'); return 'owner'; }
+  if (k === 'lie') {
+    if (f && (f.g === 'vitr' || f.g === 'counter')) { addRep(c.faction, -8); G.evid = Math.min(EVID_MAX, (G.evid || 0) + 10); toast('Вещь на виду, хозяин её узнал. ' + F + ' минус 8, улики плюс 10.', 4000); leave('Вон же она, у тебя на виду! Ну, Стража узнает.'); return 'owner'; }
+    toast('Хозяин ушёл ни с чем.', 2600); leave('Ладно. Если увидишь - дай знать.'); return 'owner'; }
+  if (k === 'name') { addRep('strazha', 3); addRep(c.faction, 3); addRep('teni', -5); G.st.named = (G.st.named || 0) + 1;
+    toast('Назвал вора' + (e.thief ? ': ' + e.thief : '') + '. Стража плюс 3, ' + F + ' плюс 3, Тени минус 5.', 4000);
+    if (f) detach(c.ou); leave(f ? 'Вещь заберу, а вора Стража найдёт. Спасибо.' : 'Вора Стража найдёт. Спасибо и на этом.'); return 'owner'; }
+  return false;
+}
+function lossListHtml() {   // опись пропаж: листок Стражи, что пропало за неделю
+  const list = (G.slog || []).filter(e => G.day - e.day <= 7).slice(-6);
+  return '<details class="bookCat"><summary>Опись пропаж</summary><p class="dim">Листок Стражи у окна, обновляется утром. Хозяева этих вещей могут прийти за ними.</p>' +
+    (list.length ? '<ul>' + list.map(e => '<li><b>' + esc(ITEMS[e.id].name) + '</b> - пропало ' + (G.day - e.day <= 0 ? 'сегодня' : G.day - e.day === 1 ? 'вчера' : (G.day - e.day) + ' дн. назад') + ', хозяин из ' + {podmoste: 'Подмостья', holm: 'Холма', volnye: 'Вольных', strazha: 'Стражи'}[e.fac] + (e.done ? ', уже приходил' : '') + '</li>').join('') + '</ul>' : '<p class="dim">Из того, что ты брал, ничего не числится.</p>') + '</details>';
 }
 function heatNow() { let m = 0; for (const [g, gr] of allGrids()) if (g !== 'cust') for (const it of gr.items) { if (it.stolen && !it.theirs && !it.offer) m = Math.max(m, it.heat || 0); } G.tray.forEach(it => { if (it.stolen) m = Math.max(m, it.heat || 0); }); return m; }
 /* ---------- лупа и подделки (этап 8, требования 3.6 и 3.32, лор 6.1) ---------- */
@@ -7167,6 +7222,7 @@ function buyerLoupe(c) {
 function release() {
   const c = G.cust; if (!c) return false;
   if (c.kind === 'insp' || c.kind === 'officer') { toast('Стражу так не выпроводишь.'); return false; }
+  if (c.kind === 'owner') return ownerAct('lie');
   leave(c.tut ? c.bye : BYE.no[G.log.served % BYE.no.length]);
   return 'release';
 }
@@ -7493,7 +7549,7 @@ function marketBuy(d) {
   if (ITEMS[o.id].tool) { G.tools = G.tools || {}; G.tools[ITEMS[o.id].tool] = true; G.coins -= o.price; G.log.spent += o.price; o.q = 0; sndCoin();
     toast(ITEMS[o.id].name + ' теперь в лавке. ' + (ITEMS[o.id].tool === 'stone' ? 'Им проверяют серебро.' : 'Ею проверяют напитки.') + ' На вещах продавцов, которые стоит проверить, будет глаз.', 3600); return 'buy'; }
   const n = o.lot ? o.q : 1, items = [];
-  for (let k = 0; k < n; k++) { const it = mkItem(o.id); if (st.stalls[si].hot) it.hot = true; if (!carryPut(it)) { items.forEach(x => detach(x.u)); toast(N.bag ? 'Некуда положить: сумка и карманы полны.' : 'Карманы заняты, а сумки с собой нет.'); return false; } items.push(it); }
+  for (let k = 0; k < n; k++) { const it = mkItem(o.id); if (st.stalls[si].hot) { it.hot = true; logStolen(it, 'teni', 'ряд Теней'); } if (!carryPut(it)) { items.forEach(x => detach(x.u)); toast(N.bag ? 'Некуда положить: сумка и карманы полны.' : 'Карманы заняты, а сумки с собой нет.'); return false; } items.push(it); }
   G.coins -= o.price; G.log.spent += o.price; o.q -= n; sndCoin();
   if (st.stalls[si].hot) { crime(o.price); addRep('teni', 1); toast('Взял ' + ITEMS[o.id].name.toLowerCase() + '. Вещь тёплая, Стража такие ищет.', 2600); }
   else toast('Куплено: ' + ITEMS[o.id].name.toLowerCase() + (n > 1 ? ', ' + n + ' шт.' : '') + '.');
@@ -7665,6 +7721,7 @@ function sleep(kind) {
   if (!trait('watch')) for (const it of G.tray.slice()) if (Math.random() < Math.min(0.95, ((G.wake === 'street' ? 0.6 : 0.35) + thief) * dif().loss)) { G.tray.splice(G.tray.indexOf(it), 1); G.stolen.push(ITEMS[it.id].name + ' из лотка'); }
   spoilTick(G.day + 1);
   evidNight();
+  ownerPlan();
   for (const [g, gr] of allGrids()) if (g !== 'cust') for (const it of gr.items) if (it.stolen && it.heat) it.heat = Math.max(0, it.heat - 18);   // жар остывает за ночь
   G.tray.forEach(it => { if (it.stolen && it.heat) it.heat = Math.max(0, it.heat - 18); }); G.heat = heatNow();
   G.day++; G.phase = 'morning'; G.clock = 8 * 60; G.linesToday = [];
@@ -7737,9 +7794,16 @@ function renderCustomer() {
   const f = FACTIONS[c.faction];
   $('cName').textContent = c.name;
   $('cFac').textContent = f.name; $('cFac').style.color = f.css;
-  $('cType').textContent = c.kind === 'insp' ? 'ОБХОД' : c.kind === 'officer' ? 'ОФИЦЕР' : c.kind === 'appr' ? 'ОЦЕНКА' : c.barter ? 'БАРТЕР' : c.kind === 'sell' ? 'ПРОДАЁТ' : 'ПОКУПАЕТ';
+  $('cType').textContent = c.kind === 'owner' ? 'ХОЗЯИН' : c.kind === 'insp' ? 'ОБХОД' : c.kind === 'officer' ? 'ОФИЦЕР' : c.kind === 'appr' ? 'ОЦЕНКА' : c.barter ? 'БАРТЕР' : c.kind === 'sell' ? 'ПРОДАЁТ' : 'ПОКУПАЕТ';
   $('cType').classList.toggle('sell', c.kind === 'sell');
   $('cLine').textContent = c.line;
+  if (c.kind === 'owner') {
+    $('cInfo').dataset.ap = ''; const f = ownerItem(c), e = ownerEntry(c);
+    $('cInfo').innerHTML = '<span class="dim" style="width:100%">' + (f ? (f.g === 'vitr' || f.g === 'counter' ? 'Вещь на виду, на ' + (f.g === 'vitr' ? 'витрине' : 'прилавке') + ': он её видит.' : 'Вещь у тебя ' + (f.where === 'tray' ? 'в лотке' : f.g === 'counter' ? 'на прилавке' : String(f.g).startsWith('b') ? 'в хранилище' : 'на складе') + ', он её не видит.') : 'Вещь ты уже продал.') + ' Купил ' + (G.day - e.day) + ' дн. назад у: ' + esc(e.thief || 'неизвестного') + '.</span>' +
+      ownerOpts(c).map(o => '<button class="px lpBtn" data-ow="' + o[0] + '">' + o[1] + '</button>').join('');
+    $('cBag').innerHTML = ''; $('sceneBag').innerHTML = '';
+    return;
+  }
   if (c.kind === 'insp' || c.kind === 'officer') {
     $('cInfo').dataset.ap = '';
     if (c.kind === 'insp') { const bp = bribePrice();
@@ -7812,7 +7876,7 @@ function renderTabs() {
   const rb = document.querySelector('#tabs [data-tab="rep"]'); if (rb) { let d = rb.querySelector('.fdots'); if (!d) { d = document.createElement('span'); d.className = 'fdots'; rb.appendChild(d); } d.innerHTML = FAC5.map(f => '<i class="' + mood(f) + '" title="' + FACTIONS[f].name + '"></i>').join(''); }
   document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', drawerKind === b.dataset.tab));
   let dock = '';
-  if (G.phase === 'day' && !drawerKind) dock = G.cust ? (G.cust.kind === 'insp' ? 'Обход. При страже вещи не перекладывают: прятать надо было заранее.' : G.cust.kind === 'officer' ? 'Офицер пришёл по делу. Выслушай его.' : G.cust.kind === 'appr' ? 'Посмотри на вещь и назови цену.' : G.cust.kind === 'buy' ? 'Открой склад и перетащи товар на прилавок.' : (G.cust.barter ? 'Меняла. Положи на прилавок свою вещь, какую он просит, и жми Обменять.' : 'Его товар на прилавке. Лишнее верни ему в мешок, нужное тащи на склад или жми Купить. Своё рядом положишь - пойдёт в обмен.')) : (G.tray.length ? 'В лотке ' + G.tray.length + ' вещ. Разложи по складу, ночью из лотка воруют.' : '');
+  if (G.phase === 'day' && !drawerKind) dock = G.cust ? (G.cust.kind === 'owner' ? 'Хозяин краденой вещи. Реши, что ему сказать.' : G.cust.kind === 'insp' ? 'Обход. При страже вещи не перекладывают: прятать надо было заранее.' : G.cust.kind === 'officer' ? 'Офицер пришёл по делу. Выслушай его.' : G.cust.kind === 'appr' ? 'Посмотри на вещь и назови цену.' : G.cust.kind === 'buy' ? 'Открой склад и перетащи товар на прилавок.' : (G.cust.barter ? 'Меняла. Положи на прилавок свою вещь, какую он просит, и жми Обменять.' : 'Его товар на прилавке. Лишнее верни ему в мешок, нужное тащи на склад или жми Купить. Своё рядом положишь - пойдёт в обмен.')) : (G.tray.length ? 'В лотке ' + G.tray.length + ' вещ. Разложи по складу, ночью из лотка воруют.' : '');
   $('dock').textContent = dock;
 }
 // торговля в сцене, как в оригинале: мешок посетителя за окном на подоконнике, прилавок на столешнице
@@ -7967,7 +8031,7 @@ function fillDrawer() {
     b.querySelectorAll('[data-buy]').forEach(x => x.onclick = () => act('shop', x.dataset.buy));
     $('bHome').onclick = () => act('out');
   } else if (k === 'book') {
-    b.innerHTML = '<h3>Справочник</h3>' + (G.day >= 3 ? posterHtml() : '') + (G.day < 3 ? '<p class="dim">Образцы табака, жетонов и зелий Наставник принесёт на третий день, вместе с лупой.</p>' :
+    b.innerHTML = '<h3>Справочник</h3>' + (G.day >= 3 ? posterHtml() : '') + (G.day >= 8 || (G.slog || []).length ? lossListHtml() : '') + (G.day < 3 ? '<p class="dim">Образцы табака, жетонов и зелий Наставник принесёт на третий день, вместе с лупой.</p>' :
       '<details class="bookCat" open><summary>Образцы для проверки</summary><p class="dim">Подделка отличается от образца ровно одним. Уличить можно раз на вещь.</p>' + ['tobacco', 'token', 'potion'].concat(G.tools && G.tools.stone ? ['spoon'] : [], G.tools && G.tools.vial ? ['wine'] : [], G.tools && G.tools.key ? ['watch'] : []).map(id => '<div class="bookRef"><canvas data-ref="' + id + '" width="120" height="140"></canvas><div><b>' + (CHK[id].tool ? TOOL_N[CHK[id].tool] + ': ' + Object.keys(CHK).filter(k => CHK[k].tool === CHK[id].tool).map(k => ITEMS[k].name.toLowerCase()).join(', ') : esc(ITEMS[id].name)) + '</b><ul>' + (CHK_RULES[CHK[id].tool] || CHK_RULES[id]).map(t => '<li>' + t + '</li>').join('') + (id === 'potion' && G.day >= 5 ? '<li><b>Отзыв:</b> партии 17, 18 и 19 отозваны, сургуч у них треснул. Это настоящие зелья, не обвиняй.</li>' : '') + '</ul></div></div>').join('') + '</details>') +
       Object.keys(CATS).filter(c => c !== 'store').map(c => { const ids = Object.keys(ITEMS).filter(id => ITEMS[id].cat === c).sort((x, y) => ITEMS[x].price - ITEMS[y].price); return ids.length ? '<details class="bookCat"><summary>' + CATS[c][0].toUpperCase() + CATS[c].slice(1) + ' <span class="dim">' + ids.length + '</span></summary><div class="rows">' + ids.map(id => { const d = ITEMS[id], m = (d.spoil ? ' портится' : '') + (d.fake ? ' подделки' : '') + (d.hot ? ' краденое' : '') + (d.contra ? ' контрабанда' : '') + (d.broken ? ' ломаное' : ''); return '<div><span>' + d.name + (m ? ' <span class="dim">' + m.trim() + '</span>' : '') + '</span><span class="num">' + d.price + '</span></div>'; }).join('') + '</div></details>' : ''; }).join('') +
       '<p class="dim">Обычные цены по мосту.</p>';
@@ -8397,7 +8461,7 @@ window.addEventListener('deviceorientation', e => {
 });
 $('bDeal').onclick = () => act('deal');
 $('bHag').onclick = () => act('hagmenu');
-$('cInfo').addEventListener('click', e => { if (e.target.closest('#bLupa')) act('lupa'); if (e.target.closest('#bBribe')) act('bribe'); });
+$('cInfo').addEventListener('click', e => { if (e.target.closest('#bLupa')) act('lupa'); if (e.target.closest('#bBribe')) act('bribe'); const ow = e.target.closest('[data-ow]'); if (ow) act('owner', ow.dataset.ow); });
 function hagMenu() {
   if (!hagOpen()) return false;
   const box = $('hagBox');
@@ -8751,6 +8815,11 @@ const LESSONS = {
       {say: 'Вот пачка табака, мне её вчера всучили. Слева образец из справочника, справа она. Найди, что не так, нажми туда и жми Уличить.', target: {el: 'lpIt'}, wait: 'accuse', allow: ['lzone'], enter: () => lupaOpen({lesson: true, id: 'tobacco', chk: {f: 'seal', v: 0, b: 'Г7'}})},
       {say: 'Верно, печать алая, а у гильдии тёмно-красная. Подделка всегда отличается одним. На вещах продавца, которые стоит проверить, будет глаз. Ошибёшься - продавец обидится, так что смотри внимательно.', target: {el: 'bDeal'}, wait: 'next'},
       {say: 'И помни: стражники и часть Холма сами смотрят в лупу. Подсунешь подделку - заметят и уйдут злыми. Образцы всегда в справочнике.', target: {el: () => document.querySelector('#tabs [data-tab="book"]')}, wait: 'next'}
+    ]},
+  owner: {title: 'Хозяин краденой вещи', note: 'Краденое у кого-то украдено. Через несколько дней после покупки хозяин может прийти к окну. Вещь у тебя: вернуть даром (его сила плюс 5), продать ему (минус 3), сказать, что не видел (если вещь на витрине, он её увидит: минус 8 и улики плюс 10), назвать вора (Стража и его сила плюс 3, Тени минус 5). Вещь уже продана: признаться и заплатить её цену, соврать или назвать вора. Что пропало, видно в описи пропаж в справочнике.',
+    steps: [
+      {say: 'Узнаёшь вещь? Ты её купил у вора. Теперь хозяин стоит у окна, и решать тебе.', target: {el: 'cInfo'}, wait: 'next'},
+      {say: 'Вернуть - он запомнит добро. Соврать можно, если вещь не на витрине. Назвать вора - Стража спасибо скажет, а Тени нет. Опись пропаж в справочнике заранее подскажет, за чем придут.', target: {el: 'cInfo'}, wait: 'next'}
     ]},
   wanted: {title: 'Плакат розыска', note: 'Стража вывесила плакат с тремя разыскиваемыми, лица и награды есть в справочнике. Разыскиваемые иногда приходят к окну под чужим именем. Узнал лицо - держи кнопку Позвать стражу (клавиша G): награда и Стража плюс 5, но у каждого свои друзья, кто-то обидится. Ошибся - штраф 50, Стража минус 8. Можно не сдавать, а купить у них товар: у каждого своё, и свои последствия.',
     steps: [
