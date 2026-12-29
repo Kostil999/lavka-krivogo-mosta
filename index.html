@@ -102,7 +102,7 @@ kbd{display:none;font-family:"PT Sans",sans-serif;font-size:.72rem;font-weight:7
 #cust.compact #cLine{display:none}
 #cust.compact{min-height:0;padding:.3rem .6rem}
 #cust.compact .bagBox{margin-top:.2rem}
-.grid{position:relative;flex:0 0 auto;touch-action:none}
+.grid{position:relative;flex:0 0 auto;touch-action:pan-y}
 .grid>canvas{position:absolute;left:0;top:0}
 .bookCat summary{cursor:pointer;padding:6px 0;color:#efe0a8;font-weight:700;min-height:28px}.bookCat .rows{margin-bottom:6px}
 .gi.chkI::before{content:'';position:absolute;left:1px;top:1px;width:9px;height:6px;border-radius:50%;background:radial-gradient(circle,#1a1622 0 1.6px,#5ea0c8 1.7px 2.6px,#e8dcb8 2.7px);box-shadow:0 0 0 1px #1a1622;z-index:1}
@@ -218,6 +218,7 @@ kbd{display:none;font-family:"PT Sans",sans-serif;font-size:.72rem;font-weight:7
 
 /* экраны поверх: титул, меню, финал */
 .over{position:fixed;inset:0;z-index:30;display:flex;align-items:center;justify-content:center;background:rgba(13,11,16,.86);padding:1rem}
+#introBox h2{margin:.2rem 0 .6rem}#introBox p{font-size:1.02rem;line-height:1.45;margin:.5rem 0}#introBox .iDots{display:flex;gap:6px;justify-content:center;margin:.8rem 0 .4rem}#introBox .iDots i{width:8px;height:8px;background:#3a2546}#introBox .iDots i.on{background:#e8b04a}#introBox .iRow{display:flex;gap:.5rem;margin-top:.6rem}#introBox .iRow button{flex:1;min-height:44px}
 .box{background:var(--panel);border:2px solid #9a6a3c;padding:1rem;max-width:26rem;width:100%;max-height:90vh;overflow:auto}
 .box h2{font-family:"Lavka Ka","Pixelify Sans",monospace;font-weight:600;color:var(--flame);margin:0 0 .5rem;font-size:1.4rem;text-shadow:2px 2px 0 #4a2e20}
 .box button{display:block;width:100%;margin:.45rem 0}
@@ -475,6 +476,7 @@ body:not(.pc) .gi .pr,body:not(.pc) .gi .bx,body:not(.pc) .sceneGrid .glab,body:
 </div><div class="tVer">Кривомост, ночь</div></div>
 <div id="lupaOv" class="over hidden"><div class="box" id="lupaBox"></div></div>
 <div id="menu" class="over hidden"><div class="box" id="menuBox"></div></div>
+<div id="intro" class="over hidden"><div class="box" id="introBox"></div></div>
 <div id="ending" class="over hidden"><div class="box" id="endBox"></div></div>
 <div id="toast" class="hidden"></div><div id="achPop" class="hidden"></div>
 <div id="say" class="hidden"><b id="sayWho"></b><span id="sayTxt"></span></div>
@@ -4804,8 +4806,8 @@ function applyDiff() {
 }
 const PHASE_NAME = {morning: 'Утро', day: 'День', evening: 'Вечер', night: 'Ночь'};
 const NEWS = {
-  1: ['Совет Семи Ключей напоминает: пошлина за проход по Кривому мосту отменена ещё при деде нынешнего короля, а кто требует плату, тот вор. Мостовая будка снова сдана под лавку. Новому хозяину удачи и крепких ставней.',
-      'Лихоманки в этом году не ждут. Дом Сорокиных благодарит горожан за верность оберегам.'],
+  1: ['Будка на Кривом мосту снова стала лавкой. Новому хозяину удачи и крепких ставней.',
+      'Дом Сорокиных напоминает: носи оберег, и лихоманка обойдёт тебя стороной.'],
   2: ['На пристанях сгорел склад дома Сорокиных. Пострадавших нет, товар списан. Стража ищет поджигателя.',
       'Хлебный приказ снова платит грузчикам жетонами вместо серебра. Казённая пекарня просит не толпиться.'],
   3: ['Капитан Вега объявляет обход лавок у моста. Честным бояться нечего, остальным тоже недолго.',
@@ -5197,7 +5199,7 @@ const LAY = {pc: false, scale: 2, LW: W, ext: 0};
 const compCv = document.createElement('canvas');
 const sceneCv = $('scene');
 let sideCache = null, sideKey = '';
-function mentorAtWindow() { return L.id === 'day1' && L.i < 5 && !G.cust; }
+function mentorAtWindow() { return L.id === 'day1' && L.i < 4 && !G.cust; }
 // боковые продолжения сцены для широких телефонов: стена, балки и прилавок тянутся за край
 function renderSides() {
   const key = LAY.LW + '|' + G.phase;
@@ -6696,6 +6698,7 @@ function placePops() {
 }
 function startDay() {
   if (G.phase !== 'morning') return false;
+  hideIntro(); G.flags = G.flags || {}; G.flags.introSeen = true;
   delete G.actEnd;
   G.vitrDay = vitrineEffect(); G.rumorDay = G.rumor || null; G.rumorLeft = G.rumorDay ? 2 : 0; G.rumor = null;
   const nf = newsFx(); if (nf && !G.rumorDay) { G.rumorDay = nf.cat; G.rumorLeft = 2; }
@@ -8526,7 +8529,7 @@ function fillDrawer() {
       if (ex.children.length) b.insertBefore(ex, $('gMain'));
     }
     if (!LAY.pc) dockTrade(true);
-    if (L.id && L.spot) setTimeout(() => { const h = $('gHint'); if (h) h.scrollIntoView({block: 'nearest'}); }, 0);
+    if (L.id === 'day2' && G.tray.some(t => t.u === G.flags.l2planks)) setTimeout(() => { const t = $('trayBox'); if (t && !LAY.pc) b.scrollTop = Math.max(0, t.offsetTop - b.offsetTop - 8); }, 0);   // урок склада: сразу показать лоток с досками и склад под ним
   } else if (k === 'guild') {
     b.innerHTML = guildHtml();
     b.querySelectorAll('[data-ic]').forEach(e => e.appendChild(scaled(itemArt(e.dataset.ic, 0), 2)));
@@ -9194,7 +9197,7 @@ function newGame(k, tr, or) {
   if (trait('marked')) { G.rep.strazha -= 25; G.rep.teni += 20; }
   G.perkWas = perkSet();
   scn.shut = scn.shutTarget = 0; G.cust = null; lastBye = '';
-  save(); afterLoad();
+  save(); afterLoad(); if (G.day === 1 && G.phase === 'morning') showIntro();
 }
 // выбор сложности перед новой кампанией: четыре таблички, как в оригинале
 function showDiff(back, go) {
@@ -9220,6 +9223,28 @@ function showTraits(back, go) {
   $('trGo').onclick = () => go(sel.slice());
   $('trBack').onclick = back;
 }
+// вступление для новой игры: кто ты, откуда лавка и что делать, простыми словами
+function introPages() {
+  const O = ORIGINS[G.origin || 'junk'] || ORIGINS.junk;
+  return [
+    ['Кривомост', 'Город на реке, а посреди него старый мост. Через мост каждый день идут все: грузчики, купцы, стража, воры.', 'Ты - ' + O.n.toLowerCase() + '. ' + O.d.replace(/ Обычное начало\.$/, '')],
+    ['Твоя лавка', 'На мосту стоит будка с окном. Теперь это твоя лавка. Её дал тебе в долг старик, которого все зовут Наставником.', 'Каждые три дня надо платить аренду. Не хватит денег - лавку заберут. Накопишь на выкуп - лавка твоя навсегда.'],
+    ['Как жить', 'Днём к окну подходят люди. Одни покупают, другие продают. Покупай дешевле, продавай дороже, торгуйся.', 'Ночью лавка закрыта. Можно сходить за товаром, поработать в мастерской или лечь спать. Утро наступает, только когда ляжешь дома в кровать.'],
+    ['Будь осторожен', 'Много вещей, что тебе принесут, краденые или поддельные. Брать их выгодно, но стража может прийти с обыском.', 'И ещё: в городе все носят обереги, а мост по ночам шепчет. Ты оберега не носишь. Наставник говорит, это важно. Почему - узнаешь.']
+  ];
+}
+function showIntro(done) {
+  const P = introPages(); let i = 0;
+  const draw = () => { const [h, a, b] = P[i];
+    $('introBox').innerHTML = '<h2>' + esc(h) + '</h2><p>' + esc(a) + '</p><p>' + esc(b) + '</p><div class="iDots">' + P.map((_, k) => '<i' + (k === i ? ' class="on"' : '') + '></i>').join('') + '</div>' +
+      '<div class="iRow">' + (i < P.length - 1 ? '<button class="px" id="iSkip">Пропустить</button><button class="px on" id="iNext">Дальше</button>' : '<button class="px on" id="iNext">Открыть лавку</button>') + '</div>';
+    $('iNext').onclick = () => { if (i < P.length - 1) { i++; draw(); } else close(); };
+    if ($('iSkip')) $('iSkip').onclick = close;
+    setTimeout(() => { const e = $('iNext'); if (e) e.focus(); }, 30); };
+  const close = () => { $('intro').classList.add('hidden'); G.flags = G.flags || {}; G.flags.introSeen = true; save(); if (done) done(); };
+  $('intro').classList.remove('hidden'); draw();
+}
+function hideIntro() { $('intro').classList.add('hidden'); }
 function afterLoad() {
   applyDiff(); fitGridsToDevice();
   scn.shut = scn.shutTarget = G.shut; drawerKind = null; $('drawer').classList.add('closed');
@@ -9254,9 +9279,8 @@ const T = {
 const LESSONS = {
   day1: {title: 'Первая торговля', note: 'Лавка твоя, пока платишь. Звони в колокольчик, к окну подойдёт следующий. Смотри, что человек хочет и сколько у него в кошеле, лишнего не продашь. Аренду берут каждые три дня, деньги не трать на глупости.',
     steps: [
-      {say: 'Вот и твоя лавка. Будка старая, ставни скрипят, зато место бойкое: через мост идут все.', wait: 'next', enter: () => { G.shut = 0; scn.shutTarget = 0; }},
-      {say: 'Ты спросишь, почему я. Ты не носишь оберега. Мне этого достаточно.', wait: 'next'},
-      {say: 'Долг вернёшь, когда выкупишь лавку. Не выкупишь - вернёшь лавку.', wait: 'next'},
+      {say: 'Вот и твоя лавка. Будка старая, ставни скрипят, зато через мост ходят все, а значит, и покупатели.', wait: 'next', enter: () => { G.shut = 0; scn.shutTarget = 0; }},
+      {say: 'Я дал её тебе в долг. Плати аренду каждые три дня, а выкупишь - будет твоя. Сейчас покажу, как торговать.', wait: 'next'},
       {say: () => 'Ставни пока закрыты, открой. ' + (LAY.pc ? 'Нажми на окно или клавишу S.' : 'Нажми на них или проведи пальцем вверх.'), target: T.shutter, wait: 'shutter', wrong: 'Ставни. Окно посередине.'},
       {say: () => 'Колокольчик зовёт следующего. Звони, не стесняйся.' + (LAY.pc ? ' Можно пробелом.' : ''), target: T.bell, wait: 'bell', check: r => r === 'cust', wrong: 'Колокольчик, справа на кронштейне.'},
       {say: 'Смотри сюда. Покупает. Хочет еды. В кошеле двенадцать монет.', target: T.cust, wait: 'next', btn: 'Понял'},
@@ -9275,8 +9299,8 @@ const LESSONS = {
   day2: {title: 'Склад и витрина', note: 'Склад маленький, думай, что куда кладёшь. Вещь тащи пальцем, двойной тап поворачивает. Мешки и сундуки сами занимают место, зато внутри их больше. Что не влезло, лежит в лотке у прилавка, оттуда утащат первым. Что поставишь на витрину, за тем завтра и придут: дешёвое зовёт бедных, дорогое зовёт Холм.',
     steps: [
       {say: 'Склад маленький, а вещей будет много. Открой склад.', target: {el: () => document.querySelector('#tabs [data-tab="stock"]')}, wait: 'tab', check: (r, d) => d === 'stock', enter: day2Setup, wrong: 'Склад. Вкладка внизу.'},
-      {say: 'Утром привезли доски, лежат в лотке. Вещи разного размера. Поставь доски в угол, где рамка.', target: {el: 'drawerBody'}, wait: 'move',
-        enter: day2Spot, skip: () => !L.spot, check: (r, d) => ((findAny(d.u) || {}).it || {}).id === 'planks' && d.g === 'main' && (!L.spot || (d.x === L.spot.x && d.y === L.spot.y)), wrong: 'Доски из лотка. В угол, где рамка.'},
+      {say: () => 'Утром привезли доски, они лежат в лотке. Перетащи их ' + (LAY.pc ? 'мышью' : 'пальцем') + ' на склад, на любое свободное место. Склад можно листать.', target: {el: 'drawerBody'}, wait: 'move',
+        enter: day2Spot, skip: () => !L.room, check: (r, d) => ((findAny(d.u) || {}).it || {}).id === 'planks' && d.g === 'main', wrong: 'Доски из лотка. Положи их на склад, куда хочешь.'},
       {say: () => (LAY.pc ? 'Клавиша R или правая кнопка поворачивает вещь.' : 'Двойной тап поворачивает вещь.') + ' Поверни кинжал.', target: {el: 'drawerBody'}, wait: 'rotate', enter: () => { L.spot = null; day2Knife(); },
         check: (r, d) => ((findAny(d) || {}).it || {}).id === 'dagger', wrong: 'Кинжал. Покрути его.'},
       {say: 'Держи мешок, старый, но крепкий. Сам он место занимает, зато внутри больше. Нажми на него.', target: {el: 'drawerBody'}, wait: 'open', enter: day2Sack, wrong: 'Мешок. Нажми на него.'},
@@ -9404,10 +9428,10 @@ function day2Setup() {
   closeDrawer();
   if (!G.flags.l2planks) { const p = mkItem('planks'); G.tray.push(p); G.flags.l2planks = p.u; }
 }
-function day2Spot() {
-  const m = G.grids.main; L.spot = null;
-  for (let y = m.h - 2 * SUB; y >= 0 && !L.spot; y--) for (let x = m.w - 2 * SUB; x >= 0; x--) if (fits(m, 2 * SUB, 2 * SUB, x, y)) { L.spot = {g: 'main', x, y, w: 2 * SUB, h: 2 * SUB}; break; }
-  if (!L.spot) { const i = G.tray.findIndex(t => t.u === G.flags.l2planks); if (i >= 0) G.tray.splice(i, 1); toast('Склад забит, доски Наставник унёс обратно.'); }
+function day2Spot() {   // доски можно положить куда угодно, лишь бы на складе было для них место
+  const m = G.grids.main, p = G.tray.find(t => t.u === G.flags.l2planks); L.spot = null; L.room = false;
+  if (p) { const [w, h] = dims(Object.assign({}, p, {r: 0})); for (let y = 0; y <= m.h && !L.room; y++) for (let x = 0; x <= m.w && !L.room; x++) if (fits(m, w, h, x, y) || fits(m, h, w, x, y)) L.room = true; }
+  if (!L.room) { const i = G.tray.findIndex(t => t.u === G.flags.l2planks); if (i >= 0) G.tray.splice(i, 1); toast('Склад забит, доски Наставник унёс обратно.'); }
   fillDrawer();
 }
 function day2Knife() {   // кинжал кладётся туда, где его точно можно повернуть
@@ -9474,7 +9498,7 @@ function lessonSkipAnswer(yes) {
 function endLesson(skipped) {
   const id = L.id; if (!id) return;
   const les = LESSONS[id];
-  L.id = null; L.spot = null; hideLesson();
+  L.id = null; L.spot = null; L.room = false; hideLesson();
   if (LUPA && LUPA.lesson) lupaClose();
   if (sandbox && sandboxKind === 'day2') {   // урок склада шёл на учебном складе: вернуть настоящий и выдать подарки
     const real = JSON.parse(sandbox); sandbox = null; sandboxKind = '';
