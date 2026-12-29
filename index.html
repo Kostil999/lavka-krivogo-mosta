@@ -7334,7 +7334,7 @@ function story() { return G.story || (G.story = {}); }
 function addStory(day, q, r) {
   const S = story(), P = CAST_BY.nika, base = {cast: 'nika', faction: 'podmoste', seed: P.seed, name: P.name, story: 'nika' + day};
   const put = (c, at) => { const i = Math.max(0, Math.min(q.length, at)); const j = q.findIndex((x, k) => k >= i && x.kind !== 'appr' && !x.reg && !x.cast && !x.wanted && !x.ww); if (j >= 0) q.splice(j, 1, c); else q.splice(i, 0, c); };
-  if (day === 2 && !S.n2) put(Object.assign({}, base, {kind: 'buy', wants: ['food'], budget: 9, line: 'Мне хлеба. Или рыбы. Что дешевле, то и давайте.', greet: 'Брат ест за двоих, а работает за троих. Ну, работал.', storyBtn: 'Уступить ей'}), 3);
+  if (day === 2 && !S.n2) put(Object.assign({}, base, {kind: 'buy', wants: ['food'], budget: 9, line: 'Мне хлеба. Или рыбы. Что дешевле, то и давайте.', greet: 'Брат ест за двоих, а работает за троих. Ну, работал. Монет девять, и ещё два хлебных жетона, на 10 и на 15.', storyOpts: [['kind', 'Уступить ей'], ['tok', 'Взять оба жетона'], ['ret', 'Вернуть жетон 15']]}), 3);
   if (day === 4 && !S.n4) { const lot = ['net', 'lantern', 'pewter', 'pewter'].map(id => ({id, price: 0})), full = lot.reduce((t, o) => t + ITEMS[o.id].price, 0); let left = 60;
     lot.forEach((o, k) => { o.price = k === lot.length - 1 ? left : Math.round(60 * ITEMS[o.id].price / full); left -= o.price; });
     put(Object.assign({}, base, {kind: 'sell', lot, price: 60, line: 'Это мамино. Это тоже. Сеть брата, он не придёт за ней.', greet: S.kind ? 'Вы тогда были добры. Я поэтому к вам.' : 'Возьмите всё вместе. Шестьдесят, и я пойду.'}), 1); }
@@ -7391,7 +7391,14 @@ function storyAct(k) {   // кнопка сюжета у посетителя
     else { S.letters = 'volnye'; addRep('volnye', 20); addRep('holm', -25); addRep('podmoste', 10); const alive = S.tim === 'warn' || (S.tim === 'silent' && !S.timCaught); if (alive) { G.wanted = G.wanted || {}; G.wanted.timokha = 'cleared'; }
       toast('Ферапонт спрятал письма за пазуху. Вольные плюс 20, Подмостье плюс 10, Холм минус 25.' + (alive ? ' Тимоху снимут с плаката.' : ''), 5000); }
     renderUI(); return 'story'; }
-  if (c.story === 'nika2') { c.storyUsed = true; c.disc = 0.5; story().kind = true; addRep('podmoste', 3); toast('Ника: Правда? Спасибо. Я запомню. Подмостье плюс 3, цена для неё вдвое ниже.', 4000); renderUI(); return 'story'; }
+  if (c.story === 'nika2' && (k === 'tok' || k === 'ret')) { const S = story(); if (S.n2tok) return false;
+    const r = rng(G.day * 31 + 7), give = (n, fake) => { const it = mkItem('token'); it.chk = genChk('token', r, 0, G.day); it.chk.n = n; if (fake) { it.chk.f = 'nom'; it.chk.v = 0; } if (!autoStore(it)) { toast('Жетону нет места на складе.'); return false; } return true; };
+    if (!give(10, false)) return false; if (k === 'tok' && !give(15, true)) return false;
+    S.n2tok = k; c.budget += k === 'tok' ? 25 : 10;
+    toast(k === 'tok' ? 'Ты взял оба жетона, к её девяти монетам добавилось 25. Жетона на 15 у Хлебного приказа не бывает.' : 'Ника: Мне ими заплатили. Мне ими всегда платят. Жетон на 10 ты взял, к её монетам добавилось 10.', 4600);
+    c.storyOpts = c.storyOpts.filter(o => o[0] !== 'tok' && o[0] !== 'ret'); if (!c.storyOpts.length) c.storyUsed = true; renderUI(); return 'story'; }
+  if (c.story === 'nika2') { if (c.storyOpts) { c.storyOpts = c.storyOpts.filter(o => o[0] !== 'kind'); if (c.storyOpts.length) { c.disc = 0.5; story().kind = true; addRep('podmoste', 3); toast('Ника: Правда? Спасибо. Я запомню. Подмостье плюс 3, цена для неё вдвое ниже.', 4000); renderUI(); return 'story'; } }
+    c.storyUsed = true; c.disc = 0.5; story().kind = true; addRep('podmoste', 3); toast('Ника: Правда? Спасибо. Я запомню. Подмостье плюс 3, цена для неё вдвое ниже.', 4000); renderUI(); return 'story'; }
   return false;
 }
 function storyDeal(c, sold) {   // после сделки с сюжетным посетителем
