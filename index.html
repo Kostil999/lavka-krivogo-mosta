@@ -4700,6 +4700,8 @@ ITEM_PAINT.fakesilver = [10, 10, set => { for (let y = 2; y < 10; y++) for (let 
 ITEM_PAINT.tcube = [12, 16, set => { for (let y = 6; y < 15; y++) for (let x = 1; x < 11; x++) { const d = ((x - 5.5) / 5) ** 2 + ((y - 10.5) / 4.6) ** 2; if (d < 1) set(x, y, x < 4 ? 'k' : d > 0.6 ? 'c' : 'C'); } for (let y = 1; y < 6; y++) set(5, y, 'c'), set(6, y, 'C'); for (let x = 6; x < 12; x++) set(x, 1, 'c'); set(11, 2, 'c'); set(11, 3, 'c'); for (let x = 2; x < 10; x++) set(x, 15, 'z'); }];
 ITEM_PAINT.tforge = [16, 12, set => { for (let y = 4; y < 12; y++) for (let x = 1; x < 15; x++) set(x, y, y < 6 ? 'Q' : x === 1 || x === 14 ? 'z' : 'q'); for (let y = 6; y < 10; y++) for (let x = 5; x < 11; x++) set(x, y, y < 8 ? 'y' : 'p'); set(7, 5, 'Y'); set(8, 5, 'y'); for (let y = 0; y < 4; y++) set(12, y, 'q'), set(13, y, 'q'); }];
 ITEM_PAINT.tbench2 = [16, 12, set => { for (let x = 0; x < 16; x++) set(x, 3, 'O'), set(x, 4, 'o'), set(x, 5, 'W'); for (let y = 6; y < 12; y++) { set(1, y, 'W'); set(2, y, 'o'); set(13, y, 'o'); set(14, y, 'W'); } for (let x = 2; x < 14; x++) set(x, 9, 'w'); set(4, 2, 'Q'); set(5, 2, 'q'); set(10, 1, 'O'); set(10, 2, 'o'); }];
+ITEM_PAINT.letters = [12, 10, set => { for (let y = 1; y < 9; y++) for (let x = 1; x < 11; x++) set(x, y, x === 1 || x === 10 || y === 1 || y === 8 ? 'h' : 'H'); for (let k = 0; k < 4; k++) set(2 + k, 2 + k, 'h'), set(9 - k, 2 + k, 'h'); set(5, 6, 'r'); set(6, 6, 'R'); set(5, 7, 'r'); set(6, 7, 'r'); }];
+CATALOG.letters = {name: 'Письма Сорокина', cat: 'paper', w: 1, h: 1, price: 50, d: 'Связка писем с печатью дома Сорокиных. Рука его и приказ его: кто должен был поджечь склад.', story: 1};
 CATALOG.fakesilver = {name: 'Мешочек фальшивого серебра', cat: 'vice', w: 1, h: 1, price: 45, d: 'Звенит почти как настоящее. Почти.', contra: 1};
 CATALOG.tbench2 = {name: 'Второй верстак', cat: 'gear', w: 1, h: 1, price: 120, d: 'Две работы за ночь вместо одной.', shop: 1, tool: 'bench2'};
 CATALOG.tcube = {name: 'Перегонный куб', cat: 'gear', w: 1, h: 1, price: 90, d: 'Открывает на верстаке напитки и настойки: медовуху, сбитень, наливку.', shop: 1, tool: 'cube'};
@@ -4995,7 +4997,7 @@ function makeQueue(day) {
 const APPR_Q = [{k: 0.6, n: 'потёртая'}, {k: 1, n: 'обычная'}, {k: 1.45, n: 'добротная'}];
 const APPR_LINES = ['Не продаю. Скажи только, сколько это стоит.', 'От деда осталось. Хочу знать цену, а то обманут.', 'Сосед говорит, это дорого. Врёт или нет?', 'Оцени, а? Мне в заклад нести, хочу знать, сколько просить.'];
 function makeAppr(c, r) {
-  const ids = Object.keys(ITEMS).filter(k => !ITEMS[k].shop && !ITEMS[k].box && !ITEMS[k].contra && CATS[ITEMS[k].cat] && ITEMS[k].price >= 8);
+  const ids = Object.keys(ITEMS).filter(k => !ITEMS[k].shop && !ITEMS[k].box && !ITEMS[k].contra && !ITEMS[k].story && CATS[ITEMS[k].cat] && ITEMS[k].price >= 8);
   c.kind = 'appr'; c.item = ids[Math.floor(r() * ids.length)]; c.q = Math.floor(r() * 3);
   if (G.day >= 3 && r() < 0.3) { const ck = Object.keys(CHK).filter(k => ids.includes(k)); c.item = ck[Math.floor(r() * ck.length)]; c.q = 1; if (r() < 0.5) c.chk = genChk(c.item, r, 1, G.day); }   // подделка на оценку (3.33): стоит гроши
   c.truth = Math.max(1, Math.round(ITEMS[c.item].price * (c.chk && c.chk.f ? fvOf(c.item) : APPR_Q[c.q].k))); c.guess = ITEMS[c.item].price;
@@ -5029,7 +5031,7 @@ function appraise() {
 }
 function makeSeller(c, r) {
   const lines = LINES[c.faction];
-  const ids = Object.keys(ITEMS).filter(k => !ITEMS[k].shop && !ITEMS[k].contra);   // контрабанду днём в окно не несут, она придёт вместе со Стражей и рынком Теней
+  const ids = Object.keys(ITEMS).filter(k => !ITEMS[k].shop && !ITEMS[k].contra && !ITEMS[k].story);   // контрабанду днём в окно не несут, она придёт вместе со Стражей и рынком Теней
   c.kind = 'sell'; c.lot = []; delete c.wants; delete c.budget;
   const n = 1 + (r() < 0.4 ? 1 : 0) + (r() < 0.15 ? 1 : 0), same = r() < 0.5;   // бывает оптовый лот одного товара
   let id = ids[Math.floor(r() * ids.length)];
@@ -5085,7 +5087,7 @@ function spoilTick(nextDay) {
 // всё, что можно продать прямо сейчас: склад, хранилища, лоток и своё на прилавке (витрина при открытых ставнях не трогается)
 function sellableNow() {
   const out = [];
-  const add = it => { if (!it.theirs && !it.offer && !ITEMS[it.id].box && CATS[ITEMS[it.id].cat]) out.push(it.id); };
+  const add = it => { if (!it.theirs && !it.offer && !ITEMS[it.id].box && !ITEMS[it.id].story && CATS[ITEMS[it.id].cat]) out.push(it.id); };
   for (const it of G.grids.main.items) { add(it); if (it.box) it.box.items.forEach(add); }
   G.tray.forEach(add); G.counter.items.forEach(add);
   if (!G.grids.stash.locked) G.grids.stash.items.forEach(add);
@@ -6869,7 +6871,7 @@ function dealInfo() {
       c.barter && pay ? 'Мало. Добавь ещё вещь, денег он не берёт.' : G.coins < pay ? 'Не хватает монет.' : !bagOk ? 'Твоё не влезет к нему в мешок.' : 'Некуда положить: склад и лоток полны.';
     return {ok: offers.length > 0 && G.coins >= pay && room && bagOk && !wrong && !(c.barter && (!own.length || pay)), label, sum: pay, val, own, why};
   }
-  if (c.talk) return {ok: false, label: 'Продать', sum: 0, bad: true, why: 'Она пришла не за покупкой. Выслушай и отпусти.'};
+  if (c.talk) return {ok: false, label: 'Продать', sum: 0, bad: true, why: c.storyBtn ? 'Пришли не за покупкой: ответь кнопкой у имени или отпусти.' : 'Пришли не за покупкой. Выслушай и отпусти.'};
   const own = G.counter.items.filter(i => !i.offer), sum = Math.ceil(own.reduce((s, it) => s + priceIt(it), 0) * (1 + (c.hag || 0)) * (1 - (c.disc || 0)));
   const bad = own.some(it => c.wantId ? it.id !== c.wantId : !c.wants.includes(ITEMS[it.id].cat)), poor = c.faction === 'holm' && own.some(it => QUAL[it.id] && qtOf(it) === 0);
   const room = own.length && fitsBag(own);
@@ -7081,7 +7083,7 @@ function wantedDeal(c) {   // купил у разыскиваемого: дог
 }
 function posterHtml() {
   return '<details class="bookCat" open><summary>Плакат розыска</summary><p class="dim">Узнал лицо у окна - держи кнопку Позвать стражу. Ошибся - штраф 50 и Стража минус 8. Можно и не сдавать, а торговать.</p>' +
-    Object.keys(WANTED).filter(id => !WANTED[id].from || G.day >= WANTED[id].from).map(id => { const W = WANTED[id], st = (G.wanted || {})[id];
+    Object.keys(WANTED).filter(id => (!WANTED[id].from || G.day >= WANTED[id].from) && (G.wanted || {})[id] !== 'cleared').map(id => { const W = WANTED[id], st = (G.wanted || {})[id];
       return '<div class="bookRef"><canvas data-wp="' + id + '" width="112" height="150"></canvas><div><b>' + esc(CAST_BY[id].name) + '</b> <span class="num">' + W.reward + '</span><ul><li>' + W.crime + '</li>' + (st === 'caught' ? '<li><b>Пойман.</b></li>' : st === 'deal' ? '<li>Ты с ним торговал.</li>' : '') + '</ul></div></div>'; }).join('') + '</details>';
 }
 /* ---------- у вещи есть хозяин (этап 9, требования 3.31) и опись пропаж (3.32) ---------- */
@@ -7191,7 +7193,7 @@ function shoot() {
 }
 /* ---------- гильдейский склад и аукцион конфиската (этап 11, лор 6.2) ---------- */
 const GUILD_CATS = ['food', 'drink', 'med', 'mat', 'tool', 'herb', 'paper'], GUILD_MAX = 6;
-function legalItem(id) { const d = ITEMS[id]; return d && CATS[d.cat] && !d.shop && !d.box && !d.contra && !d.hot && !d.tool && !d.sign && d.cat !== 'vice' && d.cat !== 'gear' && d.cat !== 'store'; }
+function legalItem(id) { const d = ITEMS[id]; return d && CATS[d.cat] && !d.story && !d.shop && !d.box && !d.contra && !d.hot && !d.tool && !d.sign && d.cat !== 'vice' && d.cat !== 'gear' && d.cat !== 'store'; }
 function guildList() {   // 8-10 законных товаров на вечер, по базовой цене плюс 10%, с Холмом от 30 без наценки
   const r = rng(G.seed + G.day * 131 + 7), pool = Object.keys(ITEMS).filter(id => legalItem(id) && GUILD_CATS.includes(ITEMS[id].cat) && ITEMS[id].price <= 90), out = [];
   const n = 8 + Math.floor(r() * 3); while (out.length < n && pool.length) out.push(pool.splice(Math.floor(r() * pool.length), 1)[0]);
@@ -7224,7 +7226,7 @@ const AUC_BIDS = [{k: 0.5, ch: 0.35, w: 'шанс мал'}, {k: 0.6, ch: 0.7, w:
 function aucState() {
   if (!RENT_DAYS.includes(G.day) || G.day < 3) return null;
   if (G.auc && G.auc.day === G.day) return G.auc;
-  const r = rng(G.seed + G.day * 977), pool = Object.keys(ITEMS).filter(id => { const d = ITEMS[id]; return ['arms', 'armor', 'mech', 'tool', 'lux'].includes(d.cat) && !d.shop && !d.box && !d.tool && !d.sign && d.price >= 40 && d.price <= 320; }), lots = [];
+  const r = rng(G.seed + G.day * 977), pool = Object.keys(ITEMS).filter(id => { const d = ITEMS[id]; return ['arms', 'armor', 'mech', 'tool', 'lux'].includes(d.cat) && !d.story && !d.shop && !d.box && !d.tool && !d.sign && d.price >= 40 && d.price <= 320; }), lots = [];
   if (ITEMS.spyglass && r() < 0.5) lots.push({id: 'spyglass'});
   while (lots.length < 3 && pool.length) { const id = pool.splice(Math.floor(r() * pool.length), 1)[0]; if (!lots.some(l => l.id === id)) lots.push({id}); }
   G.auc = {day: G.day, lots, rs: Math.floor(r() * 1e9)}; return G.auc;
@@ -7321,19 +7323,39 @@ function addStory(day, q, r) {
   if (day === 4 && !S.n4) { const lot = ['net', 'lantern', 'pewter', 'pewter'].map(id => ({id, price: 0})), full = lot.reduce((t, o) => t + ITEMS[o.id].price, 0); let left = 60;
     lot.forEach((o, k) => { o.price = k === lot.length - 1 ? left : Math.round(60 * ITEMS[o.id].price / full); left -= o.price; });
     put(Object.assign({}, base, {kind: 'sell', lot, price: 60, line: 'Это мамино. Это тоже. Сеть брата, он не придёт за ней.', greet: S.kind ? 'Вы тогда были добры. Я поэтому к вам.' : 'Возьмите всё вместе. Шестьдесят, и я пойду.'}), 1); }
+  if (day === 7 && !S.n7 && S.tim) { const marfa = S.tim === 'turnin', M = CAST_BY.marfa;
+    put(Object.assign({}, marfa ? {cast: 'marfa', faction: 'teni', seed: M.seed, name: M.name} : base, {story: 'nika7', kind: 'sell', lot: [{id: 'letters', price: marfa ? 100 : 50}], price: marfa ? 100 : 50,
+      line: marfa ? 'Девчонка Ряднова потеряла. Я нашла. Сто монет, и я забыла, где нашла.' : 'Я стирала у Сорокиных. Это было в кармане кафтана. Тут его рука и его приказ.', greet: marfa ? 'Не мне, так Сычу продам. Он заплатит больше, но тебе-то что.' : 'Я не знаю, кому их отдать. Вы знаете людей с моста.'}), 2); }
+  if (day === 8 && S.n7 === 'bought' && !S.letters && hasLetters()) { const H = townsfolkRec(Math.floor(r() * 1e6) + 21000), F = CAST_BY.ferapont;
+    put(Object.assign(H, {faction: 'holm', name: 'Приказчик Сорокина', story: 'sorokin8', kind: 'buy', wants: ['paper'], budget: 400, talk: true, storyBtn: 'Отдать письма за 400', line: 'Говорят, у вас завалялись бумаги нашего дома. Четыреста монет, и вы о них забудете.', greet: 'Дом Сорокиных умеет быть благодарным. И умеет помнить.'}), 1);
+    put({cast: 'ferapont', faction: 'volnye', seed: F.seed, name: F.name, story: 'fer8', kind: 'buy', wants: ['lux'], budget: 40, storyBtn: 'Отдать ему письма', line: 'Табаку бы мне. И шепни, если есть что для листка. Город должен знать, кто жёг склад.', greet: 'Глашатай читает всё, что ему приносят. Почти всё.'}, 4); }
+  if (day === 10 && !S.n10 && S.tim && S.tim !== 'turnin' && !S.nikaDead) { const ww = (G.whisper || 0) >= 70;
+    put(Object.assign({}, base, {story: 'nika10', kind: 'buy', wants: ['food'], budget: 12, wsp: ww, line: ww ? 'Брат говорит, что всё хорошо. Брат теперь тоже тут.' : S.tim === 'warn' ? 'Я ухожу к брату, к Вольным. Пришла сказать спасибо. И хлеба в дорогу.' : 'Брата так и не нашли. Я уезжаю. Хлеба в дорогу, если можно.', greet: ww ? 'Все здесь. Вы тоже скоро услышите.' : 'Больше я сюда не приду.'}), 2); }
   if (day === 5 && !S.n5) { const c = Object.assign({}, base, {kind: 'buy', wants: ['food'], budget: 0, talk: true, line: 'Вы видели плакат. Это неправда. Он не жёг склад, он видел, кто жёг.', greet: 'Если он придёт к вам... Нет. Он не придёт.'}); q.push(c); }
 }
+function hasLetters() { return shopStock().some(i => i.id === 'letters'); }
+function takeLetters() { const it = shopStock().find(i => i.id === 'letters'); if (it) detach(it.u); return !!it; }
 function storyAct() {   // кнопка сюжета у посетителя
   const c = G.cust; if (!c || !c.storyBtn || c.storyUsed) return false;
+  if (c.story === 'sorokin8' || c.story === 'fer8') {
+    if (story().letters) { toast('Писем у тебя больше нет.'); return false; }
+    if (!takeLetters()) { toast('Писем при тебе нет: они должны лежать на складе или на лотке.'); return false; }
+    c.storyUsed = true; const S = story();
+    if (c.story === 'sorokin8') { S.letters = 'holm'; G.coins += 400; G.log.earned += 400; addRep('holm', 20); addRep('volnye', -20); toast('Приказчик пересчитал листы и отсчитал 400. Холм плюс 20, Вольные минус 20. Тимоху это не оправдает.', 5000); }
+    else { S.letters = 'volnye'; addRep('volnye', 20); addRep('holm', -25); addRep('podmoste', 10); const alive = S.tim === 'warn' || (S.tim === 'silent' && !S.timCaught); if (alive) { G.wanted = G.wanted || {}; G.wanted.timokha = 'cleared'; }
+      toast('Ферапонт спрятал письма за пазуху. Вольные плюс 20, Подмостье плюс 10, Холм минус 25.' + (alive ? ' Тимоху снимут с плаката.' : ''), 5000); }
+    renderUI(); return 'story'; }
   if (c.story === 'nika2') { c.storyUsed = true; c.disc = 0.5; story().kind = true; addRep('podmoste', 3); toast('Ника: Правда? Спасибо. Я запомню. Подмостье плюс 3, цена для неё вдвое ниже.', 4000); renderUI(); return 'story'; }
   return false;
 }
 function storyDeal(c, sold) {   // после сделки с сюжетным посетителем
   const S = story();
   if (c.story === 'nika2') S.n2 = sold ? (c.disc ? 'kind' : 'sold') : 'no';
+  if (c.story === 'nika7') S.n7 = 'bought';
+  if (c.story === 'nika10') S.n10 = 'sold';
   if (c.story === 'nika4') { S.n4 = 'bought'; if (c.hag) { S.robbed = true; addRep('podmoste', -5); toast('Ника взяла деньги и не подняла глаз. Подмостье минус 5: на мосту узнают, как ты сбил цену.', 4200); } }
 }
-function storyLeave(c) { const S = story(); if (c.story === 'nika2' && !S.n2) S.n2 = 'no'; if (c.story === 'nika4' && !S.n4) S.n4 = 'no'; if (c.story === 'nika5') S.n5 = 'seen'; }
+function storyLeave(c) { const S = story(); if (c.story === 'nika7' && !S.n7) S.n7 = 'no'; if (c.story === 'nika10') { if (c.shot) S.nikaDead = true; S.n10 = S.n10 || (c.wsp ? 'whisper' : 'bye'); } if (c.story === 'nika2' && !S.n2) S.n2 = 'no'; if (c.story === 'nika4' && !S.n4) S.n4 = 'no'; if (c.story === 'nika5') S.n5 = 'seen'; }
 // ночь пятого дня: Тимоха стучит в ставню
 function timHtml() {
   const S = story(); if (G.day !== 5 || S.tim || G.phase !== 'night') return '';
@@ -7355,6 +7377,9 @@ function storyMorning() {   // утренние строки линии
   if (G.day === 6 && S.tim === 'warn') out.push('На Медной ночью была погоня. Говорят, ушёл');
   if (G.day === 7 && S.tim === 'silent') { if (S.timCaught) { out.push('Тимоху Ряднова взяли на пристанях. Ты не звал стражу, но и ставню не открыл'); G.wanted = G.wanted || {}; G.wanted.timokha = 'caught'; } else out.push('Тимоха Ряднов так и не нашёлся. На пристанях говорят, ушёл сам'); }
   if (G.day === 8 && (S.tim === 'turnin' || S.timCaught)) out.push('На рассвете у караулки повесили Тимоху Ряднова. Ника в толпе не плакала');
+  if (G.day === 9 && S.n7 === 'bought' && !S.letters && hasLetters()) { S.letters = 'keep'; out.push('Письма Сорокина так и лежат у тебя. Холм не знает, где они. Пока не знает'); }
+  if (G.day === 9 && S.letters === 'volnye') out.push('Мостовой листок вышел с письмами Сорокина. Совет требует объяснений, Сорокин не выходит из дома');
+  if (G.day === 9 && S.letters === 'holm') out.push('Дом Сорокиных объявил, что поджигатель склада найден и наказан. Дело закрыто');
   return out;
 }
 function heatNow() { let m = 0; for (const [g, gr] of allGrids()) if (g !== 'cust') for (const it of gr.items) { if (it.stolen && !it.theirs && !it.offer) m = Math.max(m, it.heat || 0); } G.tray.forEach(it => { if (it.stolen) m = Math.max(m, it.heat || 0); }); return m; }
@@ -8108,6 +8133,7 @@ function sleep(kind) {
   }
   finishCrafts();
   G.lost.push(...orderExpire());
+  { const S = story(); if (S.letters === 'keep' && hasLetters() && rng(G.seed + G.day * 4421)() < 0.25) { takeLetters(); S.letters = 'stolen'; G.lost.push('ночью в лавке кто-то побывал: пропали письма Сорокина, больше ничего'); } }
   G.wake = kind === 'street' ? 'street' : (frostAhead() && !H.lit) ? 'cold' : (N && N.clock <= 25 * 60 ? 'rested' : 'bed');
   G.st = G.st || {}; if (kind !== 'street') G.st.home = (G.st.home || 0) + 1; G.st.rest = G.wake === 'rested' ? (G.st.rest || 0) + 1 : 0; if (N && N.raided) G.st.raids = (G.st.raids || 0) + 1;
   G.stolen = []; G.night = null; scn.walk = null;
