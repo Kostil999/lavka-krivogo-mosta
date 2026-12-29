@@ -1345,7 +1345,7 @@ function portrait(c, st) {
 }
 // Живой портрет: дыхание, моргание, признаки Шёпота
 function drawPerson(ctx, c, x, y, t, signsOverride) {
-  const sig = signsOverride || (c.whisper ? {rune: true, eyes: true, smile: true, move: true} : {});
+  const sig = signsOverride || personSigns(c);
   let bob = Math.sin(t / 2400 * Math.PI * 2 + (c.seed || 0)) > 0.3 ? -1 : 0, jx = 0, frozen = false;
   if (sig.move) {
     const ph = (t % 5200) / 5200;
@@ -5350,13 +5350,28 @@ Object.entries({
   c_leather: ['#1a100a', '#2a1a10', '#3e2818', '#523622', '#68462e', '#80583a'], c_darkfur: ['#120c08', '#20160e', '#302216', '#423020', '#56402c', '#6a5038'],
   i_o: ['#3a200e', '#6e4220'], i_b: ['#1a2a40', '#3a5e80'], i_G: ['#1e3018', '#46663a'], i_Q: ['#2a2c32', '#5a5e66'], i_2: ['#160f0c', '#36261c']
 }).forEach(([k, a]) => { HPR[k] = a.map(hx); });
+// признаки Шёпота (лор 3.4): у нашёптанного 2-3 из четырёх видимых, у обычного горожанина иногда один ложный
+const SIGN_KINDS = ['rune', 'eyes', 'smile', 'move'], RUNE_G = [[0, -1], [0, 0], [0, 1], [0, 2], [0, 3], [0, 4], [0, 5], [0, 6], [-1, 1], [-2, 2], [1, 1], [2, 2], [-1, 4], [-2, 5], [1, 4], [2, 5]];
+function personSigns(p) {
+  if (!p || !p.whisper) return {};
+  if (p.signs) return p.signs;
+  let s = 7; for (const ch of String(p.id || p.name || '')) s = (s * 31 + ch.charCodeAt(0)) | 0;
+  const r = rng((s >>> 0) + (p.seed | 0)), order = SIGN_KINDS.slice(); for (let i = order.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [order[i], order[j]] = [order[j], order[i]]; }
+  const n = r() < 0.5 ? 2 : 3, out = {}; order.slice(0, n).forEach(k => out[k] = true); return out;
+}
+// ложный признак: синяк вместо руны, красные от недосыпа глаза, неловкая улыбка, дрожь от холода. Только у рядовых горожан
+function fakeSign(p) {
+  if (!p || p.whisper || !/^rnd/.test(p.id || '')) return null;
+  const s = parseInt(String(p.id).slice(3), 10) || 0, v = hash(s % 100003, 17, 77);
+  return v < 0.05 ? 'bruise' : v < 0.1 ? 'redeyes' : v < 0.14 ? 'grin' : v < 0.19 ? 'shiver' : null;
+}
 const HP_CACHE = new Map();
 function hpRender(who, fac, blink) {
   const PW = 112, PH = 150, img = new ImageData(PW, PH), d = img.data;
   const P = (x, y, c) => { x = Math.round(x); y = Math.round(y); if (x < 0 || y < 0 || x >= PW || y >= PH) return; const i = (y * PW + x) * 4; d[i] = c[0]; d[i + 1] = c[1]; d[i + 2] = c[2]; d[i + 3] = 255; };
   const has = (x, y) => x >= 0 && y >= 0 && x < PW && y < PH && d[(y * PW + x) * 4 + 3] > 0;
   const Rm = (ramp, v) => ramp[Math.max(0, Math.min(ramp.length - 1, Math.round(v * (ramp.length - 1))))];
-  const w = who || {}, hd = w.head || {}, hr = w.hair || {}, seed = (w.seed | 0) + 3;
+  const w = who || {}, hd = w.head || {}, hr = w.hair || {}, seed = (w.seed | 0) + 3, SG = personSigns(w), FK = fakeSign(w);
   const S = HPR[w.skin === 'tan' ? 'tan' : 'fair'], BL = HPR[w.skin === 'tan' ? 'blushtan' : 'blushfair'], HC = HPR[hr.color] || HPR.brown;
   const fem = !!(w.female || w.lash), cl = w.cloth || {}, C1 = HPR['c_' + cl.ramp] || HPR['c_' + ({podmoste: 'darkgreen', holm: 'gold', strazha: 'steel', teni: 'purple', volnye: 'rust'}[fac] || 'brown')], C2 = HPR['c_' + cl.ramp2] || HPR.c_linen;
   const cx = 56, cy = 50, rx = Math.round((hd.rx || 9.5) * 2.05), ry = Math.round((hd.ry || 12.5) * 1.95), jaw = hd.jaw == null ? 0.25 : hd.jaw;
@@ -5430,10 +5445,11 @@ function hpRender(who, fac, blink) {
   P(cx - 1, ey + nl - 1, S[5]); P(cx - 2, ey + nl, S[4]); P(cx - 2, ey + nl + 1, S[1]); P(cx + 2, ey + nl + 1, S[1]); P(cx, ey + nl + 1, S[2]);
   if (nose === 'hook') { P(cx - 2, ey + 3, S[5]); P(cx - 2, ey + 4, S[4]); }
   // глаза
-  const IR = HPR['i_' + ((w.eyes && w.eyes.iris) || 'o')] || HPR.i_o, LID = [Math.max(0, S[0][0] - 20), Math.max(0, S[0][1] - 14), Math.max(0, S[0][2] - 10)];
+  const IR = SG.eyes ? [[120, 70, 26], [214, 140, 60]] : HPR['i_' + ((w.eyes && w.eyes.iris) || 'o')] || HPR.i_o, LID = [Math.max(0, S[0][0] - 20), Math.max(0, S[0][1] - 14), Math.max(0, S[0][2] - 10)];
   for (const s of [-1, 1]) { const X = cx + s * ex;
     if (blink) { for (let x = -3; x <= 3; x++) P(X + x, ey, LID); continue; }
-    for (let x = -2; x <= 2; x++) { P(X + x, ey, x < 1 ? [206, 196, 184] : [176, 164, 152]); P(X + x, ey - 1, [150, 136, 124]); P(X + x, ey + 1, Rm(S, 0.38)); }
+    const RE = FK === 'redeyes';
+    for (let x = -2; x <= 2; x++) { P(X + x, ey, RE ? (x < 1 ? [222, 158, 146] : [190, 124, 116]) : x < 1 ? [206, 196, 184] : [176, 164, 152]); P(X + x, ey - 1, [150, 136, 124]); P(X + x, ey + 1, RE ? [168, 84, 76] : Rm(S, 0.38)); }
     for (let x = -3; x <= 3; x++) P(X + x, ey - 2, LID);
     if (fem) { P(X + s * 4, ey - 2, LID); P(X + s * 4, ey - 3, LID); }
     P(X, ey, IR[1]); P(X + 1, ey, IR[0]); P(X, ey - 1, IR[0]); P(X + 1, ey - 1, [20, 14, 12]); P(X, ey - 1, [236, 228, 216]);
@@ -5444,10 +5460,10 @@ function hpRender(who, fac, blink) {
       P(X + x, yy, HC[x * s < 0 ? 1 : 0]); if (Math.abs(x) < 3) P(X + x, yy + 1, HC[1]); }
   }
   // рот
-  const mw = Math.round((w.mouthW || 4) * 0.9) + 1, mo = w.mouth || 'neutral';
+  const wide = SG.smile, mw = Math.round((w.mouthW || 4) * 0.9) + 1 + (wide ? 3 : 0), mo = wide || FK === 'grin' ? 'smile' : w.mouth || 'neutral';
   for (let x = -mw; x <= mw; x++) {
     const e = Math.abs(x) / mw; let yy = my;
-    if (mo === 'smile' && e > 0.6) yy -= 1; if (mo === 'frown' && e > 0.6) yy += 1; if (mo === 'smirk' && x > mw * 0.5) yy -= 1;
+    if (mo === 'smile' && e > 0.6) yy -= 1; if (wide && e > 0.82) yy -= 1; if (mo === 'frown' && e > 0.6) yy += 1; if (mo === 'smirk' && x > mw * 0.5) yy -= 1;
     P(cx + x, yy, [Math.round(S[0][0] * 0.9), Math.round(S[0][1] * 0.8), Math.round(S[0][2] * 0.8)]);
     if (w.lips && Math.abs(x) < mw) { P(cx + x, yy - 1, [140, 70, 62]); P(cx + x, yy + 1, Math.abs(x) < 2 ? [190, 110, 96] : [164, 88, 78]); }
     else if (mo !== 'thin' && Math.abs(x) < mw - 1) P(cx + x, yy + 1, Rm(S, 0.68));
@@ -5491,9 +5507,16 @@ function hpRender(who, fac, blink) {
   // обереги: шнурок с подвеской, серебряная цепь
   if (w.acc && w.acc.includes('charm')) { for (let k = 0; k < 14; k++) { P(cx - 9 + k * 0.4, y0 + 4 + k, HPR.c_leather[1]); P(cx + 9 - k * 0.4, y0 + 4 + k, HPR.c_leather[1]); } for (let y = 0; y < 5; y++) for (let x = -2; x <= 2; x++) if (Math.abs(x) + Math.abs(y - 2) < 3) P(cx + x, y0 + 18 + y, HPR.c_gold[x + y < 2 ? 5 : 3]); }
   if (w.acc && w.acc.includes('silver')) for (let k = -12; k <= 12; k++) P(cx + k, y0 + 10 + Math.round(k * k / 22), k % 2 ? [200, 204, 212] : [120, 124, 134]);
+  if (wide) for (let x = -mw + 3; x <= mw - 3; x++) P(cx + x, my + 1, Math.abs(x) < mw - 4 ? [214, 204, 186] : [150, 130, 118]);   // застывшая улыбка во все зубы
+  // руна на виске: свежий ожог в виде знака оберега; ложный вариант - синяк от драки
+  const TX = cx + rx - 4, TY = ey - 4;
+  const mixP = (x, y, c, a) => { x = Math.round(x); y = Math.round(y); if (x < 0 || y < 0 || x >= PW || y >= PH) return; const i = (y * PW + x) * 4; if (!d[i + 3]) return; d[i] = d[i] * (1 - a) + c[0] * a; d[i + 1] = d[i + 1] * (1 - a) + c[1] * a; d[i + 2] = d[i + 2] * (1 - a) + c[2] * a; };
+  const RUNE = RUNE_G;
+  if (SG.rune) { for (let y = -3; y <= 8; y++) for (let x = -4; x <= 4; x++) { const e = (x / 4.5) ** 2 + ((y - 2.5) / 6) ** 2; if (e < 1) mixP(TX + x, TY + y, [160, 60, 50], 0.35 * (1 - e)); }
+    RUNE.forEach(([x, y]) => { P(TX + x + 1, TY + y + 1, [110, 40, 34]); }); RUNE.forEach(([x, y]) => P(TX + x, TY + y, x === 0 ? [238, 186, 160] : [214, 150, 128])); }
+  if (FK === 'bruise') for (let y = -4; y <= 5; y++) for (let x = -4; x <= 4; x++) { const e = (x / 4.2) ** 2 + ((y - 0.5) / 5) ** 2; if (e < 1 && hash(x + 9, y + 9, seed) < 0.95 - e * 0.3) mixP(TX + x, TY + 1 + y, e < 0.4 ? [84, 50, 86] : e < 0.75 ? [110, 74, 96] : [150, 136, 70], 0.62); }
   // приметы постоянных клиентов: серьги, сажа, бляха, вуаль, котёнок за пазухой, надорванное ухо
   const A = k => w.acc && w.acc.includes(k);
-  const mixP = (x, y, c, a) => { x = Math.round(x); y = Math.round(y); if (x < 0 || y < 0 || x >= PW || y >= PH) return; const i = (y * PW + x) * 4; if (!d[i + 3]) return; d[i] = d[i] * (1 - a) + c[0] * a; d[i + 1] = d[i + 1] * (1 - a) + c[1] * a; d[i + 2] = d[i + 2] * (1 - a) + c[2] * a; };
   if (A('earring')) for (const sd of [-1, 1]) { const X = cx + sd * (rx + 1); P(X, cy + 7, [120, 90, 40]); P(X, cy + 8, [214, 176, 84]); P(X, cy + 9, [236, 206, 120]); P(X, cy + 10, [168, 130, 56]); P(X + sd, cy + 9, [150, 116, 50]); }
   if (A('notch')) { const X = cx + rx + 2; for (let y = cy - 3; y <= cy - 1; y++) { P(X, y, Rm(S, 0.08)); P(X + 1, y, Rm(S, 0.15)); } P(X - 1, cy, Rm(S, 0.2)); }
   if (A('soot')) for (let y = -3; y <= 3; y++) for (let x = -5; x <= 5; x++) { const e = (x / 5) ** 2 + (y / 3) ** 2; if (e < 1 && hash(x + 40, y + 40, seed) < 0.75 - e * 0.4) { mixP(cx + ex + 3 + x, cy + 6 + y, [34, 26, 24], 0.45 * (1 - e)); mixP(cx - ex - 5 + x * 0.6, cy + 9 + y * 0.6, [34, 26, 24], 0.3 * (1 - e)); } }
@@ -5523,17 +5546,34 @@ function hpRender(who, fac, blink) {
     if (dark || lit) { const k = dark ? 0.42 : 0.72; d[i] *= k; d[i + 1] *= k; d[i + 2] *= k; }
   }
   const c = document.createElement('canvas'); c.width = PW; c.height = PH; c.getContext('2d').putImageData(img, 0, 0);
+  c.meta = {cx, ey, ex, my, mw, TX, TY, S, SG, FK};
   return c;
 }
 const HP_TMP = document.createElement('canvas');
+const RMOTION = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
 function hiPortrait(h, ox, X, Y, who, fac) {
-  const blink = (performance.now() % 4300) < 140, key = (who && (who.id || who.name) || 'x') + '|' + fac + '|' + (blink ? 1 : 0);
+  // живой портрет: дышит, моргает, переминается, говорит; у нашёптанного замирания и рывки, медный отблеск в зрачках, тлеющая руна
+  const now = performance.now(), sd = (who && who.seed) || 0, sg = personSigns(who), fk = fakeSign(who);
+  let bob = RMOTION ? 0 : Math.round(Math.sin(now / 2600 * Math.PI * 2 + sd) * 1.2), jx = 0, frozen = false;
+  if (sg.move && !RMOTION) { const ph = (now % 5200) / 5200; if (ph > 0.55 && ph < 0.9) { frozen = true; bob = 0; } else if (ph >= 0.9 && ph < 0.93) jx = 3; else if (ph >= 0.93 && ph < 0.95) jx = -2; }
+  if (!frozen && !RMOTION) { const sw = Math.sin(now / 3700 + sd * 1.7); jx += sw > 0.75 ? 1 : sw < -0.8 ? -1 : 0; if (fk === 'shiver' && Math.floor(now / 90) % 2) jx += (Math.floor(now / 90) % 4 < 2 ? 1 : -1); }
+  const period = 3600 + sd * 700, blink = !frozen && !(who && who.eyes && who.eyes.blind) && (now % period) < 140, key = (who && (who.id || who.name) || 'x') + '|' + fac + '|' + (blink ? 1 : 0);
   let c = HP_CACHE.get(key); if (!c) { if (HP_CACHE.size > 40) HP_CACHE.clear(); c = hpRender(who, fac, blink); HP_CACHE.set(key, c); }
   if (HP_TMP.width !== c.width || HP_TMP.height !== c.height) { HP_TMP.width = c.width; HP_TMP.height = c.height; }
   const t = HP_TMP.getContext('2d'); t.globalCompositeOperation = 'source-over'; t.clearRect(0, 0, c.width, c.height); t.drawImage(c, 0, 0);
+  const m = c.meta, F = (x, y, col) => { t.fillStyle = col; t.fillRect(x, y, 1, 1); };
+  if (m) {
+    if (!frozen && sayTalking(who, now) && Math.floor(now / 85) % 3) {   // говорит: рот приоткрывается
+      const ow = Math.max(2, m.mw - 2 - (sg.smile ? 2 : 0)), op = Math.floor(now / 85) % 3 === 1 ? 2 : 1;
+      t.fillStyle = 'rgb(46,20,18)'; t.fillRect(m.cx - ow, m.my, ow * 2 + 1, op); if (op > 1) { t.fillStyle = 'rgb(120,54,50)'; t.fillRect(m.cx - ow + 2, m.my + 1, ow * 2 - 3, 1); }
+    }
+    if (sg.eyes && !blink) { const on = (now % 900) < 450; for (const s of [-1, 1]) { const ex = m.cx + s * m.ex; F(ex + 1, m.ey, on ? '#ffd27a' : '#7a4a1e'); if (on && (now % 2700) < 900) F(ex - 1, m.ey, '#c88c3c'); } }
+    if (sg.rune) { const g = (Math.sin(now / 300) + 1) / 2; t.globalAlpha = 0.25 + g * 0.5; t.fillStyle = '#ffd8b0'; RUNE_G.forEach(([x, y]) => t.fillRect(m.TX + x, m.TY + y, 1, 1)); t.globalAlpha = 1; }
+  }
   const dim = {morning: 0.08, day: 0, evening: 0.38, night: 0.48}[G.phase] || 0;
   if (dim) { t.globalCompositeOperation = 'source-atop'; t.fillStyle = 'rgba(16,16,40,' + dim + ')'; t.fillRect(0, 0, c.width, c.height); t.globalCompositeOperation = 'source-over'; }
-  h.drawImage(HP_TMP, ox + X - 8, Y - 10);
+  if (sg.rune && m) { t.globalAlpha = 0.35 + 0.3 * Math.sin(now / 300); t.fillStyle = '#ffc890'; t.fillRect(m.TX, m.TY + 2, 1, 1); t.globalAlpha = 1; }   // руна видна и в полумраке
+  h.drawImage(HP_TMP, ox + X - 8 + jx, Y - 10 + bob);
 }
 // посетитель в полном разрешении: Scale2x сглаживает лесенки на контурах лица, плеч и волос, не добавляя новых цветов
 function scale2xRegion(h, ox) {
@@ -6930,7 +6970,7 @@ function renderCustomer() {
     const di = dealInfo();
     $('cInfo').innerHTML = (c.barter ? '<span class="dim">Взамен хочет:</span>' + c.wants.map(w => '<span class="chip">' + CATS[w] + '</span>').join('') + '<span class="dim">не дешевле ' + ask + ', денег не берёт</span>' :
         '<span class="dim">Продаёт ' + all.length + ' шт., обычно за ' + usual + '. Можно отдать своё в обмен</span>') +
-      '<span class="budget"><span class="dim">' + (c.barter ? 'Его вещь' : 'Просит') + '</span><span class="num">' + ask + '</span></span>' +
+      '<span class="budget"><span class="dim">' + (c.barter ? (personOf(c) && personOf(c).lash ? 'Её вещь' : 'Его вещь') : 'Просит') + '</span><span class="num">' + ask + '</span></span>' +
       (di.own && di.own.length ? '<span class="dim" style="width:100%">Твоё в обмен идёт за ' + di.val + ' (80% цены)' + (di.sum ? ', доплатить ' + di.sum : '') + '.</span>' : '');
   } else {
     $('cInfo').innerHTML = '<span class="dim">Хочет:</span>' + (c.wantId ? '<span class="chip">' + esc(ITEMS[c.wantId].name.toLowerCase()) + '</span>' : c.wants.map(w => '<span class="chip">' + CATS[w] + '</span>').join('')) + (c.target ? '<span class="dim">присмотрел: ' + esc(ITEMS[c.target].name.toLowerCase()) + '</span>' : '') +
@@ -6938,7 +6978,7 @@ function renderCustomer() {
   }
   // мешок клиента: у покупателя видно, сколько ещё влезет, у продавца там то, что не легло на прилавок
   $('cBag').innerHTML = '';
-  const bag = $('sceneBag'); bag.innerHTML = '<div class="glab">' + (c.kind === 'sell' ? 'Мешок продавца' : 'Его мешок') + '</div>';
+  const bag = $('sceneBag'); bag.innerHTML = '<div class="glab">' + (c.kind === 'sell' ? 'Мешок продавца' : personOf(c) && personOf(c).lash ? 'Её мешок' : 'Его мешок') + '</div>';
   bag.appendChild(gridEl('cust', c.bagGrid, 'cust', bagK()));
 }
 function nightPanel() {
