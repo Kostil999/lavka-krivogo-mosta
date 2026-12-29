@@ -4641,6 +4641,8 @@ const CATALOG = {
 // инструменты проверки (3.32): продаются на ночной ярмарке, в руки не берутся, а висят в лавке
 ITEM_PAINT.tstone = [16, 12, set => { for (let y = 1; y < 11; y++) for (let x = 1; x < 15; x++) set(x, y, y === 1 || x === 1 ? 'q' : y === 10 || x === 14 ? '0' : (x * 7 + y * 3) % 11 ? '1' : '2'); for (let x = 3; x < 13; x++) { set(x, 5 + (x % 4 === 0 ? 1 : 0), 't'); set(x, 6, x % 3 ? 'x' : 't'); } }];
 ITEM_PAINT.tvial = [10, 16, set => { for (let y = 0; y < 16; y++) for (let x = 2; x < 8; x++) { const edge = x === 2 || x === 7 || y === 15, neck = y < 3; if (neck && (x < 3 || x > 6)) continue; set(x, y, y === 0 ? 'o' : edge ? 'B' : y > 12 ? 'O' : y > 5 ? 'C' : 'x'); } set(3, 7, 'k'); set(3, 9, 'k'); }];
+ITEM_PAINT.tkey = [16, 12, set => { for (let x = 1; x < 15; x++) set(x, 5, 'h'), set(x, 6, 'O'); for (let y = 2; y < 10; y++) set(2, y, 'h'), set(3, y, 'O'); set(13, 4, 'h'); set(13, 7, 'O'); set(12, 7, 'O'); }];
+CATALOG.tkey = {name: 'Часовой ключ', cat: 'gear', w: 1, h: 1, price: 120, d: 'Тонкий ключ Гордея. Открывает крышку любого механизма.', shop: 1, tool: 'key'};
 CATALOG.tstone = {name: 'Пробирный камень', cat: 'gear', w: 1, h: 1, price: 140, d: 'Чёрный сланец. Серебро оставляет на нём светлую черту, медь - рыжую.', shop: 1, tool: 'stone'};
 CATALOG.tvial = {name: 'Отстойная склянка', cat: 'gear', w: 1, h: 1, price: 90, d: 'Узкая склянка с делениями. Разбавленное в ней светлеет и даёт муть.', shop: 1, tool: 'vial'};
 Object.assign(CATS, {drink: 'напитки', armor: 'доспехи и одежда', paper: 'бумаги и книги', vice: 'запретное'});
@@ -4935,7 +4937,7 @@ function appraise() {
   if (err <= t1) { const pay = Math.round(20 + c.truth * 0.15); G.coins += pay; G.log.earned += pay; G.st.apprOk = (G.st.apprOk || 0) + 1; addRep(c.faction, 1); sndCoin(); msg = 'В точку. Плата ' + pay + '.'; line = 'Вот это глаз. Держи за труды.'; }
   else if (err <= t2) { G.coins += 5; G.log.earned += 5; msg = 'Почти. Малая плата 5.'; line = 'Ну, где-то так. Пятак за совет.'; }
   else { addRep(c.faction, -1); msg = 'Мимо. ' + FACTIONS[c.faction].name + ' минус 1.'; line = 'Да ты в вещах не смыслишь. Зря зашёл.'; }
-  toast(msg + ' Настоящая цена ' + c.truth + ', вещь ' + (c.chk && c.chk.f ? 'поддельная' : Q.n) + '.', 3600);
+  toast(msg + ' Настоящая цена ' + c.truth + ', вещь ' + (c.chk && c.chk.f ? fakeW(c.item, 0) : Q.n) + '.', 3600);
   leave(line);
   return 'appr';
 }
@@ -4977,7 +4979,7 @@ function itemInfo(it) {
   const d = ITEMS[it.id], tags = [];
   if (d.spoil) tags.push(it.stale ? 'Зачерствело, цена вдвое ниже, через два дня выбросишь' : 'Портится: на третий день вдвое дешевле, на пятый выбросишь');
   if (d.fake) tags.push('Бывает подделкой'); if (d.hot) tags.push('Часто краденое'); if (d.contra) tags.push('Контрабанда'); if (d.broken) tags.push('Ломаное, в мастерской чинится'); if (d.wsp) tags.push('Нашёптанные скупают');
-  if (d.fake && CHK[it.id]) { tags.splice(tags.indexOf('Бывает подделкой'), 1, it.fakeKnown ? 'Подделка, уличённая лупой' : it.checked ? 'Проверено лупой' : 'Бывает подделкой, проверь лупой'); }
+  if (CHK[it.id]) { const i0 = tags.indexOf('Бывает подделкой'); if (i0 >= 0) tags.splice(i0, 1); tags.unshift(it.fakeKnown ? fakeW(it.id, 1) + ', ты сам нашёл' : it.checked ? 'Проверено, похоже на настоящее' : 'Проверяется: ' + TOOL_N[CHK[it.id].tool || 'lupa'].toLowerCase()); }
   if (it.stolen) tags.unshift(it.heat ? 'Краденое, жар ' + it.heat + '%: стражник узнает с таким шансом' : 'Краденое, но уже остыло');
   return d.name + ', ' + priceIt(it) + (it.stale || it.fakeKnown ? ' (было ' + d.price + ')' : '') + '. ' + d.d + (tags.length ? ' ' + tags.join('. ') + '.' : '');
 }
@@ -6842,15 +6844,19 @@ const CHK = {
   potion: {zones: {liquid: 'цвет жидкости', seal: 'сургуч', text: 'надпись', batch: 'номер партии'}, catch: 0.35}
 };
 // пробирный камень и отстойная склянка (требования 3.32): своё серебро и свои напитки
-const TOOL_N = {lupa: 'Лупа', stone: 'Пробирный камень', vial: 'Отстойная склянка'};
+const TOOL_N = {lupa: 'Лупа', stone: 'Пробирный камень', vial: 'Отстойная склянка', key: 'Часовой ключ'};
 for (const id of ['spoon', 'snuffbox', 'candlestick', 'silverscrap', 'ring']) CHK[id] = {tool: 'stone', zones: {streak: 'черта на камне'}, catch: 0.3, fv: 0.2};
+for (const id of ['watch', 'clockwork', 'musicbox', 'lockmech', 'automaton']) CHK[id] = {tool: 'key', zones: {spring: 'пружина', gear: 'зубцы', wheel: 'балансир'}, catch: 0.2, fv: 0.35};
 for (const id of ['wine', 'cherry', 'mead', 'sbiten', 'kvass', 'water']) CHK[id] = {tool: 'vial', zones: {color: 'цвет', sediment: 'осадок'}, catch: 0.25, fv: 0.4};
+const FAKE_W = {lupa: ['поддельная', 'Подделка'], stone: ['посеребрённая', 'Медь под серебром'], vial: ['разбавленная', 'Разбавлено'], key: ['сломанная внутри', 'Поломка']};
+const fakeW = (id, k) => FAKE_W[(CHK[id] && CHK[id].tool) || 'lupa'][k];
 const fvOf = id => (CHK[id] && CHK[id].fv) || 0.15;
 const haveTool = id => { const t = CHK[id] && CHK[id].tool; return t ? !!(G.tools && G.tools[t]) : G.day >= 3; };
 const CHK_RULES = {
   tobacco: ['Печать тёмно-красная, на оттиске трубка и три листа.', 'На обёртке: Табачная гильдия Кривомоста.', 'Бумага бурая.', 'Клеймо партии: буква от А до К и число от 1 до 12.'],
   token: ['Номинал только 5, 10, 20 или 40.', 'Сургучная капля есть на 20 и 40, на 5 и 10 её нет.', 'На клейме колос, зёрен семь.', 'Металл - красная медь.'],
   stone: ['Проведи вещью по камню. Серебро оставляет светлую серую черту.', 'Медь под серебром даёт рыжую черту, олово - тёмную.'],
+  key: ['Открой крышку ключом.', 'Пружина свёрнута ровно, без разрыва.', 'У большого колеса все зубцы на месте.', 'Балансир круглый и чистый. Тёмный налёт на корпусе - это старость, а рыжие пятна на балансире - ржавчина.'],
   vial: ['Налей в склянку и дай отстояться.', 'Хороший напиток ровного цвета, без слоя мути на дне.', 'Разбавленный бледнее образца или с осадком.'],
   potion: ['Жидкость алая.', 'Сургуч на пробке зелёный, змея вокруг чаши.', 'На ярлыке: Палата целителей.', 'Номер партии от 1 до 40.']
 };
@@ -6928,6 +6934,23 @@ function drawChk(x, id, o, S) {
     T('проба', 60, 120, 7, '#5a5660');
     Z.streak = [18, 76, 84, 34];
   }
+  if (CHK[id] && CHK[id].tool === 'key') {
+    const E2 = (cx, cy, r, c) => E(cx, cy, r, c);
+    E2(60, 92, 44, '#0d0b10'); E2(60, 92, 42, '#9a6a3c'); E2(60, 92, 38, '#c9a65a'); E2(60, 92, 35, '#2a2228');
+    if ((o.sh || 0) === 2) for (let k = 0; k < 10; k++) { const an = k * 0.7; R(60 + Math.cos(an) * 39 - 2, 92 + Math.sin(an) * 39 - 2, 4, 4, '#3e4a30'); }   // тёмный налёт: старость, не поломка
+    const gear = (cx, cy, r, n, col, gap) => { for (let k = 0; k < n; k++) { if (k === gap) continue; const an = k / n * Math.PI * 2; R(cx + Math.cos(an) * (r + 1) - 2, cy + Math.sin(an) * (r + 1) - 2, 4, 4, col); } E(cx, cy, r, col); E(cx, cy, r * 0.55, '#2a2228'); E(cx, cy, 2.5, col); for (let k = 0; k < 4; k++) { const an = k * Math.PI / 2 + 0.4; R(cx + Math.cos(an) * r * 0.4 - 1, cy + Math.sin(an) * r * 0.4 - 1, 2, 2, col); } };
+    gear(68, 98, 17, 14, '#e0b860', o.f === 'gear' ? 3 : -1);
+    if (o.f === 'gear') R(68 + Math.cos(3 / 14 * Math.PI * 2) * 18 - 2, 98 + Math.sin(3 / 14 * Math.PI * 2) * 18 - 2, 4, 4, '#2a2228');
+    gear(45, 76, 8, 9, '#c9a65a', -1);
+    // пружина спиралью
+    for (let t = 0; t < 26; t += 0.12) { if (o.f === 'spring' && t > 14 && t < 16.5) continue; const r0 = 1.5 + t * 0.36, X = 40 + Math.cos(t) * r0, Y = 108 + Math.sin(t) * r0; R(X - 0.7, Y - 0.7, 1.4, 1.4, '#b4b8bc'); }
+    // балансир
+    const bent = o.f === 'wheel' && o.v === 1, rust = o.f === 'wheel' && o.v === 0;
+    x.strokeStyle = '#e0b860'; x.lineWidth = 2 * S; x.beginPath(); x.ellipse(82 * S, 70 * S, (bent ? 11 : 9) * S, (bent ? 6.5 : 9) * S, bent ? 0.5 : 0, 0, Math.PI * 2); x.stroke();
+    R(81, 61, 2, 18, '#e0b860'); R(73, 69, 18, 2, '#e0b860'); E(82, 70, 2, '#f4c25a');
+    if (rust) for (let k = 0; k < 7; k++) { const an = k * 0.9; R(82 + Math.cos(an) * 9 - 1.5, 70 + Math.sin(an) * 9 - 1.5, 3, 3, k % 2 ? '#a8502a' : '#c9682a'); }
+    Z.spring = [26, 94, 28, 28]; Z.gear = [48, 78, 40, 40]; Z.wheel = [70, 58, 24, 24];
+  }
   if (CHK[id] && CHK[id].tool === 'vial') {
     const base = {wine: '#7a1f2e', cherry: '#9c2338', mead: '#d8a040', sbiten: '#a8642a', kvass: '#7a4a22', water: '#9cc0d4'}[id] || '#7a4a22';
     const mix = (h, w) => { const n = parseInt(h.slice(1), 16), r0 = n >> 16, g0 = n >> 8 & 255, b0 = n & 255; return 'rgb(' + Math.round(r0 + (255 - r0) * w) + ',' + Math.round(g0 + (255 - g0) * w) + ',' + Math.round(b0 + (255 - b0) * w) + ')'; };
@@ -6961,6 +6984,7 @@ function lupaOpen(u) {
   renderLupa(); $('lupaOv').classList.remove('hidden'); return 'lupa';
 }
 const TOOL_FIRST = {stone: 'Пробирный камень проверяет серебро: ложку, табакерку, подсвечник, перстень, лом. Вещью ведут по камню. Слева черта настоящего серебра, светлая серая. Рыжая черта - медь под тонким серебром, тёмная - олово. Посеребрённая вещь стоит впятеро меньше.',
+  key: 'Часовым ключом открывают механизмы: часы, заводной механизм, шкатулку, замок с секретом, заводную птичку. Смотри три места: пружину, зубцы большого колеса и балансир. Порванная пружина, выбитый зубец, ржавый или погнутый балансир - вещь сломана внутри и стоит втрое меньше. Тёмный налёт на корпусе бывает у старых честных вещей, это не поломка.',
   vial: 'Отстойная склянка проверяет напитки: вино, наливку, медовуху, сбитень, квас и воду. Налил, дал постоять, сравнил с образцом. Разбавленное бледнее или с мутью на дне и стоит меньше половины. Мелкие пузыри и пена у горлышка - это не муть.'};
 function lupaClose() { LUPA = null; $('lupaOv').classList.add('hidden'); return 'lupaclose'; }
 function lupaZone(z) { if (!LUPA || !CHK[LUPA.id].zones[z]) return false; LUPA.zone = z; renderLupa(); return z; }
@@ -6973,7 +6997,7 @@ function renderLupa() {
     (L0.lesson ? '<p class="lpMent"><b>Наставник:</b> ' + (L0.msg || 'Вот пачка табака, мне её вчера всучили. Слева образец, справа она. Найди, что не так, нажми туда и жми Уличить.') + '</p>' : '') +
     '<div class="lpRow">' + (hasRef ? '<div class="lpCol"><canvas id="lpRef" width="' + 120 * S + '" height="' + 140 * S + '"></canvas><small>Образец из справочника</small></div>' : '') +
     '<div class="lpCol"><canvas id="lpIt" width="' + 120 * S + '" height="' + 140 * S + '"></canvas><small>' + (L0.lesson ? 'Пачка Наставника' : L0.appr ? 'Вещь на оценку' : 'Его вещь') + '</small></div></div>' +
-    (L0.appr ? '<div class="lpSel">Сравни с образцом и назови цену. ' + (CHK[L0.id].tool === 'vial' ? 'Разбавленное' : 'Поддельное') + ' стоит примерно ' + Math.round(fvOf(L0.id) * 100) + ' долей из ста от обычной цены.</div><div class="btnRow"><button class="px on" id="lpOk">Назад к оценке</button></div>' :
+    (L0.appr ? '<div class="lpSel">Сравни с образцом и назови цену. ' + ({vial: 'Разбавленное', key: 'Сломанное внутри', stone: 'Посеребрённое'}[CHK[L0.id].tool] || 'Поддельное') + ' стоит примерно ' + Math.round(fvOf(L0.id) * 100) + ' долей из ста от обычной цены.</div><div class="btnRow"><button class="px on" id="lpOk">Назад к оценке</button></div>' :
     '<div class="lpSel">' + (L0.zone ? 'Не так: <b>' + C.zones[L0.zone] + '</b>' : 'Нажми на вещи туда, где видишь отличие от образца.') + '</div>' +
     '<div class="btnRow"><button class="px on" id="lpAcc"' + (L0.zone ? '' : ' disabled') + '>Уличить' + (LAY.pc ? '<kbd>Enter</kbd>' : '') + '</button>' + (L0.lesson ? '' : '<button class="px" id="lpOk">Похоже на настоящее</button>') + '</div>' +
     (L0.lesson ? '' : '<p class="dim lpTip">Уличить можно один раз. Верно - продавец отдаст за бесценок. Ошибёшься - обидишь его.</p>'));
@@ -6994,7 +7018,7 @@ function accuse() {
     const was = f.it.offer; f.it.offer = Math.max(1, Math.round(Math.min(was, ITEMS[f.it.id].price) * fvOf(f.it.id))); f.it.fakeKnown = true;
     G.st = G.st || {}; G.st.fakes = (G.st.fakes || 0) + 1;
     say('Ну... бывает. Сам не знал. Отдам за бесценок.', personOf(c), c.name, 0);
-    toast('Подделка, отличие: ' + nm + '. Цена ' + was + ' упала до ' + f.it.offer + '.', 3400); return 'accok';
+    toast(fakeW(L0.id, 1) + ', отличие: ' + nm + '. Цена ' + was + ' упала до ' + f.it.offer + '.', 3400); return 'accok';
   }
   addRep(c.faction, -3);
   if (Math.random() < 0.5) { toast('Вещь настоящая. Обидел: ' + FACTIONS[c.faction].name + ' минус 3, продавец ушёл.', 3400); leave('Меня - в подделке? Ноги моей тут больше не будет.'); return 'accbad'; }
@@ -7040,6 +7064,7 @@ function shopBuy(id) {
   }
   const def = ITEMS[id]; if (!def || !def.shop) return false;
   if (G.coins < def.price) { toast('Не хватает монет.'); return false; }
+  if (def.tool) { G.tools = G.tools || {}; G.tools[def.tool] = true; G.coins -= def.price; G.log.spent += def.price; sndCoin(); toast('Гордей: Крышку поддевай с ушка, не со шва. Пружина рвётся у сердечника, зубец выбивают на большом колесе, балансир ржавеет первым. Ключ теперь твой, механизмы проверяй им.', 5200); fillDrawer(); return true; }
   if (!canStore(id)) { toast('Некуда поставить: склад и лоток полны.'); return false; }
   G.coins -= def.price; G.log.spent += def.price;
   const where = autoStore(mkItem(id)); if (def.box) ach('gordey');
@@ -7792,6 +7817,7 @@ function fillDrawer() {
     b.innerHTML = '<h3>Старая мельница, лавка Гордея</h3><p class="dim">Пахнет маслом и стружкой. Гордей не видит, но слышит, как ты считаешь монеты.</p><div class="shop" id="shopList">' +
       ['sack', 'crate', 'chest'].map(id => '<div class="sh"><span class="ic" data-ic="' + id + '"></span><span class="tx"><b>' + ITEMS[id].name + '</b><br><span class="dim">снаружи ' + ITEMS[id].w + 'x' + ITEMS[id].h + ', внутри ' + ITEMS[id].box.w + 'x' + ITEMS[id].box.h + (ITEMS[id].box.hidden ? ', стража не найдёт' : '') + '</span></span><button class="px" data-buy="' + id + '"' + (G.coins < ITEMS[id].price ? ' disabled' : '') + '>' + ITEMS[id].price + '</button></div>').join('') +
       '<div class="sh"><span class="ic"></span><span class="tx"><b>Вязанка дров</b><br><span class="dim">для печи дома, сейчас ' + homeState().wood + ' шт.</span></span><button class="px" data-buy="wood"' + (G.coins < 4 ? ' disabled' : '') + '>4</button></div>' +
+      (!(G.tools && G.tools.key) ? '<div class="sh"><span class="ic" data-ic="tkey"></span><span class="tx"><b>Часовой ключ и урок</b><br><span class="dim">Гордей научит открывать механизмы и видеть поломку внутри</span></span><button class="px" data-buy="tkey"' + (G.coins < ITEMS.tkey.price ? ' disabled' : '') + '>' + ITEMS.tkey.price + '</button></div>' : '') +
       (sh ? '<div class="sh"><span class="ic"></span><span class="tx"><b>' + sh.name + '</b><br><span class="dim">' + shelfText(G.shelves || 0) + '</span></span><button class="px" data-buy="shelf"' + (G.coins < sh.price ? ' disabled' : '') + '>' + sh.price + '</button></div>' : '') +
       '</div><div class="btnRow"><button class="px on" id="bHome">Уйти с мельницы<kbd>Backspace</kbd></button></div>';
     b.querySelectorAll('[data-ic]').forEach(e => e.appendChild(scaled(itemArt(e.dataset.ic, 0), 2)));
@@ -7799,7 +7825,7 @@ function fillDrawer() {
     $('bHome').onclick = () => act('out');
   } else if (k === 'book') {
     b.innerHTML = '<h3>Справочник</h3>' + (G.day < 3 ? '<p class="dim">Образцы табака, жетонов и зелий Наставник принесёт на третий день, вместе с лупой.</p>' :
-      '<details class="bookCat" open><summary>Образцы для проверки</summary><p class="dim">Подделка отличается от образца ровно одним. Уличить можно раз на вещь.</p>' + ['tobacco', 'token', 'potion'].concat(G.tools && G.tools.stone ? ['spoon'] : [], G.tools && G.tools.vial ? ['wine'] : []).map(id => '<div class="bookRef"><canvas data-ref="' + id + '" width="120" height="140"></canvas><div><b>' + (CHK[id].tool ? TOOL_N[CHK[id].tool] + ': ' + Object.keys(CHK).filter(k => CHK[k].tool === CHK[id].tool).map(k => ITEMS[k].name.toLowerCase()).join(', ') : esc(ITEMS[id].name)) + '</b><ul>' + (CHK_RULES[CHK[id].tool] || CHK_RULES[id]).map(t => '<li>' + t + '</li>').join('') + (id === 'potion' && G.day >= 5 ? '<li><b>Отзыв:</b> партии 17, 18 и 19 отозваны, сургуч у них треснул. Это настоящие зелья, не обвиняй.</li>' : '') + '</ul></div></div>').join('') + '</details>') +
+      '<details class="bookCat" open><summary>Образцы для проверки</summary><p class="dim">Подделка отличается от образца ровно одним. Уличить можно раз на вещь.</p>' + ['tobacco', 'token', 'potion'].concat(G.tools && G.tools.stone ? ['spoon'] : [], G.tools && G.tools.vial ? ['wine'] : [], G.tools && G.tools.key ? ['watch'] : []).map(id => '<div class="bookRef"><canvas data-ref="' + id + '" width="120" height="140"></canvas><div><b>' + (CHK[id].tool ? TOOL_N[CHK[id].tool] + ': ' + Object.keys(CHK).filter(k => CHK[k].tool === CHK[id].tool).map(k => ITEMS[k].name.toLowerCase()).join(', ') : esc(ITEMS[id].name)) + '</b><ul>' + (CHK_RULES[CHK[id].tool] || CHK_RULES[id]).map(t => '<li>' + t + '</li>').join('') + (id === 'potion' && G.day >= 5 ? '<li><b>Отзыв:</b> партии 17, 18 и 19 отозваны, сургуч у них треснул. Это настоящие зелья, не обвиняй.</li>' : '') + '</ul></div></div>').join('') + '</details>') +
       Object.keys(CATS).filter(c => c !== 'store').map(c => { const ids = Object.keys(ITEMS).filter(id => ITEMS[id].cat === c).sort((x, y) => ITEMS[x].price - ITEMS[y].price); return ids.length ? '<details class="bookCat"><summary>' + CATS[c][0].toUpperCase() + CATS[c].slice(1) + ' <span class="dim">' + ids.length + '</span></summary><div class="rows">' + ids.map(id => { const d = ITEMS[id], m = (d.spoil ? ' портится' : '') + (d.fake ? ' подделки' : '') + (d.hot ? ' краденое' : '') + (d.contra ? ' контрабанда' : '') + (d.broken ? ' ломаное' : ''); return '<div><span>' + d.name + (m ? ' <span class="dim">' + m.trim() + '</span>' : '') + '</span><span class="num">' + d.price + '</span></div>'; }).join('') + '</div></details>' : ''; }).join('') +
       '<p class="dim">Обычные цены по мосту.</p>';
     b.querySelectorAll('canvas[data-ref]').forEach(cv => { const id = cv.dataset.ref; drawChk(cv.getContext('2d'), id, {f: '', b: id === 'potion' ? '12' : 'Г7', n: 20}, 1); });
