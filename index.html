@@ -6577,6 +6577,7 @@ function perform(type, d) {
     case 'mirror': return mirrorLook();
     case 'guild': return guildOrder(d);
     case 'auc': return aucBid(d);
+    case 'order': return orderGive(d);
     case 'shoot': return shoot();
     case 'owner': return ownerAct(d);
     case 'lupa': return lupaOpen(d);
@@ -6604,7 +6605,7 @@ function toast(msg, ms) {
 function popSpot(el, spots) {
   const w = el.offsetWidth, h = el.offsetHeight, busy = [];
   const add = (r, k) => { if (r.width > 0 && r.height > 0) busy.push([r.left, r.top, r.right, r.bottom, k]); };
-  document.querySelectorAll('#status, #side button, #sceneCounter, #sceneBag, #say, #gMain, #hagBox, #cust, #lBubble').forEach(e => {
+  document.querySelectorAll('#status, #side button, #drawer button, #sceneCounter, #sceneBag, #say, #gMain, #hagBox, #cust, #lBubble').forEach(e => {
     if (e.closest('.hidden') || e.closest('.closed')) return;
     const c = getComputedStyle(e); if (c.visibility === 'hidden') return;
     add(e.getBoundingClientRect(), e.tagName === 'BUTTON' ? 6 : e.id === 'cust' || e.id === 'gMain' ? 1 : 3);
@@ -7192,6 +7193,46 @@ function aucHtml() {
   if ((G.rep.strazha || 0) <= -30) return '<div class="news"><b>АУКЦИОН КОНФИСКАТА</b><p>Сегодня Стража продаёт отобранное, но тебя туда не пустят: Стража тебе не доверяет.</p></div>';
   return '<div class="news"><b>АУКЦИОН КОНФИСКАТА</b><p>Стража продаёт отобранное, по одной ставке на лот. Вещи с бумагой, законные.</p>' + A.lots.map((l, i) => '<div class="aucLot"><span class="ic" data-ic="' + l.id + '"></span><span class="tx"><b>' + ITEMS[l.id].name + '</b><br><span class="dim">в лавке ' + ITEMS[l.id].price + '</span></span>' +
     (l.res === 'won' ? '<span class="aucRes" style="color:#3b6a2a">твоё за ' + l.p + '</span>' : l.res === 'lost' ? '<span class="aucRes" style="color:#9c2f2a">перебили</span>' : '<span class="aucBids">' + AUC_BIDS.map((B, bi) => { const pr = Math.round(ITEMS[l.id].price * B.k); return '<button class="px" data-auc="' + i + ':' + bi + '" title="' + B.w + '"' + (G.coins < pr ? ' disabled' : '') + '>' + pr + '<small>' + B.w + '</small></button>'; }).join('') + '</span>') + '</div>').join('') + '</div>';
+}
+/* ---------- заказы фракций (этап 11, лор 6.2): утром 1-2 заказа к сроку, сдать можно утром или вечером ---------- */
+const ORDER_WHO = {podmoste: 'Подмостью', holm: 'Холму', strazha: 'Страже', teni: 'Теням', volnye: 'Вольным'};
+const ORDER_WHY = {podmoste: 'на свадьбу лодочника', holm: 'к приёму в доме Сорокиных', strazha: 'для караулки на пристанях', teni: 'без лишних вопросов', volnye: 'для мастерских на Медной улице'};
+function orderGen() {   // утром, с 3-го дня: если открытых заказов меньше двух, иногда приходит новый
+  G.orders = (G.orders || []).filter(o => !o.done && !o.fail);
+  if (G.day < 3 || G.orders.length >= 2) return;
+  const r = rng(G.seed + G.day * 613 + 5); if (r() > (G.orders.length ? 0.35 : 0.7)) return;
+  const fs = FAC5.filter(f => (G.rep[f] || 0) > -30 && !G.orders.some(o => o.f === f)); if (!fs.length) return;
+  const f = fs[Math.floor(r() * fs.length)], cats = WANTS[f] || [];
+  const pool = Object.keys(ITEMS).filter(id => { const d = ITEMS[id]; return cats.includes(d.cat) && (f === 'teni' || legalItem(id)) && !d.shop && !d.box && d.price >= 4 && d.price <= 45 && d.w * d.h <= 2; }); if (!pool.length) return;
+  const id = pool[Math.floor(r() * pool.length)], n = ITEMS[id].price > 25 ? 2 + Math.floor(r() * 2) : 3 + Math.floor(r() * 3), mk = 1.3 + Math.floor(r() * 4) / 10;
+  G.orders.push({u: G.uid++, f, id, n, due: G.day + 2 + Math.floor(r() * 2), pay: Math.round(ITEMS[id].price * n * mk), mk, rep: 4});
+}
+function orderHave(o) {   // годные вещи: не испорченные, не уличённые подделки, не чужие
+  const out = [], ok = it => it.id === o.id && !it.stale && !it.fakeKnown && !it.theirs && !it.offer;
+  for (const [, gr] of gridList()) for (const it of gr.items) if (ok(it)) out.push([gr.items, it]);
+  for (const it of G.tray) if (ok(it)) out.push([G.tray, it]);
+  return out;
+}
+function orderGive(u) {
+  if (G.phase !== 'morning' && G.phase !== 'night') { toast('Заказы сдают утром до открытия или вечером после.'); return false; }
+  const o = (G.orders || []).find(x => x.u === +u && !x.done && !x.fail); if (!o) return false;
+  const have = orderHave(o); if (have.length < o.n) { toast('Не хватает: есть ' + have.length + ' из ' + o.n + '.'); return false; }
+  const give = have.slice(0, o.n), fakes = give.filter(([, it]) => it.chk && it.chk.f).length;
+  give.forEach(([arr, it]) => { const k = arr.indexOf(it); if (k >= 0) arr.splice(k, 1); });
+  o.done = true; G.st = G.st || {}; G.st.orders = (G.st.orders || 0) + 1;
+  if (fakes) { const pay = Math.round(o.pay / 2); G.coins += pay; G.log.earned += pay; addRep(o.f, -5); sndCoin(); toast('Заказ приняли, но среди вещей нашлась подделка. Заплатили половину, ' + pay + ', и запомнили: ' + FACTIONS[o.f].name + ' минус 5.', 4800); }
+  else { G.coins += o.pay; G.log.earned += o.pay; addRep(o.f, o.rep); sndCoin(); toast('Заказ сдан: ' + o.n + ' шт., плата ' + o.pay + '. ' + FACTIONS[o.f].name + ' плюс ' + o.rep + '.', 3600); }
+  fillDrawer(); return true;
+}
+function orderExpire() {   // ночью: просроченные заказы портят отношение
+  const lines = [];
+  for (const o of (G.orders || [])) if (!o.done && !o.fail && G.day >= o.due) { o.fail = true; addRep(o.f, -3); lines.push('Заказ ' + ORDER_WHO[o.f] + ' не выполнен: ' + FACTIONS[o.f].name + ' минус 3'); }
+  return lines;
+}
+function ordersHtml() {
+  const L = (G.orders || []).filter(o => !o.done && !o.fail); if (!L.length) return '';
+  return '<div class="news"><b>ЗАКАЗЫ</b>' + L.map(o => { const h = orderHave(o).length, left = o.due - G.day;
+    return '<div class="aucLot"><span class="ic" data-ic="' + o.id + '"></span><span class="tx"><b>' + ORDER_WHO[o.f] + ' ' + ORDER_WHY[o.f] + ': ' + ITEMS[o.id].name.toLowerCase() + ', ' + o.n + ' шт.</b><br><span class="dim">до ' + o.due + '-го дня' + (left <= 0 ? ', последний срок сегодня' : left === 1 ? ', остался день' : '') + '. Заплатят ' + o.pay + ' (в лавке ' + ITEMS[o.id].price * o.n + ') и ' + FACTIONS[o.f].name + ' плюс ' + o.rep + '. Есть ' + h + ' из ' + o.n + '.</span></span><button class="px" data-order="' + o.u + '"' + (h < o.n ? ' disabled' : '') + '>Сдать</button></div>'; }).join('') + '</div>';
 }
 function heatNow() { let m = 0; for (const [g, gr] of allGrids()) if (g !== 'cust') for (const it of gr.items) { if (it.stolen && !it.theirs && !it.offer) m = Math.max(m, it.heat || 0); } G.tray.forEach(it => { if (it.stolen) m = Math.max(m, it.heat || 0); }); return m; }
 /* ---------- лупа и подделки (этап 8, требования 3.6 и 3.32, лор 6.1) ---------- */
@@ -7930,6 +7971,7 @@ function sleep(kind) {
     unpack();
   }
   finishCrafts();
+  G.lost.push(...orderExpire());
   G.wake = kind === 'street' ? 'street' : (frostAhead() && !H.lit) ? 'cold' : (N && N.clock <= 25 * 60 ? 'rested' : 'bed');
   G.st = G.st || {}; if (kind !== 'street') G.st.home = (G.st.home || 0) + 1; G.st.rest = G.wake === 'rested' ? (G.st.rest || 0) + 1 : 0; if (N && N.raided) G.st.raids = (G.st.raids || 0) + 1;
   G.stolen = []; G.night = null; scn.walk = null;
@@ -7946,6 +7988,7 @@ function sleep(kind) {
   G.tray.forEach(it => { if (it.stolen && it.heat) it.heat = Math.max(0, it.heat - 18); }); G.heat = heatNow();
   if ((G.whisper || 0) >= 100) { G.day++; return endGame('whisper'); }
   G.day++; G.phase = 'morning'; G.clock = 8 * 60; G.linesToday = [];
+  orderGen();
   perkMorning();
   closeDrawer(); openDrawer('morning');
   save(); slotSave('', true);
@@ -8194,7 +8237,7 @@ function openTab(name) {
   if (drawerKind === name) return closeDrawer();
   openDrawer(name); return true;
 }
-function openDrawer(kind) { const fresh = drawerKind !== kind; drawerKind = kind; $('drawer').classList.remove('closed'); fillDrawer(); if (fresh) $('drawerBody').scrollTop = 0; renderTabs(); placeDrawer(); return true; }
+function openDrawer(kind) { const fresh = drawerKind !== kind; drawerKind = kind; $('drawer').classList.remove('closed'); fillDrawer(); if (fresh) $('drawerBody').scrollTop = 0; renderTabs(); placeDrawer(); placePops(); setTimeout(placePops, 400); return true; }
 function closeDrawer() {
   if (G.phase === 'night' && !G.ended) { const loc = locDrawer(); if (drawerKind === loc) return false; return openDrawer(loc); }
   if (LAY.pc && pcDayMode()) { if (drawerKind === 'stock') return false; return openDrawer('stock'); }   // на ПК днём склад открыт всегда (3.38)
@@ -8304,7 +8347,7 @@ function fillDrawer() {
       (G.wake === 'cold' ? '<p style="color:#d9543f">Ночью ударил мороз, а печь не топлена. Продрог, встал поздно: откроешься в половине десятого, и покупателем меньше.</p>' : '') +
       ((G.made || []).length ? '<p>Готово к утру: ' + G.made.map(esc).join('; ') + '.</p>' : '') +
       (G.guildGot ? '<p>' + (G.guildGot.got.length ? 'Тележка гильдии привезла: ' + G.guildGot.got.map(esc).join(', ') + '.' : '') + (G.guildGot.back.length ? ' Не влезло, деньги вернули (' + G.guildGot.refund + '): ' + G.guildGot.back.map(esc).join(', ') + '.' : '') + '</p>' : '') +
-      aucHtml() +
+      aucHtml() + ordersHtml() +
       ((G.lost || []).length ? '<p>' + G.lost.map(esc).join('. ').replace(/^./, c => c.toUpperCase()) + '.</p>' : '') +
       (G.officer ? '<p style="color:#d9543f">Улики дошли до порога. Сегодня первым к окну придёт офицер Стражи.</p>' : G.inspWarn ? '<p style="color:#d9543f">' + esc(G.inspWarn) + '</p>' : '') +
       (G.wake === 'rested' ? '<p>Выспался дома: откроешься на полчаса раньше, и подойдёт лишний покупатель.</p>' : G.wake === 'street' ? '<p style="color:#d9543f">Рассвет застал тебя в дороге, уснул под чужим забором. Встал разбитым: сегодня на покупателя меньше, а лавка ночью стояла без пригляда.</p>' : '') +
@@ -8319,6 +8362,7 @@ function fillDrawer() {
     $('bOpen').onclick = () => act('start');
     b.querySelectorAll('.aucLot [data-ic]').forEach(e => e.appendChild(scaled(itemArt(e.dataset.ic, 0), 2)));
     b.querySelectorAll('[data-auc]').forEach(x => x.onclick = () => act('auc', x.dataset.auc));
+    b.querySelectorAll('[data-order]').forEach(x => x.onclick = () => act('order', x.dataset.order));
   } else if (k === 'summary') {
     const rent = !G.bought && RENT[G.day], bp = !G.bought && BUYOUT[G.day];
     b.innerHTML = '<h3>Итог дня ' + G.day + '</h3><div class="rows">' +
@@ -8328,7 +8372,7 @@ function fillDrawer() {
       '<div><span>Потрачено</span><span class="num">' + G.log.spent + '</span></div>' +
       (rent ? '<div><span>Аренду Филат Гривна заберёт к утру</span><span class="num" style="color:#d9543f">' + rent + '</span></div>' : '') +
       '<div><span>В кошеле</span><span class="num">' + G.coins + '</span></div></div>' +
-      (rent && G.coins < rent ? '<p style="color:#d9543f">На аренду не хватает. Утром лавку заберут.</p>' : '') +
+      (rent && G.coins < rent ? '<p style="color:#d9543f">На аренду не хватает. Утром лавку заберут.</p>' : '') + ordersHtml() +
       '<p class="dim">' + (G.night ? nightClockLine() : '') + (G.day === 1 ? ' Сегодня только домой.' : '') + '</p>' +
       '<div class="btnRow">' + (bp ? '<button class="px" id="bBuy"' + (G.coins < bp ? ' disabled' : '') + '>Выкупить лавку, ' + bp + '</button>' : '') +
       (!homeState().cat && !homeState().fedTonight && G.night ? '<button class="px" id="bCat">Оставить кошке еды</button>' : '') +
@@ -8339,6 +8383,8 @@ function fillDrawer() {
     if ($('bCat')) $('bCat').onclick = () => act('cat');
     if ($('bBench')) $('bBench').onclick = () => act('bench');
     if ($('bGuild')) $('bGuild').onclick = () => openDrawer('guild');
+    b.querySelectorAll('.aucLot [data-ic]').forEach(e => e.appendChild(scaled(itemArt(e.dataset.ic, 0), 2)));
+    b.querySelectorAll('[data-order]').forEach(x => x.onclick = () => act('order', x.dataset.order));
     if ($('bBuy')) $('bBuy').onclick = () => act('buyout');
   } else if (k === 'map') {
     const N = G.night;
