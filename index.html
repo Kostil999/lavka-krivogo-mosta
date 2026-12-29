@@ -4220,6 +4220,51 @@ const TRAITS = {
   eye: {n: 'Острый глаз', d: 'Оценка прощает больше: плата за 8% и пятак за 20% ошибки.'},
   nohag: {n: 'Плохой переговорщик', d: 'Торговаться не умеешь вовсе, зато начинаешь с +100 монет.'}
 };
+// начала героя, как профессии оригинала (требования 3.28, лор раздел 13): деньги, репутация, товар, одна особенность и встреча на второе утро
+const ORIGINS = {
+  junk: {n: 'Старьёвщик', d: 'Пятнадцать лет копал Сорочье поле и Глухой посад. Обычное начало.', sp: 'Без особенностей.', rep: {}, coins: 0, items: [],
+    meet: 'У двери связка пряжек с вороной и записка: "От Степана, по старой памяти"', gift: {item: 'buckle'}},
+  guard: {n: 'Бывший стражник', d: 'Шесть лет на мостовой заставе. Ушёл, когда велели стрелять в своих.', sp: 'Сторожа на вылазках спугивают на треть реже.', rep: {strazha: 25, teni: -20}, coins: -50, items: ['oldblade'],
+    meet: 'Капитан Вега прошёл мимо окна, узнал тебя по выправке и кивнул. Стража +5', gift: {rep: {strazha: 5}}},
+  herb: {n: 'Травница с болот', d: 'Выросла на Ветляных болотах у Матери Ивицы, лечила лодочников.', sp: 'На болотах ямки не бывают опасными.', rep: {podmoste: 15, holm: -5}, coins: 0, items: ['mint', 'sleepherb'],
+    meet: 'Мать Ивица оставила на пороге склянку и сказала: болото помнит своих', gift: {item: 'potion'}},
+  smug: {n: 'Сын контрабандиста', d: 'Отец возил табак мимо застав и утонул у порогов.', sp: 'Ночная ярмарка и ряд Теней продают на 15% дешевле.', rep: {teni: 15, volnye: 10, strazha: -15}, coins: 0, items: ['tobacco'],
+    meet: 'Лодочник передал поклон от отцовых людей: на пристанях тебя помнят. Тени +5', gift: {rep: {teni: 5}}},
+  clerk: {n: 'Приказчик с Холма', d: 'Служил в торговом доме на Холме и разорился вместе с хозяином.', sp: 'Покупатели с Холма приносят на 15% больше денег.', rep: {holm: 25, podmoste: -15}, coins: 150, items: [],
+    meet: 'Прежний хозяин с Холма прислал должок: 60 монет', gift: {coins: 60}}
+};
+const ORIGIN_ORDER = ['junk', 'guard', 'herb', 'smug', 'clerk'], META_KEY = 'lavka_meta_v1';
+function metaGet() { try { return JSON.parse(localStorage.getItem(META_KEY) || '{}') || {}; } catch (_) { return {}; } }
+function metaSet(m) { try { localStorage.setItem(META_KEY, JSON.stringify(m)); } catch (_) {} }
+function originsOpen() { const m = metaGet(); return ['junk'].concat((m.origins || []).filter(k => ORIGINS[k] && k !== 'junk')); }
+function origin(k) { return ((G && G.origin) || 'junk') === k; }
+// новый финал открывает следующее начало (один раз на каждый вид финала)
+function unlockByEnding(kind) {
+  const m = metaGet(); m.ends = m.ends || []; m.origins = m.origins || [];
+  if (!kind || m.ends.includes(kind)) return null;
+  m.ends.push(kind); const next = ORIGIN_ORDER.find(k => k !== 'junk' && !m.origins.includes(k));
+  if (next) m.origins.push(next); metaSet(m); return next ? ORIGINS[next].n : null;
+}
+// встреча второго утра: один раз, подарок сразу
+function originMeet() {
+  if (G.day !== 2) return null; G.flags = G.flags || {};
+  if (G.flags.originMet) return G.flags.originMet === true ? null : G.flags.originMet;
+  const O = ORIGINS[G.origin || 'junk']; G.flags.originMet = O.meet;
+  const g = O.gift || {};
+  if (g.item && ITEMS[g.item]) { const it = mkItem(g.item); if (!autoStore(it, true)) G.tray.push(it); }
+  if (g.coins) G.coins += g.coins;
+  if (g.rep) Object.keys(g.rep).forEach(f => { G.rep[f] = Math.max(-100, Math.min(100, (G.rep[f] || 0) + g.rep[f])); });
+  return O.meet;
+}
+function showOrigins(back, go) {
+  const box = $('menuBox'), open = originsOpen(), m = metaGet();
+  box.innerHTML = '<h2>Кем ты был</h2><p class="dim">Начало меняет деньги, репутацию и товар на старте и даёт одну особенность на всю кампанию. Новые начала открываются финалами.</p><div class="trList">' +
+    ORIGIN_ORDER.map(k => { const O = ORIGINS[k], on = open.includes(k), rep = Object.keys(O.rep).map(f => FACTIONS[f].name + ' ' + (O.rep[f] > 0 ? '+' : '') + O.rep[f]).join(', ');
+      return '<button class="trB' + (on ? '' : ' dimB') + '" data-or="' + k + '"' + (on ? '' : ' disabled') + '><b>' + O.n + '</b><span>' + (on ? O.d + ' ' + O.sp + (rep ? ' ' + rep + '.' : '') + (O.coins ? ' Монет ' + (O.coins > 0 ? '+' : '') + O.coins + '.' : '') : 'Откроется после нового финала кампании.') + '</span></button>'; }).join('') +
+    '</div><button class="px" id="orBack">Назад</button>';
+  box.querySelectorAll('[data-or]').forEach(b => b.onclick = () => { if (!b.disabled) go(b.dataset.or); });
+  $('orBack').onclick = back;
+}
 function trait(k) { return !!(G && G.traits && G.traits.includes(k)); }
 function dif() { return DIFF[(G && G.diff) || 'normal'] || DIFF.normal; }
 function applyDiff() {
@@ -4526,6 +4571,7 @@ function resolveBuyer(c) {
   const q = r(), n = q < 0.4 ? 1 : q < 0.72 ? 2 : q < 0.9 ? 3 : 4, cheap = c.exact ? ref : Math.min(ref, ...have.filter(i => ITEMS[i].cat === cat).map(i => ITEMS[i].price));
   c.budget = Math.max(ref, Math.round((ref + cheap * (n - 1) * (c.exact && same < n ? 0.6 : 1)) * (1 + r() * 0.35) * (c.faction === 'holm' ? 1.35 : 1) * (c.vmul || 1)));
   if (c.faction === 'holm' && perkLive('holm', 30)) { c.budget = Math.round(c.budget * 1.25); c.perk = 'Холм: бюджет +25%'; }
+  if (c.faction === 'holm' && origin('clerk')) c.budget = Math.round(c.budget * 1.15);
   if (dif().bud) c.budget = Math.max(ref, Math.round(c.budget * (1 + dif().bud)));
 }
 const TF_CACHE = new Map();
@@ -6419,7 +6465,7 @@ function learnHtml() {
 // сторож у каждого места: шанс попасться растёт с каждой ямой и с каждым походом сюда
 const WATCH = {field: 'Смотритель кладбища', posad: 'Обходчик Стражи', zavod: 'Сторож лодочной', boloto: 'Егерь'};
 function catchChance(st, id) {
-  const step = 0.05 * (1 - 0.25 * sk('quiet')), past = ((G.watch || {})[id] || 0) * 0.03;
+  const step = 0.05 * (1 - 0.25 * sk('quiet')) * (origin('guard') ? 0.67 : 1), past = ((G.watch || {})[id] || 0) * 0.03;
   return st.dug ? Math.min(0.75, st.dug * step + past) : past * 0.5;
 }
 function makeRaid(id) {
@@ -6431,7 +6477,7 @@ function makeRaid(id) {
     let v = r() * tot, id2 = R.loot[0][0]; for (const [lid, w] of R.loot) { if ((v -= w) < 0) { id2 = lid; break; } }
     const c = cells[free()]; c.f = id2; c.clue = sk('sense') ? true : r() < 0.45;
   }
-  if (r() < R.risk * 2.2) cells[free()].haz = true;
+  if (r() < R.risk * 2.2 && !(id === 'boloto' && origin('herb'))) cells[free()].haz = true;
   const lamp = carryItems().some(i => i.id === 'lantern');
   G.watch = G.watch || {}; G.watch[id] = (G.watch[id] || 0) + 1;   // каждый поход сюда сторож запоминает
   return {cells, oil: DIG.oil + (lamp ? 3 : 0) + 2 * sk('oilman'), loot: {w: 8, h: 6, items: []}, last: -1, dug: 0, max: 4 + sk('back')};
@@ -6504,7 +6550,7 @@ function marketState(id) {
   const N = G.night; N.mk = N.mk || {};
   if (N.mk[id]) return N.mk[id];
   const r = rng(G.seed + G.day * 389 + id.length * 31), st = {stalls: []};
-  const tcut = id === 'teni' && perkLive('teni', 60) ? 0.9 : 1;
+  const tcut = (id === 'teni' && perkLive('teni', 60) ? 0.9 : 1) * (origin('smug') ? 0.85 : 1);
   for (const S0 of MARKET[id].stalls) {
     const offers = [];
     if (S0.lot) { const lid = S0.lot[Math.floor(r() * S0.lot.length)], q = 3 + Math.floor(r() * 2); offers.push({id: lid, q, lot: true, price: Math.max(1, Math.round(ITEMS[lid].price * q * 0.75 * tcut * (1 - 0.05 * sk('friends'))))}); }
@@ -6704,6 +6750,7 @@ function buyout() {
   return true;
 }
 function endGame(kind) {
+  G.openOrigin = unlockByEnding(kind);
   G.ended = kind; closeDrawer(); save(); showEnding(); return true;
 }
 
@@ -7006,7 +7053,8 @@ function fillDrawer() {
     const actHtml = AE ? '<div class="news"><b>КОНЕЦ ДЕЙСТВИЯ ' + (G.actEnd + 1) + ': ' + AE.name.toUpperCase() + '</b><p>Заработано за всё время: ' + ((G.st || {}).earned || 0) + ', продано вещей: ' + ((G.st || {}).sold || 0) + '. ' + (G.bought ? 'Лавка твоя.' : 'Лавка пока в аренде.') + '</p><p>' +
       (FAC5.filter(f => G.rep[f] >= 30).map(f => FACTIONS[f].name).join(', ') || 'Никто') + ' к тебе расположены. ' + (FAC5.filter(f => G.rep[f] <= -30).length ? 'Недовольны: ' + FAC5.filter(f => G.rep[f] <= -30).map(f => FACTIONS[f].name).join(', ') + '.' : 'Врагов не нажил.') + '</p>' +
       (ACTS[G.actEnd + 1] ? '<p>Дальше действие ' + (G.actEnd + 2) + ': ' + ACTS[G.actEnd + 1].name + '.</p>' : '') + '</div>' : '';
-    b.innerHTML = '<h3>Утро, день ' + G.day + ' из ' + LAST_DAY + '</h3>' + actHtml +
+    const met0 = (G.flags || {}).originMet, meet = originMeet(); if (meet && !met0) save();
+    b.innerHTML = '<h3>Утро, день ' + G.day + ' из ' + LAST_DAY + '</h3>' + actHtml + (meet ? '<p style="color:#8fc46a">' + esc(meet) + '.</p>' : '') +
       '<p>' + (G.stolen.length ? 'Ночью украли: ' + G.stolen.map(esc).join(', ') + '.' : 'Ночью ничего не пропало.') + '</p>' +
       (G.wake === 'cold' ? '<p style="color:#d9543f">Ночью ударил мороз, а печь не топлена. Продрог, встал поздно: откроешься в половине десятого, и покупателем меньше.</p>' : '') +
       ((G.made || []).length ? '<p>Готово к утру: ' + G.made.map(esc).join('; ') + '.</p>' : '') +
@@ -7518,7 +7566,7 @@ function showMenu() {
   if ($('mQuit')) $('mQuit').onclick = () => askQuit(showMenu);
   $('mNew').onclick = () => {
     $('menuBox').innerHTML = '<h2>Новая игра?</h2><p>Текущая лавка пропадёт.</p><button class="px" id="mYes">Да, начать заново</button><button class="px on" id="mNo">Нет</button>';
-    $('mYes').onclick = () => showDiff(showMenu, (k, tr) => newGame(k, tr));
+    $('mYes').onclick = () => showDiff(showMenu, (k, tr, or) => newGame(k, tr, or));
     $('mNo').onclick = showMenu;
   };
 }
@@ -7552,7 +7600,7 @@ function showTitle() {
   $('tNew').onclick = () => {
     audio();
     if (has && !$('tNew').dataset.sure) { $('tNew').dataset.sure = 1; $('tNew').textContent = 'Точно? Старая лавка пропадёт'; return; }
-    showDiff(hideMenu, (k, tr) => { $('title').classList.add('hidden'); newGame(k, tr); });
+    showDiff(hideMenu, (k, tr, or) => { $('title').classList.add('hidden'); newGame(k, tr, or); });
   };
   if ($('tLoad')) $('tLoad').onclick = () => { audio(); showSlots(hideMenu, false); };
   $('tSet').onclick = () => { audio(); showSettings(hideMenu); };
@@ -7577,9 +7625,11 @@ function showSettings(back) {
   $('sTalk').onclick = () => { SET.talk = (SET.talk + 1) % TALK_SPEED.length; saveSet(); showSettings(back); };
   $('sBack').onclick = back;
 }
-function newGame(k, tr) {
+function newGame(k, tr, or) {
   L.id = null; hideLesson(); sandbox = null;
   G = newState(); G.diff = DIFF[k] ? k : 'normal'; G.coins = dif().coins; applyDiff();
+  G.origin = ORIGINS[or] && originsOpen().includes(or) ? or : 'junk';
+  { const O = ORIGINS[G.origin]; G.coins += O.coins; Object.keys(O.rep).forEach(f => G.rep[f] += O.rep[f]); O.items.forEach(id => { if (ITEMS[id]) { const it = mkItem(id); if (!autoStore(it, true)) G.tray.push(it); } }); }
   G.traits = (tr || []).filter(t => TRAITS[t]).slice(0, 2);
   if (trait('thrift')) G.coins += 150; if (trait('nohag')) G.coins += 100;
   if (trait('ties')) FAC5.forEach(f => G.rep[f] += 15);
@@ -7596,7 +7646,7 @@ function showDiff(back, go) {
     Object.keys(DIFF).map(k => { const D = DIFF[k]; return '<button class="difB' + (k === 'normal' ? ' on' : '') + '" id="dif_' + k + '"><b>' + D.name + ' <i>' + D.t + '</i></b><span>' + D.who + '. На старте ' + D.coins + ' монет, аренда ' + (D.rent === 1 ? 'обычная' : D.rent < 1 ? 'ниже' : 'выше') + ', потери ' + (D.loss === 1 ? 'обычные' : D.loss < 1 ? 'вдвое меньше' : 'больше') + (D.night ? ', ночь ' + (8 + D.night) + ' ч' : '') + '.</span></button>'; }).join('') +
     '</div><button class="px" id="difBack">Назад</button>';
   $('menu').classList.remove('hidden');
-  Object.keys(DIFF).forEach(k => $('dif_' + k).onclick = () => showTraits(() => showDiff(back, go), tr => { hideMenu(); go(k, tr); }));
+  Object.keys(DIFF).forEach(k => $('dif_' + k).onclick = () => showOrigins(() => showDiff(back, go), or => showTraits(() => showDiff(back, go), tr => { hideMenu(); go(k, tr, or); })));
   $('difBack').onclick = back;
   setTimeout(() => { const e = $('dif_normal'); if (e) e.focus(); }, 30);
 }
@@ -7630,9 +7680,9 @@ const ENDINGS = {
 };
 function showEnding() {
   const e = ENDINGS[G.ended] || ENDINGS.lost;
-  $('endBox').innerHTML = '<h2>' + e[0] + '</h2><p>' + e[1] + '</p><p class="dim">День ' + G.day + ', в кошеле ' + G.coins + '.</p><button class="px on" id="eNew">Новая игра</button>';
+  $('endBox').innerHTML = '<h2>' + e[0] + '</h2><p>' + e[1] + '</p><p class="dim">День ' + G.day + ', в кошеле ' + G.coins + '.</p>' + (G.openOrigin ? '<p style="color:#8fc46a">Открыто новое начало: ' + esc(G.openOrigin) + '.</p>' : '') + '<button class="px on" id="eNew">Новая игра</button>';
   $('ending').classList.remove('hidden');
-  $('eNew').onclick = () => { $('ending').classList.add('hidden'); showDiff(() => { hideMenu(); $('ending').classList.remove('hidden'); }, (k, tr) => newGame(k, tr)); };
+  $('eNew').onclick = () => { $('ending').classList.add('hidden'); showDiff(() => { hideMenu(); $('ending').classList.remove('hidden'); }, (k, tr, or) => newGame(k, tr, or)); };
 }
 
 /* ---------- движок уроков Наставника ---------- */
