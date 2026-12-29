@@ -80,6 +80,8 @@ kbd{display:none;font-family:"PT Sans",sans-serif;font-size:.72rem;font-weight:7
 #cName{font-size:1.05rem}
 #cFac{font-size:.85rem}
 .aucLot{display:flex;align-items:center;gap:.4rem;margin:.35rem 0;flex-wrap:wrap}.aucLot .tx{flex:1;min-width:6rem}.aucLot{border-top:1px solid #c9a65a;padding-top:.35rem}.aucBids{display:grid;grid-template-columns:repeat(3,1fr);gap:.3rem;width:100%}.aucBids button{min-height:44px;font-size:.85rem;padding:.15rem .4rem;display:flex;flex-direction:column;align-items:center;line-height:1.1}.aucBids small{font-size:.66rem;opacity:.8;font-family:inherit}.aucRes{font-weight:700}
+[data-tim]{flex:1 1 100%;flex-direction:column;display:flex;align-items:center}[data-tim] small{display:block;font-size:.72rem;opacity:.85;font-family:inherit;font-weight:400}
+#bStory{font-size:.78rem;min-height:40px;padding:.1rem .5rem;border-color:#8fc46a}
 #bMirror{font-size:.78rem;min-height:40px;padding:.1rem .5rem}
 #cType{margin-left:auto;font-size:.78rem;padding:.05rem .35rem;border:2px solid #9a6a3c;color:var(--flame)}
 #cType.sell{border-color:var(--strazha);color:var(--strazha)}
@@ -429,7 +431,7 @@ body:not(.pc) .gi .pr,body:not(.pc) .gi .bx,body:not(.pc) .sceneGrid .glab,body:
     <section id="side">
       <div id="cust">
         <div id="cFull" class="hidden">
-          <div class="head"><b id="cName" class="px"></b><span id="cFac"></span><span id="cType" class="px"></span><button id="bMirror" class="px hidden">Зеркальце<kbd>Z</kbd></button></div>
+          <div class="head"><b id="cName" class="px"></b><span id="cFac"></span><span id="cType" class="px"></span><button id="bMirror" class="px hidden">Зеркальце<kbd>Z</kbd></button><button id="bStory" class="px hidden"></button></div>
           <div id="cLine"></div>
           <div id="cInfo"></div>
           <div id="cBag" class="bagBox"></div>
@@ -4986,6 +4988,7 @@ function makeQueue(day) {
   addWanted(day, q, r);
   addOwner(day, q, r);
   addWhispered(day, q, r);
+  addStory(day, q, r);
   if (day === 1) q.unshift(Object.assign({}, TUT.ryapa), Object.assign({}, TUT.savva), Object.assign({}, TUT.drunk));
   return q;
 }
@@ -6613,6 +6616,8 @@ function perform(type, d) {
     case 'guard': return callGuard();
     case 'mirror': return mirrorLook();
     case 'guild': return guildOrder(d);
+    case 'story': return storyAct();
+    case 'tim': return timChoice(d);
     case 'auc': return aucBid(d);
     case 'order': return orderGive(d);
     case 'shoot': return shoot();
@@ -6864,7 +6869,8 @@ function dealInfo() {
       c.barter && pay ? 'Мало. Добавь ещё вещь, денег он не берёт.' : G.coins < pay ? 'Не хватает монет.' : !bagOk ? 'Твоё не влезет к нему в мешок.' : 'Некуда положить: склад и лоток полны.';
     return {ok: offers.length > 0 && G.coins >= pay && room && bagOk && !wrong && !(c.barter && (!own.length || pay)), label, sum: pay, val, own, why};
   }
-  const own = G.counter.items.filter(i => !i.offer), sum = Math.ceil(own.reduce((s, it) => s + priceIt(it), 0) * (1 + (c.hag || 0)));
+  if (c.talk) return {ok: false, label: 'Продать', sum: 0, bad: true, why: 'Она пришла не за покупкой. Выслушай и отпусти.'};
+  const own = G.counter.items.filter(i => !i.offer), sum = Math.ceil(own.reduce((s, it) => s + priceIt(it), 0) * (1 + (c.hag || 0)) * (1 - (c.disc || 0)));
   const bad = own.some(it => c.wantId ? it.id !== c.wantId : !c.wants.includes(ITEMS[it.id].cat)), poor = c.faction === 'holm' && own.some(it => QUAL[it.id] && qtOf(it) === 0);
   const room = own.length && fitsBag(own);
   return {ok: own.length > 0 && !bad && !poor && sum <= c.budget && room, label: 'Продать', sum, bad: bad || poor, over: sum > c.budget,
@@ -6928,6 +6934,7 @@ function deal() {
     for (const o of info.own) { const it = detach(o.u); const p = firstFit(c.bagGrid, it); Object.assign(it, p, {theirs: true}); c.bagGrid.items.push(it); }
     if (info.own.length) addRep(c.faction, 1);
     if (c.wanted) wantedDeal(c);
+    if (c.story) storyDeal(c, true);
     if (!c.thief) crime(offers.filter(o => o.stolen && !o.secret && (o.heat || 0) > 0).reduce((t, o) => t + ITEMS[o.id].price * 0.45, 0));
     if (c.thief) { addRep('teni', 1); G.st = G.st || {}; G.st.fence = (G.st.fence || 0) + 1; crime(Math.max(info.sum, offers.reduce((t, o) => t + ITEMS[o.id].price, 0) / 3)); }
     G.heat = heatNow();
@@ -6943,6 +6950,7 @@ function deal() {
     const tip = Math.round(info.sum * 0.03 * sk('tongue')) + Math.round(info.sum * (dif().inc - 1)); G.coins += info.sum + tip; G.log.earned += info.sum + tip; G.log.sold += own.length; G.st = G.st || {}; G.st.sold = (G.st.sold || 0) + own.length; if (!c.hag) G.st.honest = (G.st.honest || 0) + 1; G.st.earned = (G.st.earned || 0) + info.sum + tip; G.st.cats = [...new Set([...(G.st.cats || []), ...own.map(i => ITEMS[i.id].cat)])]; if (tip) setTimeout(() => toast('Сверху за разговор: +' + tip + '.'), 500);
     addRep(c.faction, 1);
     toast('Продано на ' + info.sum + '. ' + FACTIONS[c.faction].name + ' плюс 1.');
+    if (c.story) storyDeal(c, true);
     $('status').classList.remove('flash'); void $('status').offsetWidth; $('status').classList.add('flash');
   }
   sndCoin();
@@ -7031,6 +7039,7 @@ function officerVisit() {
 }
 /* ---------- розыск (этап 9, требования 3.8, лор 8.5): плакат, кнопка Позвать стражу, договориться ---------- */
 const WANTED = {
+  timokha: {reward: 200, days: [], from: 5, fac: 'podmoste', crime: 'Грузчик с пристаней. Обвинён в поджоге склада дома Сорокиных. Рыжий, двадцати лет.', caught: {strazha: 10, podmoste: -15}, deal: {}, line: '', bye: ''},
   gnat: {reward: 150, days: [4, 8], fac: 'teni', crime: 'Вор-домушник из Теней. Без двух пальцев на левой руке.', caught: {strazha: 5, teni: -15}, deal: {},
     line: 'Тише. Свежее, с Медной улицы. Отдам дешевле, чем кто другой.', bye: 'Сдал всё-таки. Сыч таких запоминает.'},
   lipa: {reward: 300, days: [6], fac: 'podmoste', crime: 'Вдова, травница. Обвинена в отравлении приказчика с Холма.', caught: {strazha: 5, podmoste: -20}, deal: {podmoste: 5},
@@ -7072,7 +7081,7 @@ function wantedDeal(c) {   // купил у разыскиваемого: дог
 }
 function posterHtml() {
   return '<details class="bookCat" open><summary>Плакат розыска</summary><p class="dim">Узнал лицо у окна - держи кнопку Позвать стражу. Ошибся - штраф 50 и Стража минус 8. Можно и не сдавать, а торговать.</p>' +
-    Object.keys(WANTED).map(id => { const W = WANTED[id], st = (G.wanted || {})[id];
+    Object.keys(WANTED).filter(id => !WANTED[id].from || G.day >= WANTED[id].from).map(id => { const W = WANTED[id], st = (G.wanted || {})[id];
       return '<div class="bookRef"><canvas data-wp="' + id + '" width="112" height="150"></canvas><div><b>' + esc(CAST_BY[id].name) + '</b> <span class="num">' + W.reward + '</span><ul><li>' + W.crime + '</li>' + (st === 'caught' ? '<li><b>Пойман.</b></li>' : st === 'deal' ? '<li>Ты с ним торговал.</li>' : '') + '</ul></div></div>'; }).join('') + '</details>';
 }
 /* ---------- у вещи есть хозяин (этап 9, требования 3.31) и опись пропаж (3.32) ---------- */
@@ -7302,6 +7311,51 @@ function qualPaint(c, id, qt) {
   if (qt === 0) for (let n = 0; n < 6; n++) { const X = minX + 1 + Math.floor(rr() * Math.max(1, maxX - minX - 1)), Y = minY + 1 + Math.floor(rr() * Math.max(1, maxY - minY - 1)); if (solid(X, Y)) put(X, Y, [52, 40, 30]); }
   if (qt === 2) { const sx = maxX - 3, sy = maxY - 3; [[0, 0], [1, 0], [2, 0], [0, 1], [1, 1], [2, 1], [1, 2]].forEach(([u, v]) => put(sx + u, sy + v, [156, 47, 42])); put(sx + 1, sy, [244, 194, 90]); put(minX + 2, minY + 2, [255, 250, 220]); put(minX + 3, minY + 3, [255, 236, 180]); }
   x.putImageData(d, 0, 0); return c;
+}
+/* ---------- сюжет, линия 2: Ника и брат (этап 12, лор 8.4), первая часть: дни 2, 4, 5 и стук в ставню ---------- */
+function story() { return G.story || (G.story = {}); }
+function addStory(day, q, r) {
+  const S = story(), P = CAST_BY.nika, base = {cast: 'nika', faction: 'podmoste', seed: P.seed, name: P.name, story: 'nika' + day};
+  const put = (c, at) => { const i = Math.max(0, Math.min(q.length, at)); const j = q.findIndex((x, k) => k >= i && x.kind !== 'appr' && !x.reg && !x.cast && !x.wanted && !x.ww); if (j >= 0) q.splice(j, 1, c); else q.splice(i, 0, c); };
+  if (day === 2 && !S.n2) put(Object.assign({}, base, {kind: 'buy', wants: ['food'], budget: 9, line: 'Мне хлеба. Или рыбы. Что дешевле, то и давайте.', greet: 'Брат ест за двоих, а работает за троих. Ну, работал.', storyBtn: 'Уступить ей'}), 3);
+  if (day === 4 && !S.n4) { const lot = ['net', 'lantern', 'pewter', 'pewter'].map(id => ({id, price: 0})), full = lot.reduce((t, o) => t + ITEMS[o.id].price, 0); let left = 60;
+    lot.forEach((o, k) => { o.price = k === lot.length - 1 ? left : Math.round(60 * ITEMS[o.id].price / full); left -= o.price; });
+    put(Object.assign({}, base, {kind: 'sell', lot, price: 60, line: 'Это мамино. Это тоже. Сеть брата, он не придёт за ней.', greet: S.kind ? 'Вы тогда были добры. Я поэтому к вам.' : 'Возьмите всё вместе. Шестьдесят, и я пойду.'}), 1); }
+  if (day === 5 && !S.n5) { const c = Object.assign({}, base, {kind: 'buy', wants: ['food'], budget: 0, talk: true, line: 'Вы видели плакат. Это неправда. Он не жёг склад, он видел, кто жёг.', greet: 'Если он придёт к вам... Нет. Он не придёт.'}); q.push(c); }
+}
+function storyAct() {   // кнопка сюжета у посетителя
+  const c = G.cust; if (!c || !c.storyBtn || c.storyUsed) return false;
+  if (c.story === 'nika2') { c.storyUsed = true; c.disc = 0.5; story().kind = true; addRep('podmoste', 3); toast('Ника: Правда? Спасибо. Я запомню. Подмостье плюс 3, цена для неё вдвое ниже.', 4000); renderUI(); return 'story'; }
+  return false;
+}
+function storyDeal(c, sold) {   // после сделки с сюжетным посетителем
+  const S = story();
+  if (c.story === 'nika2') S.n2 = sold ? (c.disc ? 'kind' : 'sold') : 'no';
+  if (c.story === 'nika4') { S.n4 = 'bought'; if (c.hag) { S.robbed = true; addRep('podmoste', -5); toast('Ника взяла деньги и не подняла глаз. Подмостье минус 5: на мосту узнают, как ты сбил цену.', 4200); } }
+}
+function storyLeave(c) { const S = story(); if (c.story === 'nika2' && !S.n2) S.n2 = 'no'; if (c.story === 'nika4' && !S.n4) S.n4 = 'no'; if (c.story === 'nika5') S.n5 = 'seen'; }
+// ночь пятого дня: Тимоха стучит в ставню
+function timHtml() {
+  const S = story(); if (G.day !== 5 || S.tim || G.phase !== 'night') return '';
+  return '<div class="news"><b>СТУК В СТАВНЮ</b><p>Три коротких удара. За ставней рыжий парень, мокрый по пояс: Тимоха Ряднов, тот, что на плакате. "Я не жёг. Я видел, кто жёг. Мне бы до утра переждать, или скажи, куда идти."</p>' +
+    '<div class="btnRow"><button class="px danger" data-tim="turnin">Сдать<small>награда 200, Стража +10, Подмостье -15, Вольные -10</small></button><button class="px" data-tim="warn">Предупредить<small>уходи через Медную, Подмостье +10, Вольные +5</small></button><button class="px" data-tim="silent">Промолчать<small>закрыть ставню, будь что будет</small></button></div></div>';
+}
+function timChoice(k) {
+  const S = story(); if (G.day !== 5 || S.tim || !['turnin', 'warn', 'silent'].includes(k)) return false;
+  S.tim = k; G.wanted = G.wanted || {};
+  if (k === 'turnin') { G.coins += 200; G.log.earned += 200; addRep('strazha', 10); addRep('podmoste', -15); addRep('volnye', -10); G.wanted.timokha = 'caught'; toast('Ты потянул шнур колокола. Стража пришла быстро. Тимоха не сопротивлялся, только посмотрел на тебя. Награда 200.', 5200); }
+  if (k === 'warn') { addRep('podmoste', 10); addRep('volnye', 5); toast('Уходи к Вольным, через Медную, там патруль реже. Тимоха кивнул и исчез в темноте.', 4600); }
+  if (k === 'silent') { S.timCaught = rng(G.seed + 5051)() < 0.5; toast('Ты закрыл ставню на засов. Шаги ушли в сторону пристаней.', 4000); }
+  fillDrawer(); return true;
+}
+function storyMorning() {   // утренние строки линии
+  const S = story(), out = [];
+  if (G.day >= 6 && !S.tim && (G.story.n5 || G.day === 6)) { S.tim = 'silent'; S.timCaught = rng(G.seed + 5051)() < 0.5; out.push('Ночью кто-то стучал в ставню, но ты не открыл'); }
+  if (G.day === 6 && S.tim === 'turnin') out.push('Ника не пришла за хлебом. Соседи говорят, она с ночи сидит у ворот караулки');
+  if (G.day === 6 && S.tim === 'warn') out.push('На Медной ночью была погоня. Говорят, ушёл');
+  if (G.day === 7 && S.tim === 'silent') { if (S.timCaught) { out.push('Тимоху Ряднова взяли на пристанях. Ты не звал стражу, но и ставню не открыл'); G.wanted = G.wanted || {}; G.wanted.timokha = 'caught'; } else out.push('Тимоха Ряднов так и не нашёлся. На пристанях говорят, ушёл сам'); }
+  if (G.day === 8 && (S.tim === 'turnin' || S.timCaught)) out.push('На рассвете у караулки повесили Тимоху Ряднова. Ника в толпе не плакала');
+  return out;
 }
 function heatNow() { let m = 0; for (const [g, gr] of allGrids()) if (g !== 'cust') for (const it of gr.items) { if (it.stolen && !it.theirs && !it.offer) m = Math.max(m, it.heat || 0); } G.tray.forEach(it => { if (it.stolen) m = Math.max(m, it.heat || 0); }); return m; }
 /* ---------- лупа и подделки (этап 8, требования 3.6 и 3.32, лор 6.1) ---------- */
@@ -7551,6 +7605,7 @@ function release() {
   return 'release';
 }
 function leave(line) {
+  if (G.cust && G.cust.story) storyLeave(G.cust);
   if (G.cust && !G.cust.shot && isWhispered(G.cust)) { addWhisper(8); (G.wwLog = G.wwLog || []).push({n: G.cust.name, how: G.cust.wwSold ? 'ушёл с покупкой' : 'ушёл ни с чем'}); }   // отпущенный нашёптанный
   scn.leave = {p: personOf(G.cust), t0: performance.now()};
   lastBye = line ? (G.cust.name + ': ' + line) : '';
@@ -8215,6 +8270,7 @@ function renderCounter() {
   $('bHag').classList.toggle('hidden', !hagOpen());
   $('bBow').classList.toggle('hidden', !(G.tools && G.tools.bow && G.day >= 6 && G.phase === 'day' && G.cust && !G.cust.tut));
   $('bMirror').classList.toggle('hidden', !(G.tools && G.tools.mirror && G.phase === 'day' && G.cust)); $('bMirror').disabled = G.mirrorDay === G.day;
+  { const c = G.cust, on = !!(c && c.storyBtn && !c.storyUsed && G.phase === 'day'); $('bStory').classList.toggle('hidden', !on); if (on) $('bStory').textContent = c.storyBtn; }
   $('bGuard').classList.toggle('hidden', !(G.day >= 3 && G.phase === 'day' && G.cust && !G.cust.tut));
   if (!hagOpen()) $('hagBox').classList.add('hidden');
   if (c && c.hag) $('bDeal').firstChild.textContent = info.label + (c.kind === 'sell' ? ' -' : ' +') + Math.round(c.hag * 100) + '%';
@@ -8429,7 +8485,7 @@ function fillDrawer() {
       (G.wake === 'cold' ? '<p style="color:#d9543f">Ночью ударил мороз, а печь не топлена. Продрог, встал поздно: откроешься в половине десятого, и покупателем меньше.</p>' : '') +
       ((G.made || []).length ? '<p>Готово к утру: ' + G.made.map(esc).join('; ') + '.</p>' : '') +
       (G.guildGot ? '<p>' + (G.guildGot.got.length ? 'Тележка гильдии привезла: ' + G.guildGot.got.map(esc).join(', ') + '.' : '') + (G.guildGot.back.length ? ' Не влезло, деньги вернули (' + G.guildGot.refund + '): ' + G.guildGot.back.map(esc).join(', ') + '.' : '') + '</p>' : '') +
-      aucHtml() + ordersHtml() +
+      storyMorning().map(t => '<p>' + esc(t) + '.</p>').join('') + aucHtml() + ordersHtml() +
       ((G.lost || []).length ? '<p>' + G.lost.map(esc).join('. ').replace(/^./, c => c.toUpperCase()) + '.</p>' : '') +
       (G.officer ? '<p style="color:#d9543f">Улики дошли до порога. Сегодня первым к окну придёт офицер Стражи.</p>' : G.inspWarn ? '<p style="color:#d9543f">' + esc(G.inspWarn) + '</p>' : '') +
       (G.wake === 'rested' ? '<p>Выспался дома: откроешься на полчаса раньше, и подойдёт лишний покупатель.</p>' : G.wake === 'street' ? '<p style="color:#d9543f">Рассвет застал тебя в дороге, уснул под чужим забором. Встал разбитым: сегодня на покупателя меньше, а лавка ночью стояла без пригляда.</p>' : '') +
@@ -8454,7 +8510,7 @@ function fillDrawer() {
       '<div><span>Потрачено</span><span class="num">' + G.log.spent + '</span></div>' +
       (rent ? '<div><span>Аренду Филат Гривна заберёт к утру</span><span class="num" style="color:#d9543f">' + rent + '</span></div>' : '') +
       '<div><span>В кошеле</span><span class="num">' + G.coins + '</span></div></div>' +
-      (rent && G.coins < rent ? '<p style="color:#d9543f">На аренду не хватает. Утром лавку заберут.</p>' : '') + ordersHtml() +
+      (rent && G.coins < rent ? '<p style="color:#d9543f">На аренду не хватает. Утром лавку заберут.</p>' : '') + timHtml() + ordersHtml() +
       '<p class="dim">' + (G.night ? nightClockLine() : '') + (G.day === 1 ? ' Сегодня только домой.' : '') + '</p>' +
       '<div class="btnRow">' + (bp ? '<button class="px" id="bBuy"' + (G.coins < bp ? ' disabled' : '') + '>Выкупить лавку, ' + bp + '</button>' : '') +
       (!homeState().cat && !homeState().fedTonight && G.night ? '<button class="px" id="bCat">Оставить кошке еды</button>' : '') +
@@ -8465,6 +8521,7 @@ function fillDrawer() {
     if ($('bCat')) $('bCat').onclick = () => act('cat');
     if ($('bBench')) $('bBench').onclick = () => act('bench');
     if ($('bGuild')) $('bGuild').onclick = () => openDrawer('guild');
+    b.querySelectorAll('[data-tim]').forEach(x => x.onclick = () => act('tim', x.dataset.tim));
     b.querySelectorAll('.aucLot [data-ic]').forEach(e => e.appendChild(scaled(itemArt(e.dataset.ic, 0), 2)));
     b.querySelectorAll('[data-order]').forEach(x => x.onclick = () => act('order', x.dataset.order));
     if ($('bBuy')) $('bBuy').onclick = () => act('buyout');
@@ -8830,6 +8887,7 @@ window.addEventListener('deviceorientation', e => {
 $('bDeal').onclick = () => act('deal');
 $('bHag').onclick = () => act('hagmenu');
 $('bMirror').onclick = () => act('mirror');
+$('bStory').onclick = () => act('story');
 $('cInfo').addEventListener('click', e => { if (e.target.closest('#bLupa')) act('lupa'); if (e.target.closest('#bBribe')) act('bribe'); const ow = e.target.closest('[data-ow]'); if (ow) act('owner', ow.dataset.ow); });
 function hagMenu() {
   if (!hagOpen()) return false;
