@@ -5162,6 +5162,7 @@ function resolveBuyer(c) {
 const TF_CACHE = new Map();
 function personOf(c) {
   if (!c) return null;
+  if (c.story === 'vega9' && c.cast) { const key = 'vega9_' + (c.wsp ? 'w' : 'n'); let p = TF_CACHE.get(key); if (!p) { p = Object.assign({}, CAST_BY[c.cast], c.wsp ? {id: key, whisper: true, signs: {smile: true, rune: true}} : {id: key, fake: 'grin'}); TF_CACHE.set(key, p); } return p; }   // лор: у нашёптанного Веги улыбка и руна, у ненашёптанного ложная улыбка
   if (c.cast && c.wsp) { let p = TF_CACHE.get(c.cast + '_w'); if (!p) { p = Object.assign({}, CAST_BY[c.cast], {id: c.cast + '_w', whisper: true}); TF_CACHE.set(c.cast + '_w', p); } return p; }
   if (c.cast) return CAST_BY[c.cast];
   if (c.ww) { let p = TF_CACHE.get('w' + c.seed); if (!p) { let b = TF_CACHE.get(c.seed); if (!b) { b = randomTownsfolk(c.seed); TF_CACHE.set(c.seed, b); } p = Object.assign({}, b, {id: b.id + '_w', whisper: true}); TF_CACHE.set('w' + c.seed, p); } return p; }
@@ -5870,6 +5871,7 @@ function personSigns(p) {
 }
 // ложный признак: синяк вместо руны, красные от недосыпа глаза, неловкая улыбка, дрожь от холода. Только у рядовых горожан
 function fakeSign(p) {
+  if (p && p.fake && !p.whisper) return p.fake;
   if (!p || p.whisper || !/^rnd/.test(p.id || '')) return null;
   const s = parseInt(String(p.id).slice(3), 10) || 0, v = hash(s % 100003, 17, 77);
   return v < 0.05 ? 'bruise' : v < 0.1 ? 'redeyes' : v < 0.14 ? 'grin' : v < 0.19 ? 'shiver' : null;
