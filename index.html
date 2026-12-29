@@ -4048,8 +4048,28 @@ const RECIPES = {
   ash: {name: 'Рябиновая зола', need: {planks: 1}, out: ['ash', 4], side: 'честно'},
   watch: {name: 'Починка часов', need: {brokenwatch: 1, springs: 1}, out: ['watch', 1], side: 'честно'},
   sling: {name: 'Праща', need: {leather: 1}, out: ['sling', 3], side: 'серо'},
-  lockpick: {name: 'Отмычка', need: {wire: 1}, out: ['lockpick', 2], side: 'незаконно'}
+  lockpick: {name: 'Отмычка', need: {wire: 1}, out: ['lockpick', 2], side: 'незаконно'},
+  // остальные рецепты лора 6.3 (этап 11): куб открывает напитки и настойки, горн - металл
+  water: {name: 'Очищенная вода', need: {}, out: ['water', 2], side: 'честно'},
+  bread: {name: 'Караваи', need: {groats: 1}, out: ['bread', 3], side: 'честно'},
+  pie: {name: 'Пироги', need: {groats: 1}, out: ['pie', 2], side: 'честно'},
+  kvass: {name: 'Квас', need: {bread: 1}, out: ['kvass', 2], side: 'честно'},
+  brew: {name: 'Бодрящий отвар', need: {mint: 1}, out: ['brew', 2], side: 'честно'},
+  salve: {name: 'Мазь от ожогов', need: {fat: 1, mint: 1}, out: ['salve', 2], side: 'честно'},
+  splint: {name: 'Лубок', need: {planks: 1}, out: ['splint', 3], side: 'честно'},
+  mead: {name: 'Медовуха', need: {honey: 1, water: 1}, out: ['mead', 3], side: 'честно', req: 'cube'},
+  sbiten: {name: 'Сбитень', need: {honey: 1, mint: 1}, out: ['sbiten', 3], side: 'честно', req: 'cube'},
+  cherry: {name: 'Вишнёвая наливка', need: {sugar: 1, water: 1}, out: ['cherry', 2], side: 'честно', req: 'cube'},
+  ironbar: {name: 'Железная крица', need: {bogore: 2}, out: ['ironbar', 1], side: 'честно', req: 'forge'},
+  smallbow: {name: 'Короткий самострел', need: {rustybow: 1, thread: 1}, out: ['smallbow', 1], side: 'незаконно'},
+  bolts: {name: 'Колчан болтов', need: {ironbar: 1, planks: 1}, out: ['bolts', 2], side: 'незаконно', req: 'forge'},
+  poppy: {name: 'Маковая настойка', need: {sleepherb: 1, cherry: 1}, out: ['poppy', 2], side: 'незаконно', req: 'cube'},
+  fakesilver: {name: 'Фальшивое серебро', need: {scrap: 1, silverscrap: 1}, out: ['fakesilver', 3], side: 'незаконно, улики +10', req: 'forge', ev: 10},
+  faketoken: {name: 'Фальшивые жетоны', need: {scrap: 1}, out: ['token', 4], side: 'незаконно, улики +5', req: 'forge', ev: 5, fake: 1},
+  blankpass: {name: 'Пустая подорожная', need: {inkset: 1, fakeseal: 1}, out: ['blankpass', 2], side: 'незаконно'}
 };
+const BENCH_REQ = {cube: 'перегонный куб', forge: 'горн'};
+function mkCraft(R) { const it = mkItem(R.out[0]); if (R.fake) { it.chk = genChk(R.out[0], rng(G.uid * 7 + G.day), 1, G.day); } return it; }
 const STOVE = {
   brew: {name: 'Бодрящий отвар', need: {mint: 1}, out: ['brew', 2]},
   kvass: {name: 'Квас', need: {bread: 1}, out: ['kvass', 2]}
@@ -4666,6 +4686,14 @@ const SIGN_SYM = {
 };
 Object.keys(SIGNS).forEach(id => { const col = {sgnfood: 'h', sgnmed: 'L', sgnmetal: 'B', sgnlux: 'y'}[id];
   ITEM_PAINT[id] = [12, 12, set => { for (let y = 1; y < 11; y++) for (let x = 0; x < 12; x++) set(x, y, x === 0 || x === 11 || y === 1 || y === 10 ? 'O' : 'w'); set(3, 0, 'q'); set(8, 0, 'q'); SIGN_SYM[id].forEach(([x, y]) => set(x, y + 0, col)); }]; });
+ITEM_PAINT.fakesilver = [10, 10, set => { for (let y = 2; y < 10; y++) for (let x = 1; x < 9; x++) { const d = ((x - 4.5) / 4) ** 2 + ((y - 6) / 4) ** 2; if (d < 1) set(x, y, d > 0.6 ? 'u' : 'q'); } set(3, 1, 'u'); set(6, 1, 'u'); set(4, 2, 'z'); set(5, 2, 'z'); set(4, 6, 't'); set(5, 5, 't'); set(6, 7, 'Q'); }];
+ITEM_PAINT.tcube = [12, 16, set => { for (let y = 6; y < 15; y++) for (let x = 1; x < 11; x++) { const d = ((x - 5.5) / 5) ** 2 + ((y - 10.5) / 4.6) ** 2; if (d < 1) set(x, y, x < 4 ? 'k' : d > 0.6 ? 'c' : 'C'); } for (let y = 1; y < 6; y++) set(5, y, 'c'), set(6, y, 'C'); for (let x = 6; x < 12; x++) set(x, 1, 'c'); set(11, 2, 'c'); set(11, 3, 'c'); for (let x = 2; x < 10; x++) set(x, 15, 'z'); }];
+ITEM_PAINT.tforge = [16, 12, set => { for (let y = 4; y < 12; y++) for (let x = 1; x < 15; x++) set(x, y, y < 6 ? 'Q' : x === 1 || x === 14 ? 'z' : 'q'); for (let y = 6; y < 10; y++) for (let x = 5; x < 11; x++) set(x, y, y < 8 ? 'y' : 'p'); set(7, 5, 'Y'); set(8, 5, 'y'); for (let y = 0; y < 4; y++) set(12, y, 'q'), set(13, y, 'q'); }];
+ITEM_PAINT.tbench2 = [16, 12, set => { for (let x = 0; x < 16; x++) set(x, 3, 'O'), set(x, 4, 'o'), set(x, 5, 'W'); for (let y = 6; y < 12; y++) { set(1, y, 'W'); set(2, y, 'o'); set(13, y, 'o'); set(14, y, 'W'); } for (let x = 2; x < 14; x++) set(x, 9, 'w'); set(4, 2, 'Q'); set(5, 2, 'q'); set(10, 1, 'O'); set(10, 2, 'o'); }];
+CATALOG.fakesilver = {name: 'Мешочек фальшивого серебра', cat: 'vice', w: 1, h: 1, price: 45, d: 'Звенит почти как настоящее. Почти.', contra: 1};
+CATALOG.tbench2 = {name: 'Второй верстак', cat: 'gear', w: 1, h: 1, price: 120, d: 'Две работы за ночь вместо одной.', shop: 1, tool: 'bench2'};
+CATALOG.tcube = {name: 'Перегонный куб', cat: 'gear', w: 1, h: 1, price: 90, d: 'Открывает на верстаке напитки и настойки: медовуху, сбитень, наливку.', shop: 1, tool: 'cube'};
+CATALOG.tforge = {name: 'Горн', cat: 'gear', w: 1, h: 1, price: 150, d: 'Открывает на верстаке работу с металлом: крицу, болты и кое-что похуже.', shop: 1, tool: 'forge'};
 ITEM_PAINT.blacklamp = [10, 14, set => { for (let x = 3; x < 7; x++) set(x, 0, 'q'); for (let y = 1; y < 3; y++) for (let x = 2; x < 8; x++) set(x, y, 'z'); for (let y = 3; y < 10; y++) for (let x = 1; x < 9; x++) set(x, y, x === 1 || x === 8 ? 'z' : y % 3 === 0 ? 'v' : 'V'); for (let y = 10; y < 12; y++) for (let x = 2; x < 8; x++) set(x, y, 'z'); for (let x = 1; x < 9; x++) set(x, 12, 'q'), set(x, 13, 'z'); }];
 CATALOG.sgnfood = {name: 'Вывеска с калачом', cat: 'gear', w: 1, h: 1, price: 60, d: 'Ставится на витрину. Утром к окну придёт оптовик с едой со скидкой.', shop: 1, sign: 1};
 CATALOG.sgnmed = {name: 'Вывеска со склянкой', cat: 'gear', w: 1, h: 1, price: 70, d: 'Ставится на витрину. Утром к окну придёт оптовик со снадобьями со скидкой.', shop: 1, sign: 1};
@@ -6895,6 +6923,7 @@ function deal() {
     if (c.faction === 'strazha' && guardCheck(c)) return 'caught';
     if (buyerLoupe(c)) return 'caught';
     const own = G.counter.items.filter(i => !i.offer);
+    const hc = own.filter(i => i.id === 'handcharm').length; if (hc) addWhisper(-hc);   // самодельный оберег (лор 6.3): каждый проданный снижает Шёпот на 1
     if (isWhispered(c)) { c.wwSold = true; if (own.some(i => WW_IDS.includes(i.id))) addWhisper(4); }   // продал носителю медь, воск или зелья
     crime(own.filter(i => i.stolen && !i.secret && (i.heat || 0) > 0).reduce((t, i) => t + priceIt(i), 0));   // сбыт тёплого краденого
     for (const o of own) { const it = detach(o.u); const p = firstFit(c.bagGrid, it); Object.assign(it, p, {theirs: true}); c.bagGrid.items.push(it); }
@@ -7507,7 +7536,7 @@ function shopBuy(id) {
   }
   const def = ITEMS[id]; if (!def || !def.shop) return false;
   if (G.coins < def.price) { toast('Не хватает монет.'); return false; }
-  if (def.tool) { G.tools = G.tools || {}; G.tools[def.tool] = true; G.coins -= def.price; G.log.spent += def.price; sndCoin(); toast({key: 'Гордей: Крышку поддевай с ушка, не со шва. Пружина рвётся у сердечника, зубец выбивают на большом колесе, балансир ржавеет первым. Ключ теперь твой, механизмы проверяй им.', mirror: 'Гордей: Зеркальце помнит одно лицо в день, больше не проси. Смотри в рот, не в глаза.', bow: 'Гордей: Самострел заряжен. Держи крючок, пока не щёлкнет. И помни: в невиновного второй раз не простят.'}[def.tool], 5200); fillDrawer(); return true; }
+  if (def.tool) { G.tools = G.tools || {}; G.tools[def.tool] = true; G.coins -= def.price; G.log.spent += def.price; sndCoin(); toast({key: 'Гордей: Крышку поддевай с ушка, не со шва. Пружина рвётся у сердечника, зубец выбивают на большом колесе, балансир ржавеет первым. Ключ теперь твой, механизмы проверяй им.', mirror: 'Гордей: Зеркальце помнит одно лицо в день, больше не проси. Смотри в рот, не в глаза.', bow: 'Гордей: Самострел заряжен. Держи крючок, пока не щёлкнет. И помни: в невиновного второй раз не простят.', bench2: 'Гордей: Второй верстак привезут к лавке. Две работы за ночь, только сырья запаси.', cube: 'Гордей: Куб медный, не роняй. Огонь держи ровный, а то вместо наливки получишь уксус.', forge: 'Гордей: Горн поставят в углу у задней двери. Что будешь на нём лить, я не спрашиваю. И ты не говори.'}[def.tool] || 'Гордей: Бери, пользуйся.', 5200); fillDrawer(); return true; }
   if (!canStore(id)) { toast('Некуда поставить: склад и лоток полны.'); return false; }
   G.coins -= def.price; G.log.spent += def.price;
   const where = autoStore(mkItem(id)); if (def.box) ach('gordey');
@@ -7780,7 +7809,8 @@ const MARKET = {
   teni: {stalls: [
     {who: 'Скупщица в капюшоне', d: 'вещи без хозяев, тёплые', pool: ['watch', 'dagger', 'oldcoins', 'compass', 'tobacco', 'lockpick', 'pearl', 'silverscrap', 'musicbox', 'spyglass'], n: 4, mul: [0.45, 0.6], hot: true},
     {who: 'Человек без лица', d: 'то, о чём не спрашивают', pool: ['lockpick', 'wire', 'potion', 'mandrake'], n: 2, mul: [0.6, 0.8], hot: true},
-    {who: 'Старый скупщик', d: 'учит своих видеть чужое на вещах', tools: ['teye'], n: 1}]}
+    {who: 'Старый скупщик', d: 'учит своих видеть чужое на вещах', tools: ['teye'], n: 1},
+    {who: 'Причал контрабандистов', d: 'ром и порох прямо с лодок, на четверть дешевле, только своим', pool: ['rum', 'rum', 'powder', 'dope', 'poppy'], n: 2, mul: [0.75, 0.75], need: 30}]}
 };
 const RUMORS = [['food', 'Завтра на мосту будут спрашивать еду: баржа с хлебом села на мель.'], ['med', 'Говорят, в Подмостье опять кашляют. Завтра пойдут за снадобьями.'],
   ['arcane', 'В Подмостье снова слышали воду под мостом. Завтра пойдут за оберегами.'], ['relic', 'На Холм приехал собиратель старины. Завтра его слуги пойдут по лавкам.'],
@@ -7792,6 +7822,7 @@ function marketState(id) {
   const tcut = (id === 'teni' && perkLive('teni', 60) ? 0.9 : 1) * (origin('smug') ? 0.85 : 1);
   for (const S0 of MARKET[id].stalls) {
     const offers = [];
+    if (S0.need != null && (G.rep.teni || 0) < S0.need) { st.stalls.push({who: S0.who, d: S0.d, offers: [], shut: 'Лодочники тебя не знают. Пустят, когда Тени будут к тебе от ' + S0.need + ', сейчас ' + (G.rep.teni || 0) + '.'}); continue; }
     if (S0.tools) { for (const tid of S0.tools) if (!(G.tools && G.tools[ITEMS[tid].tool])) offers.push({id: tid, q: 1, price: ITEMS[tid].price}); if (!offers.length) continue; }
     else if (S0.lot) { const lid = S0.lot[Math.floor(r() * S0.lot.length)], q = 3 + Math.floor(r() * 2); offers.push({id: lid, q, lot: true, price: Math.max(1, Math.round(ITEMS[lid].price * q * 0.75 * tcut * (1 - 0.05 * sk('friends'))))}); }
     else { const pool = S0.pool.slice(); for (let k = 0; k < S0.n && pool.length; k++) { const id2 = pool.splice(Math.floor(r() * pool.length), 1)[0]; if (offers.some(o => o.id === id2)) continue; offers.push({id: id2, q: 1 + Math.floor(r() * 2), price: Math.max(1, Math.round(ITEMS[id2].price * (S0.mul[0] + r() * (S0.mul[1] - S0.mul[0])) * tcut * (1 - 0.05 * sk('friends'))))}); } }
@@ -7828,11 +7859,14 @@ function benchWork(rid) {
   const night = G.phase === 'night', N = G.night;
   if (night ? !(N && N.at === 'shop' && N.inside) : !(G.phase === 'day' || G.phase === 'evening')) { toast('Верстак стоит в лавке.'); return false; }
   if (!night && G.cust) { toast('У окна человек. Сначала отпусти или обслужи.'); return false; }
-  if (night && G.bench) { toast('На верстаке уже работа до утра.'); return false; }
+  const two = G.tools && G.tools.bench2;
+  if (night && G.bench && (!two || G.benchB)) { toast(two ? 'Оба верстака заняты до утра.' : 'На верстаке уже работа до утра.'); return false; }
+  if (R.req && !(G.tools && G.tools[R.req])) { toast('Для этого нужен ' + BENCH_REQ[R.req] + '. Его делает Гордей.'); return false; }
   const stock = shopStock(); if (!haveFor(R.need, stock)) { toast('Не хватает сырья.'); return false; }
   takeFor(R.need, stock);
-  if (night) { G.bench = {id: rid}; toast(R.name + ': работа поставлена, к утру будет готово.'); tone([180, 240], 0.3, 0.05, 'square'); return 'bench'; }
-  let tray = 0; for (let k = 0; k < R.out[1]; k++) { const it = mkItem(R.out[0]), w = autoStore(it); if (w === 'tray') tray++; if (!w) { G.tray.push(it); tray++; } }
+  if (R.ev) crime(R.ev);
+  if (night) { if (G.bench) G.benchB = {id: rid}; else G.bench = {id: rid}; toast(R.name + ': работа поставлена, к утру будет готово.'); tone([180, 240], 0.3, 0.05, 'square'); return 'bench'; }
+  let tray = 0; for (let k = 0; k < R.out[1]; k++) { const it = mkCraft(R), w = autoStore(it); if (w === 'tray') tray++; if (!w) { G.tray.push(it); tray++; } }
   G.clock = Math.min(20 * 60, G.clock + 60 - 15 * sk('hands'));
   toast(R.name + ': готово, ' + R.out[1] + ' шт. Ушло ' + (60 - 15 * sk('hands')) + ' мин.' + (tray ? ' В лотке: ' + tray + '.' : ''), 2600); tone([180, 240, 320], 0.3, 0.05, 'square');
   if (G.phase === 'day' && G.clock >= 19 * 60 + 30 && !G.cust) { G.queue = []; toEvening(); }
@@ -7849,16 +7883,17 @@ function stoveWork(rid) {
 // во сне: работа верстака ложится на склад лавки, горшок с печи в погреб
 function finishCrafts() {
   const made = [];
-  if (G.bench) { const R = RECIPES[G.bench.id]; G.st = G.st || {}; G.st.craft = (G.st.craft || 0) + R.out[1]; let tray = 0; for (let k = 0; k < R.out[1]; k++) { const it = mkItem(R.out[0]); const w = autoStore(it); if (w === 'tray') tray++; if (!w) G.tray.push(it); } made.push('верстак: ' + R.name.toLowerCase() + ', ' + R.out[1] + ' шт.' + (tray ? ' (в лотке ' + tray + ')' : '')); G.bench = null; }
+  for (const BB of [G.bench, G.benchB]) if (BB && RECIPES[BB.id]) { const R = RECIPES[BB.id]; G.st = G.st || {}; G.st.craft = (G.st.craft || 0) + R.out[1]; let tray = 0; for (let k = 0; k < R.out[1]; k++) { const it = mkCraft(R); const w = autoStore(it); if (w === 'tray') tray++; if (!w) G.tray.push(it); } made.push('верстак: ' + R.name.toLowerCase() + ', ' + R.out[1] + ' шт.' + (tray ? ' (в лотке ' + tray + ')' : '')); }
+  G.bench = null; G.benchB = null;
   const h = homeState();
   if (h.cook) { const R = STOVE[h.cook]; for (let k = 0; k < R.out[1]; k++) { const it = mkItem(R.out[0]); const p = firstFit(h.cellar, it); if (p) { Object.assign(it, p); h.cellar.items.push(it); } else if (!autoStore(it)) G.tray.push(it); } made.push('печь: ' + R.name.toLowerCase() + ', ' + R.out[1] + ' шт.'); h.cook = null; }
   G.made = made;
   guildDeliver();
 }
 function recipeRow(key, R, stock, btn) {
-  const ok = haveFor(R.need, stock);
+  const ok = haveFor(R.need, stock) && !(R.req && !(G.tools && G.tools[R.req]));
   const need = Object.keys(R.need).map(id => { const have = stock.filter(i => i.id === id).length; return '<span' + (have >= R.need[id] ? '' : ' class="late"') + '>' + ITEMS[id].name.toLowerCase() + ' ' + have + '/' + R.need[id] + '</span>'; }).join(', ');
-  return '<div class="sh"><span class="ic" data-ic="' + R.out[0] + '"></span><span class="tx"><b>' + R.name + '</b>' + (R.side && R.side !== 'честно' ? ' <span class="late">' + R.side + '</span>' : '') + '<br><span class="dim">' + need + '. Выйдет: ' + ITEMS[R.out[0]].name.toLowerCase() + ', ' + R.out[1] + ' шт.</span></span>' + btn(key, ok) + '</div>';
+  return '<div class="sh"><span class="ic" data-ic="' + R.out[0] + '"></span><span class="tx"><b>' + R.name + '</b>' + (R.side && R.side !== 'честно' ? ' <span class="late">' + R.side + '</span>' : '') + '<br><span class="dim">' + (R.req ? '<span' + (G.tools && G.tools[R.req] ? '' : ' class="late"') + '>' + BENCH_REQ[R.req] + '</span>' + (Object.keys(R.need).length ? ', ' : '') : '') + (Object.keys(R.need).length ? '' : 'сырья не нужно, только огонь') + need + '. Выйдет: ' + ITEMS[R.out[0]].name.toLowerCase() + ', ' + R.out[1] + ' шт.</span></span>' + btn(key, ok) + '</div>';
 }
 function sceneMode() {
   if (G.phase !== 'night' || !G.night) return 'shop';
@@ -8297,6 +8332,7 @@ function fillDrawer() {
       ['sack', 'crate', 'chest'].map(id => '<div class="sh"><span class="ic" data-ic="' + id + '"></span><span class="tx"><b>' + ITEMS[id].name + '</b><br><span class="dim">снаружи ' + ITEMS[id].w + 'x' + ITEMS[id].h + ', внутри ' + ITEMS[id].box.w + 'x' + ITEMS[id].box.h + (ITEMS[id].box.hidden ? ', стража не найдёт' : '') + '</span></span><button class="px" data-buy="' + id + '"' + (G.coins < ITEMS[id].price ? ' disabled' : '') + '>' + ITEMS[id].price + '</button></div>').join('') +
       '<div class="sh"><span class="ic"></span><span class="tx"><b>Вязанка дров</b><br><span class="dim">для печи дома, сейчас ' + homeState().wood + ' шт.</span></span><button class="px" data-buy="wood"' + (G.coins < 4 ? ' disabled' : '') + '>4</button></div>' +
       (G.flags.vitr && G.day >= 3 ? '<p class="dim" style="margin:.5rem 0 .2rem">Для витрины: вывеска зовёт оптовика своего разряда, чёрная лампа зовёт воров. Работают, если стоят на витрине, когда открываешь ставни.</p>' + ['sgnfood', 'sgnmed', 'sgnmetal', 'sgnlux', 'blacklamp'].map(id => '<div class="sh"><span class="ic" data-ic="' + id + '"></span><span class="tx"><b>' + ITEMS[id].name + '</b><br><span class="dim">' + ITEMS[id].d + '</span></span><button class="px" data-buy="' + id + '"' + (G.coins < ITEMS[id].price ? ' disabled' : '') + '>' + ITEMS[id].price + '</button></div>').join('') : '') +
+      (G.day >= 2 ? '<p class="dim" style="margin:.5rem 0 .2rem">Для верстака:</p>' + ['tbench2', 'tcube', 'tforge'].filter(id => !(G.tools && G.tools[ITEMS[id].tool])).map(id => '<div class="sh"><span class="ic" data-ic="' + id + '"></span><span class="tx"><b>' + ITEMS[id].name + '</b><br><span class="dim">' + ITEMS[id].d + '</span></span><button class="px" data-buy="' + id + '"' + (G.coins < ITEMS[id].price ? ' disabled' : '') + '>' + ITEMS[id].price + '</button></div>').join('') : '') +
       (G.day >= 6 ? ['tmirror', 'tbow'].filter(id => !(G.tools && G.tools[ITEMS[id].tool])).map(id => '<div class="sh"><span class="ic" data-ic="' + id + '"></span><span class="tx"><b>' + ITEMS[id].name + '</b><br><span class="dim">' + ITEMS[id].d + '</span></span><button class="px" data-buy="' + id + '"' + (G.coins < ITEMS[id].price ? ' disabled' : '') + '>' + ITEMS[id].price + '</button></div>').join('') : '') +
       (!(G.tools && G.tools.key) ? '<div class="sh"><span class="ic" data-ic="tkey"></span><span class="tx"><b>Часовой ключ и урок</b><br><span class="dim">Гордей научит открывать механизмы и видеть поломку внутри</span></span><button class="px" data-buy="tkey"' + (G.coins < ITEMS.tkey.price ? ' disabled' : '') + '>' + ITEMS.tkey.price + '</button></div>' : '') +
       (sh ? '<div class="sh"><span class="ic"></span><span class="tx"><b>' + sh.name + '</b><br><span class="dim">' + shelfText(G.shelves || 0) + '</span></span><button class="px" data-buy="shelf"' + (G.coins < sh.price ? ' disabled' : '') + '>' + sh.price + '</button></div>' : '') +
@@ -8420,7 +8456,7 @@ function fillDrawer() {
         '<p>Здесь не называют имён и не спрашивают, откуда вещь. Купленное тут тёплое: Стража такие вещи ищет.</p>') +
       '<div class="btnRow inl stalls">' + st.stalls.map((S0, si) => '<button class="px' + (si === stallSel(id) ? ' on' : '') + '" data-st="' + si + '">' + S0.who + '</button>').join('') + '</div>' +
       '<div class="shop" id="mkList">' + st.stalls.map((S0, si) => si !== stallSel(id) ? '' : '<div class="ghead"><h3>' + S0.who + '</h3><span>' + S0.d + '</span></div>' +
-        (S0.offers.some(o => o.q > 0) ? S0.offers.map((o, oi) => o.q > 0 ? '<div class="sh"><span class="ic" data-ic="' + o.id + '"></span><span class="tx"><b>' + ITEMS[o.id].name + (o.lot ? ', ' + o.q + ' шт.' : '') + '</b><br><span class="dim">' + (ITEMS[o.id].tool ? ({stone: 'проверяет серебро, повесишь в лавке', vial: 'проверяет напитки, повесишь в лавке', eye: 'урок: следы чужого хозяина на вещах, только при Тенях от +15'}[ITEMS[o.id].tool]) : o.lot ? 'по мосту ' + ITEMS[o.id].price * o.q : 'по мосту ' + ITEMS[o.id].price + (o.q > 1 ? ', есть ' + o.q : '')) + '</span></span><button class="px" data-mb="' + si + ':' + oi + '"' + (G.coins < o.price ? ' disabled' : '') + '>' + o.price + '</button></div>' : '').join('') : '<p class="dim">Всё раскупили.</p>')).join('') + '</div>' +
+        (S0.offers.some(o => o.q > 0) ? S0.offers.map((o, oi) => o.q > 0 ? '<div class="sh"><span class="ic" data-ic="' + o.id + '"></span><span class="tx"><b>' + ITEMS[o.id].name + (o.lot ? ', ' + o.q + ' шт.' : '') + '</b><br><span class="dim">' + (ITEMS[o.id].tool ? ({stone: 'проверяет серебро, повесишь в лавке', vial: 'проверяет напитки, повесишь в лавке', eye: 'урок: следы чужого хозяина на вещах, только при Тенях от +15'}[ITEMS[o.id].tool]) : o.lot ? 'по мосту ' + ITEMS[o.id].price * o.q : 'по мосту ' + ITEMS[o.id].price + (o.q > 1 ? ', есть ' + o.q : '')) + '</span></span><button class="px" data-mb="' + si + ':' + oi + '"' + (G.coins < o.price ? ' disabled' : '') + '>' + o.price + '</button></div>' : '').join('') : '<p class="dim">' + (S0.shut || 'Всё раскупили.') + '</p>')).join('') + '</div>' +
       carryHtml() + '<p class="dim">Купленное ляжет в сумку или карман. Не влезает - не купишь. ' + (LAY.pc ? 'Клик по товару на прилавке тоже покупает, стрелки по краям ведут к соседям.' : 'Нажми на товар на прилавке, чтобы купить, стрелки по краям ведут к соседям.') + '</p>' +
       '<div class="btnRow"><button class="px on" id="bOutM">Уйти<kbd>Backspace</kbd></button></div>';
     b.querySelectorAll('[data-ic]').forEach(e => e.appendChild(scaled(itemArt(e.dataset.ic, 0), 2)));
@@ -8429,9 +8465,9 @@ function fillDrawer() {
     fillCarry(kk); $('bOutM').onclick = () => act('out');
   } else if (k === 'bench') {
     const night = G.phase === 'night', stock = shopStock();
-    b.innerHTML = '<h3>Верстак</h3><p class="dim">' + (night ? 'Ночью работу ставят и уходят: к утру готовое ляжет на склад. Одна работа за ночь.' : 'Днём работа отнимает час, пока ты у верстака, к окну никто не подходит.') + ' Сырьё берётся со склада, из хранилищ и лотка.</p>' +
-      (night && G.bench ? '<p>На верстаке до утра: <b>' + RECIPES[G.bench.id].name + '</b>.</p>' : '') +
-      '<div class="shop">' + Object.keys(RECIPES).map(key => recipeRow(key, RECIPES[key], stock, (k2, ok) => '<button class="px" data-work="' + k2 + '"' + (ok && !(night && G.bench) ? '' : ' disabled') + '>' + (night ? 'На ночь' : '1 час') + '</button>')).join('') + '</div>' +
+    b.innerHTML = '<h3>Верстак</h3><p class="dim">' + (night ? 'Ночью работу ставят и уходят: к утру готовое ляжет на склад. ' + (G.tools && G.tools.bench2 ? 'Два верстака: две работы за ночь.' : 'Одна работа за ночь.') + '' : 'Днём работа отнимает час, пока ты у верстака, к окну никто не подходит.') + ' Сырьё берётся со склада, из хранилищ и лотка.</p>' +
+      (night && G.bench ? '<p>На верстаке до утра: <b>' + RECIPES[G.bench.id].name + '</b>' + (G.benchB ? ' и <b>' + RECIPES[G.benchB.id].name + '</b>' : '') + '.</p>' : '') +
+      '<div class="shop">' + Object.keys(RECIPES).map((k, i) => [k, i, haveFor(RECIPES[k].need, stock) && !(RECIPES[k].req && !(G.tools && G.tools[RECIPES[k].req])) ? 0 : 1]).sort((a, b) => a[2] - b[2] || a[1] - b[1]).map(([key]) => recipeRow(key, RECIPES[key], stock, (k2, ok) => '<button class="px" data-work="' + k2 + '"' + (ok && !(night && G.bench && (!(G.tools && G.tools.bench2) || G.benchB)) ? '' : ' disabled') + '>' + (night ? 'На ночь' : '1 час') + '</button>')).join('') + '</div>' +
       '<p class="dim">Серое и незаконное продаётся дороже, но Стража за такое спрашивает. Больше рецептов принесут Гордей, фракции и ряд Теней.</p>' +
       '<div class="btnRow"><button class="px on" id="bBenchX">Отойти от верстака<kbd>Esc</kbd></button></div>';
     b.querySelectorAll('[data-ic]').forEach(e => e.appendChild(scaled(itemArt(e.dataset.ic, 0), 2)));
