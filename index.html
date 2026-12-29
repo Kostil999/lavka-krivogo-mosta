@@ -4848,7 +4848,7 @@ function loadSave() {
 const PERKS = {
   podmoste: [[30, 'Лишний покупатель в день, в репликах советы, что нынче спрашивают', 0], [60, 'Продавцы Подмостья уступают 10%', 0], [-30, 'На покупателя меньше, ночью воруют чаще', 0]],
   holm: [[30, 'Бюджеты покупателей с Холма +25%', 0], [60, 'Раз в три дня Холм присылает подарок', 0], [-30, 'Покупатели с Холма заходят реже, жалобы в Стражу', 0]],
-  strazha: [[30, 'Обходы реже, накануне приходит предупреждение', 9], [60, 'Стражники-покупатели не смотрят прилавок', 9], [-30, 'Слежка: обходы чаще', 9]],
+  strazha: [[30, 'Обходы реже, утром приходит предупреждение, без опасных сделок улики тают', 0], [60, 'Стражники-покупатели не смотрят прилавок', 0], [-30, 'Слежка: обходы чаще', 0]],
   teni: [[30, 'Продавцы из Теней заходят чаще', 0], [60, 'Ряд Теней на ярмарке дешевле на 10%', 0], [-30, 'Ночью воруют больше', 0]],
   volnye: [[30, 'Продавцы Вольных уступают 10%', 0], [60, 'Раз в три дня Вольные приносят трофей', 0], [-30, 'Сочувствующие Вольным заходят реже', 0]]
 };
@@ -4903,6 +4903,7 @@ function makeQueue(day) {
     for (let k = 0; k < na; k++) { const c = townsfolkRec(Math.floor(r() * 1e6) + 3000); makeAppr(c, r); q.splice(1 + Math.floor(r() * Math.max(1, q.length - 1)), 0, c); } }
   addRegulars(day, q, r);
   addThiefAndBulk(day, q, r);
+  addInspector(day, q, r);
   if (day === 1) q.unshift(Object.assign({}, TUT.ryapa), Object.assign({}, TUT.savva), Object.assign({}, TUT.drunk));
   return q;
 }
@@ -6515,6 +6516,7 @@ function perform(type, d) {
     case 'cat': return feedCat();
     case 'haggle': return haggle(d);
     case 'blackmail': return blackmail();
+    case 'bribe': return bribe();
     case 'lupa': return lupaOpen(d);
     case 'lupaclose': return lupaClose();
     case 'lzone': return lupaZone(d);
@@ -6620,6 +6622,7 @@ function ringBell() {
   if (G.cust.perk) toast(G.cust.perk, 2200);
   if (G.cust.kind === 'appr' && !G.lessons.appr && !sandbox) setTimeout(() => { if (!L.id && G.cust && G.cust.kind === 'appr') startLesson('appr'); }, 700);
   if (hagOpen() && !G.lessons.haggle && G.lessons.day2 && !sandbox) setTimeout(() => { if (!L.id && hagOpen()) startLesson('haggle'); }, 900);
+  if (G.cust.kind === 'insp' && !G.lessons.insp && !sandbox) setTimeout(() => { if (!L.id && G.cust && G.cust.kind === 'insp') startLesson('insp'); }, 700);
   if (G.cust.thief && !G.lessons.thief && !sandbox) setTimeout(() => { if (!L.id && G.cust && G.cust.thief) startLesson('thief'); }, 700);
   if (G.cust.barter && !G.lessons.barter && !sandbox) setTimeout(() => { if (!L.id && G.cust && G.cust.barter) startLesson('barter'); }, 700);
   if (G.cust.kind === 'sell') {   // продавец выкладывает товар на прилавок, если там есть место; своё с прилавка уходит на склад
@@ -6657,6 +6660,7 @@ function sackName(id) { return id === 'sack' ? 'мешка' : id === 'chest' ? '
 function placeItem(d) {
   const u = uOf(d), f = findAny(u);
   if (!f || f.where === 'counter') return false;
+  if (G.cust && (G.cust.kind === 'insp' || G.cust.kind === 'officer')) { toast('При страже вещи не перекладывают. Прятать надо заранее.'); return false; }
   if (G.phase !== 'day') { toast('Лавка закрыта.'); return false; }
   if (f.it.theirs) { toast('Это его вещи, не твои.'); return false; }
   if (G.cust && G.cust.kind === 'sell' && !f.it.offer && (f.it.box || !CATS[ITEMS[f.it.id].cat])) { toast('Это он в обмен не возьмёт.'); return false; }
@@ -6674,6 +6678,7 @@ function placeItem(d) {
 function moveItem(d) {
   const f = findAny(d.u), gr = gridById(d.g);
   if (!f || !gr) return false;
+  if (G.cust && (G.cust.kind === 'insp' || G.cust.kind === 'officer')) { toast('При страже вещи не перекладывают. Прятать надо заранее.'); return false; }
   if ((d.g === 'vitr' || f.g === 'vitr') && d.g !== f.g && G.shut > 0.5) { toast('Витрину переставляют, пока ставни закрыты.'); return false; }
   if (d.g === 'vitr') {   // на полку вещь ложится сама; высокое и длинное не встанет
     const D = ITEMS[f.it.id]; let r = d.r || 0; if ((r ? D.w : D.h) > 1) r = r ? 0 : 1;
@@ -6734,6 +6739,8 @@ function dealInfo() {
   const c = G.cust;
   if (!c) return {ok: false, label: 'Продать'};
   if (c.kind === 'appr') return {ok: true, label: 'Назвать цену', sum: Math.round(+c.guess || 0)};
+  if (c.kind === 'insp') return {ok: true, label: 'Пусть ищет', sum: 0};
+  if (c.kind === 'officer') return {ok: true, label: 'Выслушать', sum: 0};
   if (c.kind === 'sell') {
     const sel = G.counter.items.some(i => i.offer), offers = offersForDeal(), price = offers.reduce((s, i) => s + i.offer, 0);
     const own = G.counter.items.filter(i => !i.offer), val = own.reduce((s, i) => s + barterVal(i), 0);
@@ -6755,7 +6762,7 @@ function dealInfo() {
 }
 /* ---------- торг одной попыткой (требования 3.5, этап 7) ---------- */
 const HAG_P = [0.1, 0.25, 0.5], HAG_BASE = {0.1: 0.85, 0.25: 0.6, 0.5: 0.3};
-function hagOpen() { const c = G.cust; return !!(c && G.day >= 4 && !trait('nohag') && !c.tut && !c.barter && c.kind !== 'appr' && c.hag == null && G.phase === 'day'); }
+function hagOpen() { const c = G.cust; return !!(c && G.day >= 4 && !trait('nohag') && !c.tut && !c.barter && c.kind !== 'appr' && c.kind !== 'insp' && c.kind !== 'officer' && c.hag == null && G.phase === 'day'); }
 function hagChance(p) { const c = G.cust; const r = (G.rep[c.faction] || 0); return Math.max(0.05, Math.min(0.95, HAG_BASE[p] + r / 200 + 0.03 * sk('tongue'))); }
 function hagWord(ch) { return ch >= 0.75 ? 'согласится скорее всего' : ch >= 0.5 ? 'может согласиться' : ch >= 0.3 ? 'рискованно' : 'почти наверняка откажет'; }
 function hagBase() { const c = G.cust; if (c.kind === 'sell') return offersForDeal().reduce((t, i) => t + i.offer, 0); return G.counter.items.filter(i => !i.offer).reduce((t, it) => t + priceIt(it), 0); }
@@ -6799,6 +6806,8 @@ function deal() {
   const c = G.cust, info = dealInfo();
   if (!c) return false;
   if (c.kind === 'appr') return appraise();
+  if (c.kind === 'insp') return inspect();
+  if (c.kind === 'officer') return officerVisit();
   if (!info.ok) { toast(info.why); return false; }
   if (c.kind === 'sell') {
     const offers = offersForDeal();
@@ -6807,13 +6816,14 @@ function deal() {
     for (const o of offers) { const it = detach(o.u); delete it.offer; it.r = 0; if (autoStore(it) === 'tray') tray++; }
     for (const o of info.own) { const it = detach(o.u); const p = firstFit(c.bagGrid, it); Object.assign(it, p, {theirs: true}); c.bagGrid.items.push(it); }
     if (info.own.length) addRep(c.faction, 1);
-    if (c.thief) { addRep('teni', 1); G.st = G.st || {}; G.st.fence = (G.st.fence || 0) + 1; }
+    if (c.thief) { addRep('teni', 1); G.st = G.st || {}; G.st.fence = (G.st.fence || 0) + 1; crime(Math.max(info.sum, offers.reduce((t, o) => t + ITEMS[o.id].price, 0) / 3)); }
     G.heat = heatNow();
     toast((info.own.length ? 'Обмен' + (info.sum ? ', доплата ' + info.sum : ' без доплаты') : 'Куплено на ' + info.sum) + '.' + (tray ? ' Не влезло, лежит в лотке: ' + tray + '.' : ''));
   } else {
     if (c.faction === 'strazha' && guardCheck(c)) return 'caught';
     if (buyerLoupe(c)) return 'caught';
     const own = G.counter.items.filter(i => !i.offer);
+    crime(own.filter(i => i.stolen && (i.heat || 0) > 0).reduce((t, i) => t + priceIt(i), 0));   // сбыт тёплого краденого
     for (const o of own) { const it = detach(o.u); const p = firstFit(c.bagGrid, it); Object.assign(it, p, {theirs: true}); c.bagGrid.items.push(it); }
     const tip = Math.round(info.sum * 0.03 * sk('tongue')) + Math.round(info.sum * (dif().inc - 1)); G.coins += info.sum + tip; G.log.earned += info.sum + tip; G.log.sold += own.length; G.st = G.st || {}; G.st.sold = (G.st.sold || 0) + own.length; if (!c.hag) G.st.honest = (G.st.honest || 0) + 1; G.st.earned = (G.st.earned || 0) + info.sum + tip; G.st.cats = [...new Set([...(G.st.cats || []), ...own.map(i => ITEMS[i.id].cat)])]; if (tip) setTimeout(() => toast('Сверху за разговор: +' + tip + '.'), 500);
     addRep(c.faction, 1);
@@ -6826,6 +6836,7 @@ function deal() {
 }
 // стражник у окна смотрит, что ему продают: краденое замечает с шансом, равным жару (требования 3.7)
 function guardCheck(c) {
+  if (perk('strazha', 60)) return false;
   const hot = G.counter.items.filter(i => !i.offer && i.stolen && (i.heat || 0) > 0), seen = hot.filter(i => Math.random() * 100 < i.heat);
   if (!seen.length) return false;
   const fine = seen.reduce((s, i) => s + ITEMS[i.id].price, 0), paid = Math.min(G.coins, fine);
@@ -6834,6 +6845,74 @@ function guardCheck(c) {
   toast('Стражник узнал краденое: ' + seen.map(i => ITEMS[i.id].name.toLowerCase()).join(', ') + '. Изъято, штраф ' + paid + (paid < fine ? ' (больше нет)' : '') + '. Стража минус 5.', 4200);
   clearCounterFor(c); leave('Это с кражи на Медной улице. Забираю. И ты мне ещё должен.');
   return true;
+}
+/* ---------- обход Стражи, взятка, улики, офицер (этап 9, требования 3.7 и 1.7) ---------- */
+// улики копятся от опасных сделок дня (G.crime): краденое, взятки, шантаж. На пороге 95 приходит офицер
+const EVID_MAX = 95;
+function crime(v) { G.crime = (G.crime || 0) + Math.max(0, Math.round(v)); }
+function evidGain(v) { return v <= 0 ? 0 : v < 50 ? 2 : v < 150 ? 5 : v < 300 ? 9 : v < 600 ? 15 : 25; }
+function evidNight() {   // зовётся ночью перед новым днём
+  const v = G.crime || 0, g = evidGain(v);
+  G.evid = Math.min(EVID_MAX, Math.max(0, (G.evid || 0) + g - (!v && perk('strazha', 30) ? 3 : 0))); G.case = (G.case || 0) + v; G.crime = 0;
+  if (g) G.lost.push('Стража копит на тебя улики: плюс ' + g + ', всего ' + G.evid + ' из ' + EVID_MAX);
+  G.officer = G.evid >= EVID_MAX;
+  // обход: с 4-го дня, при Страже от +30 реже и с предупреждением, при -30 чаще
+  const nd = G.day + 1, r = rng(G.seed + nd * 4271);
+  const p = nd < 4 ? 0 : perk('strazha', 30) ? 0.1 : perk('strazha', -30) ? 0.45 : 0.2;
+  G.insp = !G.officer && r() < p;
+  G.inspWarn = G.insp && (perk('strazha', 30) || perk('teni', 60)) ? (perk('strazha', 30) ? 'Знакомый стражник шепнул: сегодня обход лавок у моста. Убери краденое в ящик с двойным дном.' : 'Человек из Теней оставил метку на двери: сегодня обход. Прячь тёплое.') : '';
+}
+function strazhaRec(seed) { let c = null; for (let k = 0; k < 400 && !c; k++) { const x = townsfolkRec(seed + k * 13); if (x.faction === 'strazha') c = x; } return c || townsfolkRec(seed); }
+const INSP_LINES = ['Обход Стражи. Открывай склад, смотреть буду.', 'Капитан велел проверить лавки у моста. Показывай, что держишь.', 'Проверка. Встань в сторону и не мешай.'];
+const INSP_MUDDY = ['Жалованье третий месяц не платят. Ну, показывай, что там у тебя.', 'Служба собачья, денег нет. Проверка, лавочник.'];
+function addInspector(day, q, r) {
+  if (G.officer) { const c = strazhaRec(Math.floor(r() * 1e6) + 5100); c.kind = 'officer'; c.name = 'Офицер Стражи'; c.line = 'Дело на тебя толстое. Будем решать сегодня.'; q.unshift(c); return; }
+  if (!G.insp) return;
+  const c = strazhaRec(Math.floor(r() * 1e6) + 5300); c.kind = 'insp'; c.muddy = r() < 0.4;
+  c.line = c.muddy ? INSP_MUDDY[Math.floor(r() * INSP_MUDDY.length)] : INSP_LINES[Math.floor(r() * INSP_LINES.length)];
+  q.splice(Math.min(q.length, 2 + Math.floor(r() * Math.max(1, q.length - 2))), 0, c);
+}
+function bribePrice() { return Math.max(30, Math.min(300, 40 + 4 * G.day - (G.rep.strazha || 0))); }
+function bribeChance(c) { return c.muddy ? 0.8 : 0.05; }
+function bribeWord(c) { const p = bribeChance(c); return p >= 0.7 ? 'возьмёт скорее всего' : p >= 0.3 ? 'может взять' : 'вряд ли возьмёт'; }
+// что найдёт обыск: склад, открытые хранилища, лоток, прилавок, витрина. Ящик с двойным дном не трогают
+function searchFind() {
+  const out = [], push = (it, where) => { if (it.theirs || it.offer) return; const contra = ITEMS[it.id] && ITEMS[it.id].contra;
+    if (contra || (it.stolen && (it.heat || 0) > 0 && (where === 'vitr' || Math.random() * 100 < it.heat))) out.push(it); };
+  for (const it of G.grids.main.items) { push(it, 'main'); if (it.box && !it.box.hidden) for (const x of it.box.items) push(x, 'box'); }
+  G.tray.forEach(it => push(it, 'tray')); G.counter.items.forEach(it => push(it, 'counter'));
+  if (G.flags.vitr) G.grids.vitr.items.forEach(it => push(it, 'vitr'));
+  return out;
+}
+function inspect() {
+  const c = G.cust; if (!c || c.kind !== 'insp') return false;
+  const found = searchFind();
+  if (!found.length) { addRep('strazha', 2); toast('Обыск ничего не нашёл. Стража плюс 2.', 3000); leave('Чисто. Работай.'); return 'insp'; }
+  const fine = found.reduce((s, i) => s + ITEMS[i.id].price, 0);
+  found.forEach(i => { const f = findAny(i.u); if (f) detach(i.u); else if (G.tray.includes(i)) G.tray.splice(G.tray.indexOf(i), 1); });
+  addRep('strazha', -5); G.st = G.st || {}; G.st.caught = (G.st.caught || 0) + 1; G.heat = heatNow(); G.evid = Math.min(EVID_MAX, (G.evid || 0) + 5);
+  if (G.coins < fine) { G.coins = 0; toast('Нашли: ' + found.map(i => ITEMS[i.id].name.toLowerCase()).join(', ') + '. Штраф ' + fine + ', платить нечем.', 4000); leave('Платить нечем? Тогда пойдёшь со мной.'); setTimeout(() => endGame('jail'), 1600); return 'insp'; }
+  G.coins -= fine; G.log.spent += fine;
+  toast('Нашли: ' + found.map(i => ITEMS[i.id].name.toLowerCase()).join(', ') + '. Изъято, штраф ' + fine + '. Стража минус 5, улики плюс 5.', 4200);
+  leave('Это изымаю. Штраф заплачен, но я тебя запомнил.'); return 'insp';
+}
+function bribe() {
+  const c = G.cust; if (!c || c.kind !== 'insp') return false;
+  const p = bribePrice(); if (G.coins < p) { toast('На взятку не хватает монет: нужно ' + p + '.'); return false; }
+  if (Math.random() < bribeChance(c)) { G.coins -= p; G.log.spent += p; crime(p); toast('Взятку ' + p + ' взяли, склад не открывали. Взятка тоже пойдёт в улики.', 3600); leave('Ничего тут нет. И меня тут не было.'); return 'bribe'; }
+  addRep('strazha', -8); G.evid = Math.min(EVID_MAX, (G.evid || 0) + 10);
+  toast('Взятку не взяли. Стража минус 8, улики плюс 10. Теперь обыщут всё.', 3400);
+  say('Взятку - мне? Это я запишу. А теперь показывай.', personOf(c), c.name, 0);
+  c.angry = true; return 'bribe';
+}
+function officerVisit() {
+  const c = G.cust; if (!c || c.kind !== 'officer') return false;
+  const cs = G.case || 0, fine = cs < 300 ? cs : Math.round(cs * 1.5);
+  G.officer = false; G.evid = 30; G.case = 0;
+  if (cs >= 1000 || G.coins < fine) { toast('Дело на ' + cs + '. Офицер уводит тебя с моста.', 4000); leave('Хватит. Пошли.'); setTimeout(() => endGame('jail'), 1600); return 'officer'; }
+  G.coins -= fine; G.log.spent += fine; addRep('strazha', cs < 300 ? -5 : -15);
+  toast('Дело на ' + cs + ' закрыто штрафом ' + fine + '. Улики сброшены до 30.', 4200);
+  leave(cs < 300 ? 'Плати и не попадайся больше.' : 'В последний раз отпускаю. В следующий - колодки.'); return 'officer';
 }
 function heatNow() { let m = 0; for (const [g, gr] of allGrids()) if (g !== 'cust') for (const it of gr.items) { if (it.stolen && !it.theirs && !it.offer) m = Math.max(m, it.heat || 0); } G.tray.forEach(it => { if (it.stolen) m = Math.max(m, it.heat || 0); }); return m; }
 /* ---------- лупа и подделки (этап 8, требования 3.6 и 3.32, лор 6.1) ---------- */
@@ -7027,7 +7106,7 @@ function accuse() {
 }
 // покупатели с лупой (лор 6.4): все стражники и часть Холма смотрят товар, подделку замечают с шансом по товару
 function buyerLoupe(c) {
-  const checks = c.faction === 'strazha' || (c.faction === 'holm' && hash(c.seed | 0, 3, 41) < 0.3); if (!checks) return false;
+  const checks = (c.faction === 'strazha' && !perk('strazha', 60)) || (c.faction === 'holm' && hash(c.seed | 0, 3, 41) < 0.3); if (!checks) return false;
   const fakes = G.counter.items.filter(i => !i.offer && i.chk && i.chk.f), seen = fakes.find(i => Math.random() < CHK[i.id].catch);
   if (!seen) return false;
   addRep(c.faction, -10); G.st = G.st || {}; G.st.fakeCaught = (G.st.fakeCaught || 0) + 1;
@@ -7036,6 +7115,7 @@ function buyerLoupe(c) {
 }
 function release() {
   const c = G.cust; if (!c) return false;
+  if (c.kind === 'insp' || c.kind === 'officer') { toast('Стражу так не выпроводишь.'); return false; }
   leave(c.tut ? c.bye : BYE.no[G.log.served % BYE.no.length]);
   return 'release';
 }
@@ -7364,7 +7444,7 @@ function marketBuy(d) {
   const n = o.lot ? o.q : 1, items = [];
   for (let k = 0; k < n; k++) { const it = mkItem(o.id); if (st.stalls[si].hot) it.hot = true; if (!carryPut(it)) { items.forEach(x => detach(x.u)); toast(N.bag ? 'Некуда положить: сумка и карманы полны.' : 'Карманы заняты, а сумки с собой нет.'); return false; } items.push(it); }
   G.coins -= o.price; G.log.spent += o.price; o.q -= n; sndCoin();
-  if (st.stalls[si].hot) { addRep('teni', 1); toast('Взял ' + ITEMS[o.id].name.toLowerCase() + '. Вещь тёплая, Стража такие ищет.', 2600); }
+  if (st.stalls[si].hot) { crime(o.price); addRep('teni', 1); toast('Взял ' + ITEMS[o.id].name.toLowerCase() + '. Вещь тёплая, Стража такие ищет.', 2600); }
   else toast('Куплено: ' + ITEMS[o.id].name.toLowerCase() + (n > 1 ? ', ' + n + ' шт.' : '') + '.');
   return 'buy';
 }
@@ -7533,6 +7613,7 @@ function sleep(kind) {
   const thief = (perkLive('podmoste', -30) ? 0.1 : 0) + (perkLive('teni', -30) ? 0.15 : 0);
   if (!trait('watch')) for (const it of G.tray.slice()) if (Math.random() < Math.min(0.95, ((G.wake === 'street' ? 0.6 : 0.35) + thief) * dif().loss)) { G.tray.splice(G.tray.indexOf(it), 1); G.stolen.push(ITEMS[it.id].name + ' из лотка'); }
   spoilTick(G.day + 1);
+  evidNight();
   for (const [g, gr] of allGrids()) if (g !== 'cust') for (const it of gr.items) if (it.stolen && it.heat) it.heat = Math.max(0, it.heat - 18);   // жар остывает за ночь
   G.tray.forEach(it => { if (it.stolen && it.heat) it.heat = Math.max(0, it.heat - 18); }); G.heat = heatNow();
   G.day++; G.phase = 'morning'; G.clock = 8 * 60; G.linesToday = [];
@@ -7605,9 +7686,19 @@ function renderCustomer() {
   const f = FACTIONS[c.faction];
   $('cName').textContent = c.name;
   $('cFac').textContent = f.name; $('cFac').style.color = f.css;
-  $('cType').textContent = c.kind === 'appr' ? 'ОЦЕНКА' : c.barter ? 'БАРТЕР' : c.kind === 'sell' ? 'ПРОДАЁТ' : 'ПОКУПАЕТ';
+  $('cType').textContent = c.kind === 'insp' ? 'ОБХОД' : c.kind === 'officer' ? 'ОФИЦЕР' : c.kind === 'appr' ? 'ОЦЕНКА' : c.barter ? 'БАРТЕР' : c.kind === 'sell' ? 'ПРОДАЁТ' : 'ПОКУПАЕТ';
   $('cType').classList.toggle('sell', c.kind === 'sell');
   $('cLine').textContent = c.line;
+  if (c.kind === 'insp' || c.kind === 'officer') {
+    $('cInfo').dataset.ap = '';
+    if (c.kind === 'insp') { const bp = bribePrice();
+      $('cInfo').innerHTML = '<span class="dim" style="width:100%">Обыщет склад, хранилища, лоток, прилавок и витрину. В ящик с двойным дном не заглянет. Краденое найдёт с шансом, равным жару, с витрины - всегда, запретное - всегда. Штраф в цену найденного.</span>' +
+        (c.angry ? '' : '<button class="px lpBtn" id="bBribe"' + (G.coins < bp ? ' disabled' : '') + '>Дать взятку ' + bp + '</button><span class="dim">' + bribeWord(c) + '</span>');
+    } else { const cs = G.case || 0, fine = cs < 300 ? cs : Math.round(cs * 1.5);
+      $('cInfo').innerHTML = '<span class="dim" style="width:100%">Улики дошли до порога. Дело на ' + cs + ': ' + (cs >= 1000 ? 'это колодки.' : 'штраф ' + fine + (G.coins < fine ? ', а столько у тебя нет: это колодки.' : '.')) + '</span>'; }
+    $('cBag').innerHTML = ''; $('sceneBag').innerHTML = '';
+    return;
+  }
   if (c.kind === 'appr') {
     if ($('aIn') && $('cInfo').dataset.ap === String(c.seed)) return;
     $('cInfo').dataset.ap = c.seed;
@@ -7669,7 +7760,7 @@ function renderTabs() {
   const rb = document.querySelector('#tabs [data-tab="rep"]'); if (rb) { let d = rb.querySelector('.fdots'); if (!d) { d = document.createElement('span'); d.className = 'fdots'; rb.appendChild(d); } d.innerHTML = FAC5.map(f => '<i class="' + mood(f) + '" title="' + FACTIONS[f].name + '"></i>').join(''); }
   document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', drawerKind === b.dataset.tab));
   let dock = '';
-  if (G.phase === 'day' && !drawerKind) dock = G.cust ? (G.cust.kind === 'appr' ? 'Посмотри на вещь и назови цену.' : G.cust.kind === 'buy' ? 'Открой склад и перетащи товар на прилавок.' : (G.cust.barter ? 'Меняла. Положи на прилавок свою вещь, какую он просит, и жми Обменять.' : 'Его товар на прилавке. Лишнее верни ему в мешок, нужное тащи на склад или жми Купить. Своё рядом положишь - пойдёт в обмен.')) : (G.tray.length ? 'В лотке ' + G.tray.length + ' вещ. Разложи по складу, ночью из лотка воруют.' : '');
+  if (G.phase === 'day' && !drawerKind) dock = G.cust ? (G.cust.kind === 'insp' ? 'Обход. При страже вещи не перекладывают: прятать надо было заранее.' : G.cust.kind === 'officer' ? 'Офицер пришёл по делу. Выслушай его.' : G.cust.kind === 'appr' ? 'Посмотри на вещь и назови цену.' : G.cust.kind === 'buy' ? 'Открой склад и перетащи товар на прилавок.' : (G.cust.barter ? 'Меняла. Положи на прилавок свою вещь, какую он просит, и жми Обменять.' : 'Его товар на прилавке. Лишнее верни ему в мешок, нужное тащи на склад или жми Купить. Своё рядом положишь - пойдёт в обмен.')) : (G.tray.length ? 'В лотке ' + G.tray.length + ' вещ. Разложи по складу, ночью из лотка воруют.' : '');
   $('dock').textContent = dock;
 }
 // торговля в сцене, как в оригинале: мешок посетителя за окном на подоконнике, прилавок на столешнице
@@ -7847,7 +7938,9 @@ function fillDrawer() {
         PERKS[f].map(p => '<div class="perk' + (perk(f, p[0]) && !p[2] ? (p[0] > 0 ? ' on' : ' bad') : '') + '"><b>' + (p[0] > 0 ? '+' : '') + p[0] + '</b><span>' + esc(p[1]) + (p[2] ? ' <i>(заработает на этапе ' + p[2] + ')</i>' : '') + '</span></div>').join('') +
         '<div class="dim" style="font-size:.85rem">' + (next ? 'Следующий порог: +' + next + '.' : 'Высший порог взят.') +
         (f !== 'teni' ? ' На -100 конец игры.' : '') + '</div></div>';
-    }).join('');
+    }).join('') + '<div class="repRow"><div class="top"><b style="color:var(--strazha)">Улики Стражи</b><span><span class="num" style="font-size:18px">' + (G.evid || 0) + '</span> из ' + EVID_MAX + '</span></div>' +
+      '<div class="bar"><i style="left:0;width:' + Math.min(100, (G.evid || 0) / EVID_MAX * 100) + '%;background:#9c2f2a"></i></div>' +
+      '<div class="dim" style="font-size:.85rem">Копятся от краденого, взяток и шантажа. На ' + EVID_MAX + ' приходит офицер: дело до 300 - штраф, больше - штраф в полтора раза, от 1000 - колодки. Сейчас дело на ' + ((G.case || 0) + (G.crime || 0)) + '.</div></div>';
   } else if (k === 'morning') {
     const news = NEWS[G.day] || [];
     const rd = Object.keys(G.repDay).filter(f => G.repDay[f]);
@@ -7862,6 +7955,7 @@ function fillDrawer() {
       (G.wake === 'cold' ? '<p style="color:#d9543f">Ночью ударил мороз, а печь не топлена. Продрог, встал поздно: откроешься в половине десятого, и покупателем меньше.</p>' : '') +
       ((G.made || []).length ? '<p>Готово к утру: ' + G.made.map(esc).join('; ') + '.</p>' : '') +
       ((G.lost || []).length ? '<p>' + G.lost.map(esc).join('. ').replace(/^./, c => c.toUpperCase()) + '.</p>' : '') +
+      (G.officer ? '<p style="color:#d9543f">Улики дошли до порога. Сегодня первым к окну придёт офицер Стражи.</p>' : G.inspWarn ? '<p style="color:#d9543f">' + esc(G.inspWarn) + '</p>' : '') +
       (G.wake === 'rested' ? '<p>Выспался дома: откроешься на полчаса раньше, и подойдёт лишний покупатель.</p>' : G.wake === 'street' ? '<p style="color:#d9543f">Рассвет застал тебя в дороге, уснул под чужим забором. Встал разбитым: сегодня на покупателя меньше, а лавка ночью стояла без пригляда.</p>' : '') +
       (G.gifts || []).map(t => '<p style="color:#8fc46a">' + esc(t) + '.</p>').join('') +
       (G.perkNews || []).map(x => '<p style="color:' + (x.up ? '#8fc46a' : '#d9543f') + '">' + esc(x.t) + '.</p>').join('') +
@@ -8250,7 +8344,7 @@ window.addEventListener('deviceorientation', e => {
 });
 $('bDeal').onclick = () => act('deal');
 $('bHag').onclick = () => act('hagmenu');
-$('cInfo').addEventListener('click', e => { if (e.target.closest('#bLupa')) act('lupa'); });
+$('cInfo').addEventListener('click', e => { if (e.target.closest('#bLupa')) act('lupa'); if (e.target.closest('#bBribe')) act('bribe'); });
 function hagMenu() {
   if (!hagOpen()) return false;
   const box = $('hagBox');
@@ -8487,6 +8581,7 @@ function afterLoad() {
   renderUI();
 }
 const ENDINGS = {
+  jail: ['Колодки', 'Стража закрыла дело. Лавку опечатали, товар описали, а тебя три дня держали в колодках у моста, и мимо шли те, кому ты вчера продавал. Филат Гривна вычеркнул тебя из книги, не дожидаясь срока.'],
   lost: ['Чужая вывеска', 'Филат Гривна закрыл книгу и не стал торговаться. Утром Мостовой приказ повесил на будку новый замок. Ставни скрипят уже для другого.'],
   owned: ['Лавка твоя', 'Тридцатый день кончился. Будка у Кривого моста записана на тебя, и аренду больше никто не просит. Что было дальше с мостом и с Наставником, ещё не решено.']
 };
@@ -8603,6 +8698,11 @@ const LESSONS = {
       {say: 'Вот пачка табака, мне её вчера всучили. Слева образец из справочника, справа она. Найди, что не так, нажми туда и жми Уличить.', target: {el: 'lpIt'}, wait: 'accuse', allow: ['lzone'], enter: () => lupaOpen({lesson: true, id: 'tobacco', chk: {f: 'seal', v: 0, b: 'Г7'}})},
       {say: 'Верно, печать алая, а у гильдии тёмно-красная. Подделка всегда отличается одним. На вещах продавца, которые стоит проверить, будет глаз. Ошибёшься - продавец обидится, так что смотри внимательно.', target: {el: 'bDeal'}, wait: 'next'},
       {say: 'И помни: стражники и часть Холма сами смотрят в лупу. Подсунешь подделку - заметят и уйдут злыми. Образцы всегда в справочнике.', target: {el: () => document.querySelector('#tabs [data-tab="book"]')}, wait: 'next'}
+    ]},
+  insp: {title: 'Обход Стражи', note: 'С четвёртого дня Стража обходит лавки. Стражник обыщет склад, хранилища, лоток, прилавок и витрину. Ящик с двойным дном у Гордея он не открывает. Краденое найдёт с шансом, равным жару, с витрины всегда, запретное всегда. Найдёт - изымет и возьмёт штраф в цену, платить нечем - колодки. Можно дать взятку: под кнопкой написано, возьмёт ли. Не возьмёт - Стража минус 8, улики плюс 10. Улики копятся от краденого, взяток и шантажа, на 95 приходит офицер. При Страже от +30 утром предупреждают об обходе.',
+    steps: [
+      {say: 'Стражник с обходом. Сейчас полезет по полкам. Краденое с жаром он может найти, а с витрины найдёт точно. Ящик с двойным дном не тронет.', target: {el: 'bDeal'}, wait: 'next'},
+      {say: 'Можно сунуть ему монет. Под кнопкой написано, возьмёт ли. Не возьмёт - запишет, и улик станет больше. На девяноста пяти придёт офицер, и разговор будет другой.', target: {el: 'cInfo'}, wait: 'next'}
     ]},
   thief: {title: 'Вор у окна', note: 'Вор приносит краденое за треть цены. Дёшево, но у краденой вещи есть жар, на складе это красная точка. Стражник, которому продашь такую вещь, узнает её с шансом, равным жару: изымет и возьмёт штраф в её цену. Жар остывает на 18 за ночь. С четвёртого дня вора можно шантажировать вместо торга: отдаст даром, но Тени запомнят.',
     steps: [
