@@ -1445,6 +1445,80 @@ const CAST = [
     cloth: {style: 'shirt', ramp: 'linen', ramp2: 'brown'}, acc: ['charm'], whisper: true, broad: 23}
 ];
 const CAST_BY = {}; CAST.forEach(c => CAST_BY[c.id] = c);
+// постоянные клиенты (этап 5, лор 5.21): приходят в свои дни, первая фраза своя на каждый визит, просьба как у рядовых
+const REGULARS = {
+  frosya: {days: [3, 8, 13, 19, 26], buy: ['food'], sell: ['roach'], wsp: [19, 50], p: {name: 'Рыбачка Фрося', faction: 'podmoste', seed: 31, role: 'Рыбачка, вдова. Серьги из рыбьей чешуи.',
+    skin: 'tan', head: {rx: 9.5, ry: 12.5, jaw: 0.3}, hair: {style: 'none', color: 'brown'}, headwear: {type: 'kerchief', ramp: 'olive'}, eyes: {iris: 'b'}, lash: true, lips: true, brow: 'sad', mouth: 'neutral', ruddy: true,
+    cloth: {style: 'shawl', ramp: 'brown', ramp2: 'olive'}, acc: ['charm', 'earring'], broad: 20},
+    say: ['Я Фрося, с мостков. Рыбачу, тем и живу.', 'Опять я. Муж? Утонул. Весной ещё.', 'Ты не спрашивай, зачем мне столько хлеба. Едим много.', 'Он по ночам стоит у окна и смотрит на мост. Тихий стал. Ласковый.', 'Хорошо тебе, лавочник. Мне тоже хорошо. Нам всем хорошо.']},
+  pakhom: {days: [2, 6, 12, 17, 24], buy: ['lux', 'food'], sell: ['pearl', 'glass', 'dbell'], p: {name: 'Дед Пахом', faction: 'podmoste', seed: 32, role: 'Перевозчик. Шапка из выдры.',
+    skin: 'tan', old: true, head: {rx: 9.5, ry: 13, jaw: 0.25}, hair: {style: 'short', color: 'grey'}, headwear: {type: 'hat', ramp: 'darkfur'}, beard: 'full', eyes: {iris: 'b', narrow: true}, brow: 'flat', browThick: true, nose: 'big',
+    cloth: {style: 'shirt', ramp: 'darkgreen', ramp2: 'linen'}, acc: ['charm'], broad: 21},
+    say: ['Перевожу через Ветлю, когда мост занят. Пахомом зовут.', 'Река всякое отдаёт, если долго смотреть.', 'Ночью работы много стало. Платят серебром, а не жетоном.', 'Кого вожу? Тихих. Сядут, молчат, к мосту просятся. Мне что, грести.', 'Последний раз один не вылез у моста. Пошёл по воде. Я больше ночью не гребу.']},
+  malusha: {days: [4, 9, 15, 22, 28], buy: ['food'], p: {name: 'Малуша', faction: 'podmoste', seed: 33, role: 'Сирота при прачках. Котёнок за пазухой.',
+    head: {rx: 8, ry: 10.5, jaw: 0.45}, hair: {style: 'none', color: 'red'}, headwear: {type: 'kerchief', ramp: 'green'}, eyes: {iris: 'G'}, lash: true, brow: 'raised', mouth: 'smile', ruddy: true,
+    cloth: {style: 'rags', ramp: 'linen', ramp2: 'brown'}, acc: ['kitten'], broad: 15},
+    say: ['Дяденька, я Малуша. Котёнок со мной, он смирный.', 'А у тебя кошка под мостом живёт. Она мне говорила.', 'Тётя Зоя опять улыбается. У неё две тени, ты видел?', 'Не смотри так. Я правду говорю. У тихих тени две, одна к воде тянется.', 'Котёнок вырос. Он тоже видит. Он на тихих шипит.']},
+  arkady: {days: [3, 7, 14, 21, 27], buy: ['lux', 'mat'], p: {name: 'Поэт Аркадий', faction: 'holm', seed: 34, role: 'Сын судьи. Красный шарф, пальцы в чернилах.',
+    head: {rx: 8.5, ry: 13, jaw: 0.35}, hair: {style: 'messy', color: 'black'}, eyes: {iris: 'Q'}, brow: 'raised', mouth: 'smirk', lips: false,
+    cloth: {style: 'velvet', ramp: 'cherry'}, acc: ['silver'], broad: 19},
+    say: ['Аркадий Пересвет. Стихи. Вы, конечно, не читали.', 'Пишу ночами, днём сплю. Музы любят темноту.', 'Пишу письма за других. Любовь нынче дешевле чернил.', 'Если спросит вдова Кость, меня не было. Ни сегодня, ни вообще.', 'Отец заплатил мой долг. Теперь я должен отцу. Это хуже.']},
+  evpraksia: {days: [5, 10, 16, 23, 29], buy: ['lux', 'mat'], wsp: [20, 60], p: {name: 'Ключница Евпраксия', faction: 'holm', seed: 35, role: 'Ключница дома Лядовых. Связка ключей на поясе.',
+    old: true, head: {rx: 9, ry: 13, jaw: 0.3}, hair: {style: 'bun', color: 'greyblack'}, eyes: {iris: 'o', narrow: true}, lash: true, brow: 'stern', mouth: 'thin',
+    cloth: {style: 'coat', ramp: 'gold'}, acc: ['silver'], broad: 19},
+    say: ['Для дома Лядовых. Счёт на хозяина, но плачу сразу.', 'Господа не считают серебро. Я считаю.', 'Если вам предложат ложки с вензелем Л, не берите. Или берите, но молчите.', 'Домик у реки, с садом. Ещё год, и уйду от них.', 'Хозяйка велела улыбаться. Я и улыбаюсь. Всё время теперь.']},
+  demid: {days: [2, 7, 11, 18, 25], buy: ['food', 'med'], p: {name: 'Стражник Демид', faction: 'strazha', seed: 36, role: 'Молодой стражник. Надорванное ухо.',
+    head: {rx: 9.5, ry: 12.5, jaw: 0.25}, hair: {style: 'cropped', color: 'blond'}, eyes: {iris: 'b'}, brow: 'raised', mouth: 'smile', mouthW: 6, ruddy: true,
+    cloth: {style: 'guard', ramp: 'steel'}, acc: ['notch'], broad: 21},
+    say: ['Демид, мостовая стража. Не бойся, я не по службе.', 'Ухо? Собака на Холме. Я ей кость, она мне ухо.', 'А что у тебя за плакатом? Да шучу я. Лейтенант просил спросить, шучу.', 'Мухин записки пишет, я ношу. Не читаю. Ну почти.', 'Ты мне нравишься, лавочник. Поэтому скажу: про тебя спрашивали. Больше ничего не скажу.']},
+  vasilisa: {days: [6, 12, 20, 26], buy: ['tool', 'mat'], p: {name: 'Мытница Василиса', faction: 'strazha', seed: 37, role: 'Мытница на мосту. Медная бляха на груди.',
+    head: {rx: 9, ry: 12.5, jaw: 0.3}, hair: {style: 'bun', color: 'auburn'}, eyes: {iris: 'G'}, lash: true, lips: true, brow: 'stern', mouth: 'thin',
+    cloth: {style: 'guard', ramp: 'steel'}, acc: ['badge'], broad: 19},
+    say: ['Мытня моста. Я по своей надобности, не по службе.', 'Лодки ниже моста досматриваю я. Все лодки.', 'Почти все.', 'У меня брат. Был. Теперь он не брат, а Вольный. Так в бумагах.', 'Если меня спросят, видела ли я тебя ночью у реки, я не видела. Запомни, что ты мне должен.']},
+  shnyr: {days: [3, 8, 14, 19, 24, 30], sell: ['watch', 'buckle', 'brokenwatch'], wsp: [1, 60], p: {name: 'Шнырь', faction: 'teni', seed: 38, role: 'Карманник. Пальцы всё время шевелятся.',
+    head: {rx: 8, ry: 11.5, jaw: 0.4}, hair: {style: 'messy', color: 'brown'}, headwear: {type: 'cap', ramp: 'darkfur'}, eyes: {iris: 'o', narrow: true}, brow: 'raised', mouth: 'smirk',
+    cloth: {style: 'vest', ramp: 'linen', ramp2: 'purple'}, broad: 16},
+    say: ['Купи, а? Нашёл. Честно нашёл.', 'Опять нашёл. Город богатый, всё теряют.', 'Тётка Марфа спрашивала, берёшь ли ты. Я сказал, что не знаю.', 'Знаешь, сколько у меня в рукаве? А у тебя в кошеле знаешь? Проверь.', 'Ладно, скажу: у тебя кошель на месте. Я сегодня добрый.']},
+  chernava: {days: [5, 11, 17, 23, 28], buy: ['herb', 'arcane'], sell: ['charm', 'handcharm'], wsp: [1, 70], p: {name: 'Вдова Чернава', faction: 'teni', seed: 39, role: 'Гадалка из ряда Теней. Кольца на каждом пальце.',
+    head: {rx: 8.5, ry: 13, jaw: 0.35}, hair: {style: 'long', color: 'black'}, eyes: {iris: 'Q'}, lash: true, lips: true, brow: 'flat', mouth: 'smile',
+    cloth: {style: 'hood', ramp: 'purple'}, acc: ['veil', 'earring'], broad: 18},
+    say: ['Дай руку. Ах, не надо. Я и так вижу: ты задолжал.', 'Слышу воду. Ты тоже слышишь? Нет? Счастливый.', 'Мои гости любят, когда я говорю чужим голосом. Платят вдвое.', 'Вчера я говорила чужим голосом и не притворялась. Мне страшно, лавочник.', 'Под мостом кто-то зовёт по имени. Не ходи, если позовёт тебя.']},
+  ostap: {days: [4, 9, 13, 18, 25], buy: ['metal'], sell: ['dagger', 'spear', 'wire'], p: {name: 'Кузнец Остап', faction: 'volnye', seed: 40, role: 'Кузнец из кузницы Агаты. Обожжённые руки.',
+    skin: 'tan', head: {rx: 11, ry: 13, jaw: 0.12, sq: 3}, hair: {style: 'short', color: 'black'}, beard: 'full', eyes: {iris: 'o'}, brow: 'stern', browThick: true, nose: 'big', mouth: 'frown', mouthW: 6,
+    cloth: {style: 'apron', ramp: 'leather', ramp2: 'rust'}, broad: 25},
+    say: ['Остап. Кую. Руки горелые, не пугайся.', 'Моя работа. Крепкая. Для хозяйства. И не только.', 'Агата велела не болтать. Я и не болтаю. Я кую.', 'Горн у меня глубокий. Там много чего лежит, остывает.', 'Если на мосту будут строить заслон, держись подальше. Мои ножи разбираться не станут.']},
+  lavrenty: {days: [6, 10, 16, 21, 27], buy: ['mat'], p: {name: 'Студент Лаврентий', faction: 'volnye', seed: 41, role: 'Студент-законник. Рукава до пальцев.',
+    head: {rx: 8, ry: 12.5, jaw: 0.4}, hair: {style: 'messy', color: 'auburn'}, eyes: {iris: 'G'}, brow: 'sad', nose: 'small', mouth: 'neutral', freckles: true,
+    cloth: {style: 'coat', ramp: 'brown'}, broad: 17},
+    say: ['Учусь на законника. Денег мало, совести много.', 'По закону мост общий, а пошлину берут. Вот и учу закон.', 'Читал листовку Чернильника? Хорошо пишет, правда? Не отвечай.', 'Ферапонт хороший учитель. Громкий. Ночью тихий.', 'Если меня возьмут, скажи Ферапонту, что я молчал. Я буду молчать.']},
+  zoya: {days: [4, 12, 20, 29], buy: ['mat'], sell: ['linen'], wsp: [1, 0], p: {name: 'Ткачиха Зоя', faction: 'volnye', seed: 42, role: 'Ткачиха. Работает без отдыха и улыбается.',
+    head: {rx: 9, ry: 12.5, jaw: 0.3}, hair: {style: 'long', color: 'blond'}, eyes: {iris: 'b'}, lash: true, lips: true, brow: 'flat', mouth: 'smile',
+    cloth: {style: 'apron', ramp: 'linen', ramp2: 'rust'}, acc: ['charm'], broad: 18},
+    say: ['Я Зоя, ткачиха. Ткала всю ночь. Мне не трудно.', 'Спать? Зачем спать. Нить тянется, и я тянусь.', 'У парапета хорошо ткётся. Вода подсказывает узор.', 'Сестра говорит, я изменилась. Я не изменилась. Я стала лучше.', 'Хочешь, я и тебе сотку? Узор тот же, что у всех. Красивый.']},
+  miron: {days: [5, 13, 22, 30], buy: ['food', 'mat'], p: {name: 'Отец Мирон', faction: 'podmoste', seed: 43, role: 'Монах из часовни у реки. Верёвочный пояс.',
+    old: true, head: {rx: 9.5, ry: 13, jaw: 0.25}, hair: {style: 'wild', color: 'grey'}, beard: 'full', eyes: {iris: 'b'}, brow: 'sad', nose: 'straight', mouth: 'neutral',
+    cloth: {style: 'robe', ramp: 'brown', ramp2: 'leather'}, broad: 20},
+    say: ['Для бедных у часовни. Бог видит, ты не обсчитаешь.', 'Я записываю тех, кто пропал. И тех, кто вернулся.', 'Вернувшихся больше, чем пропавших. Так не бывает, а у нас бывает.', 'Сто двенадцать имён. Я молюсь за каждого и не знаю, о чём.', 'Если твоё имя появится в моём списке, я приду сам. Береги себя.']},
+  nyura: {days: [2, 8, 15, 21, 26], buy: ['mat', 'tool'], sell: ['oldcoins', 'buckle'], p: {name: 'Фонарщица Нюра', faction: 'podmoste', seed: 44, role: 'Зажигает фонари на мосту. Сажа на щеках.',
+    head: {rx: 9, ry: 12, jaw: 0.35}, hair: {style: 'cropped', color: 'brown'}, headwear: {type: 'cap', ramp: 'brown'}, eyes: {iris: 'o'}, lash: true, brow: 'flat', mouth: 'smile', ruddy: true,
+    cloth: {style: 'shirt', ramp: 'brown', ramp2: 'linen'}, acc: ['soot'], broad: 18},
+    say: ['Я Нюра, фонари на мосту мои. Все сорок.', 'На мосту всякое роняют. Я подбираю, тебе несу.', 'Ночью у парапета стоят. Я их считаю, пока зажигаю.', 'Вчера было девять. Неделю назад трое. Я записываю.', 'Шестой пролёт не горит. Я зажигаю, он гаснет. Не ходи там ночью.']}
+};
+const REG_IDS = Object.keys(REGULARS);
+REG_IDS.forEach(k => { const R = REGULARS[k]; R.p.id = 'reg_' + k; CAST.push(R.p); CAST_BY[R.p.id] = R.p; });
+// очередь дня: постоянные клиенты в свои дни встают в случайное место
+function addRegulars(day, q, r) {
+  for (const k of REG_IDS) { const R = REGULARS[k], vi = R.days.indexOf(day); if (vi < 0) continue;
+    const c = {cast: R.p.id, reg: k, faction: R.p.faction, seed: R.p.seed, name: R.p.name};
+    const sell = R.sell && (!R.buy || vi % 2 === 1);
+    if (sell) { makeSeller(c, r); const ids = R.sell.filter(id => ITEMS[id]); if (ids.length) { const id = ids[vi % ids.length], n = id === 'roach' ? 2 : 1; c.lot = []; for (let j = 0; j < n; j++) c.lot.push({id, price: Math.max(1, Math.round(ITEMS[id].price * (0.5 + r() * 0.3)))}); c.price = c.lot.reduce((t, o) => t + o.price, 0); delete c.barter; } }
+    else { c.kind = 'buy'; c.rs = Math.floor(r() * 1e9); c.vcat = R.buy[vi % R.buy.length]; c.line = ''; }
+    c.greet = R.say[Math.min(vi, R.say.length - 1)];
+    if (R.wsp && day >= R.wsp[0] && (G.whisper || 0) >= R.wsp[1]) c.wsp = true;
+    const free = q.map((x, i) => x.kind !== 'appr' && !x.reg ? i : -1).filter(i => i >= 0);   // встаёт вместо рядового, чтобы день не удлинялся
+    if (free.length > 2) q.splice(free[Math.floor(r() * free.length)], 1, c); else q.push(c);
+  }
+}
 // Случайные горожане из тех же деталей
 function randomTownsfolk(seed) {
   const r = rng(seed), pick = a => a[Math.floor(r() * a.length)];
@@ -4446,6 +4520,7 @@ function makeQueue(day) {
   // подработка оценщиком (требования 3.33): с 4-го дня 1-2 человека в день, чаще после верных оценок
   if (day >= 4) { const na = (r() < 0.7 ? 1 : 0) + ((G.st || {}).apprOk >= 2 && r() < 0.5 ? 1 : 0);
     for (let k = 0; k < na; k++) { const c = townsfolkRec(Math.floor(r() * 1e6) + 3000); makeAppr(c, r); q.splice(1 + Math.floor(r() * Math.max(1, q.length - 1)), 0, c); } }
+  addRegulars(day, q, r);
   if (day === 1) q.unshift(Object.assign({}, TUT.ryapa), Object.assign({}, TUT.savva), Object.assign({}, TUT.drunk));
   return q;
 }
@@ -4546,6 +4621,10 @@ const ITEM_LINE = {
   bandage: ['Бинтов бы. Чем больше, тем лучше.'],
   lantern: ['Фонарь нужен. Ночью на причале без него никак.']
 };
+// реплика в роде говорящего: общие строки написаны от мужчины (травница от женщины), женщины и мужчины говорят о себе по-своему
+const G_FEM = [['нанялся', 'нанялась'], ['я криворукий', 'я криворукая'], ['свой утопил', 'свой утопила'], ['ободрал', 'ободрала'], ['не ел.', 'не ела.'], ['Слышал,', 'Слышала,'], ['за этим пришёл', 'за этим пришла'], ['Нашёл', 'Нашла'], ['нашёл', 'нашла'], ['не заходил, а так зашёл', 'не заходила, а так зашла'], ['где я служил', 'где я служила'], ['Часовщик я', 'Часовщица я'], ['Жена прислала', 'Муж прислал'], ['Жена велела', 'Свекровь велела'], ['Невесте подарок ищу', 'Сестре подарок ищу']];
+function genderLine(s, p) { if (!s || !p) return s; const fem = !!(p.female || p.lash);
+  if (fem) G_FEM.forEach(([m, f]) => { s = s.split(m).join(f); }); else s = s.split('Травница я').join('Травник я'); return s; }
 function resolveBuyer(c) {
   if (c.kind !== 'buy' || c.tut || c.wants) return;
   const r = rng(c.rs || c.seed || 1), have = sellableNow();
@@ -4577,6 +4656,7 @@ function resolveBuyer(c) {
 const TF_CACHE = new Map();
 function personOf(c) {
   if (!c) return null;
+  if (c.cast && c.wsp) { let p = TF_CACHE.get(c.cast + '_w'); if (!p) { p = Object.assign({}, CAST_BY[c.cast], {id: c.cast + '_w', whisper: true}); TF_CACHE.set(c.cast + '_w', p); } return p; }
   if (c.cast) return CAST_BY[c.cast];
   let p = TF_CACHE.get(c.seed);
   if (!p) { p = randomTownsfolk(c.seed); TF_CACHE.set(c.seed, p); }
@@ -5411,6 +5491,29 @@ function hpRender(who, fac, blink) {
   // обереги: шнурок с подвеской, серебряная цепь
   if (w.acc && w.acc.includes('charm')) { for (let k = 0; k < 14; k++) { P(cx - 9 + k * 0.4, y0 + 4 + k, HPR.c_leather[1]); P(cx + 9 - k * 0.4, y0 + 4 + k, HPR.c_leather[1]); } for (let y = 0; y < 5; y++) for (let x = -2; x <= 2; x++) if (Math.abs(x) + Math.abs(y - 2) < 3) P(cx + x, y0 + 18 + y, HPR.c_gold[x + y < 2 ? 5 : 3]); }
   if (w.acc && w.acc.includes('silver')) for (let k = -12; k <= 12; k++) P(cx + k, y0 + 10 + Math.round(k * k / 22), k % 2 ? [200, 204, 212] : [120, 124, 134]);
+  // приметы постоянных клиентов: серьги, сажа, бляха, вуаль, котёнок за пазухой, надорванное ухо
+  const A = k => w.acc && w.acc.includes(k);
+  const mixP = (x, y, c, a) => { x = Math.round(x); y = Math.round(y); if (x < 0 || y < 0 || x >= PW || y >= PH) return; const i = (y * PW + x) * 4; if (!d[i + 3]) return; d[i] = d[i] * (1 - a) + c[0] * a; d[i + 1] = d[i + 1] * (1 - a) + c[1] * a; d[i + 2] = d[i + 2] * (1 - a) + c[2] * a; };
+  if (A('earring')) for (const sd of [-1, 1]) { const X = cx + sd * (rx + 1); P(X, cy + 7, [120, 90, 40]); P(X, cy + 8, [214, 176, 84]); P(X, cy + 9, [236, 206, 120]); P(X, cy + 10, [168, 130, 56]); P(X + sd, cy + 9, [150, 116, 50]); }
+  if (A('notch')) { const X = cx + rx + 2; for (let y = cy - 3; y <= cy - 1; y++) { P(X, y, Rm(S, 0.08)); P(X + 1, y, Rm(S, 0.15)); } P(X - 1, cy, Rm(S, 0.2)); }
+  if (A('soot')) for (let y = -3; y <= 3; y++) for (let x = -5; x <= 5; x++) { const e = (x / 5) ** 2 + (y / 3) ** 2; if (e < 1 && hash(x + 40, y + 40, seed) < 0.75 - e * 0.4) { mixP(cx + ex + 3 + x, cy + 6 + y, [34, 26, 24], 0.45 * (1 - e)); mixP(cx - ex - 5 + x * 0.6, cy + 9 + y * 0.6, [34, 26, 24], 0.3 * (1 - e)); } }
+  if (A('badge')) { const bx = cx - 15, by = y0 + 18; for (let y = -4; y <= 4; y++) for (let x = -4; x <= 4; x++) { const e = (x / 4) ** 2 + (y / 4.5) ** 2; if (e < 1) P(bx + x, by + y, Rm(HPR.c_gold, e > 0.6 ? 0.25 : 0.75 - (x + y) * 0.06)); }
+    P(bx - 1, by - 1, [250, 226, 150]); for (let y = -2; y <= 2; y++) P(bx + 1, by + y, Rm(HPR.c_gold, 0.2)); P(bx, by - 2, Rm(HPR.c_gold, 0.2)); P(bx + 2, by - 2, Rm(HPR.c_gold, 0.2)); }
+  if (A('veil')) { const V = [26, 18, 32];
+    for (let y = cy - ry - 5; y < y0 + 10; y++) { const h = y < cy ? dome(y, 5) : hw(Math.min(y, cy + ry * 0.2)) + 5 + (y - cy) * 0.12; for (let x = Math.ceil(cx - h); x <= Math.floor(cx + h); x++) {
+      const dx = x - cx; if (y > cy - ry * 0.55 && Math.abs(dx) < h - 7) continue;
+      const fold = Math.sin(dx * 0.7 + y * 0.12) * 0.08, a = (y < cy - ry * 0.55 ? 0.86 : 0.8) + fold;
+      if (!has(x, y)) { P(x, y, [V[0] + (fold * 80 | 0), V[1] + (fold * 60 | 0), V[2] + (fold * 90 | 0)]); } else mixP(x, y, [V[0] + 30, V[1] + 20, V[2] + 40], Math.min(0.95, a)); } }
+    for (let x = -rx + 3; x <= rx - 3; x++) P(cx + x, Math.round(cy - ry * 0.55 + (x / rx) ** 2 * 3), [70, 54, 84]); }
+  if (A('kitten')) { const kx = cx + 15, ky = y0 + 27, F = [[30, 28, 32], [58, 54, 58], [92, 86, 88], [128, 120, 118], [160, 150, 144]];
+    for (let y = -7; y <= 6; y++) for (let x = -9; x <= 9; x++) { const e = (x / 9) ** 2 + (y / (y < 0 ? 7 : 6.5)) ** 2; if (e >= 1) continue;
+      let v = 3 - e * 1.6 - (x + y) * 0.1; if (y < -2 && (x + 20) % 4 === 0) v -= 1.2; if (Math.abs(x) > 5 && y > -2 && (y + 20) % 3 === 0) v -= 1; if (Math.abs(x) < 3 && y > 1) v += 0.8;
+      P(kx + x, ky + y, F[Math.max(0, Math.min(4, Math.round(v)))]); }
+    for (const sd of [-1, 1]) for (let k = 0; k < 6; k++) for (let j = 0; j < 6 - k; j++) { const X = kx + sd * (3 + j + (k >> 1)); P(X, ky - 6 - k, j > 0 && j < 4 - k ? [170, 110, 112] : F[2]); }
+    for (const sd of [-1, 1]) { const X = kx + sd * 4 - (sd < 0 ? 1 : 0); P(X, ky - 1, [150, 200, 80]); P(X + 1, ky - 1, [150, 200, 80]); P(X, ky, [96, 140, 40]); P(X + 1, ky, [96, 140, 40]); P(X + (sd < 0 ? 1 : 0), ky - 1, [16, 14, 12]); P(X + (sd < 0 ? 1 : 0), ky, [16, 14, 12]); }
+    P(kx, ky + 2, [210, 130, 130]); P(kx - 1, ky + 2, [190, 110, 112]); P(kx - 1, ky + 4, F[0]); P(kx + 1, ky + 4, F[0]); P(kx, ky + 3, F[1]);
+    for (let x = -10; x <= 10; x++) { P(kx + x, ky + 7 + (Math.abs(x) > 6 ? 1 : 0), Rm(C1, 0.15)); P(kx + x, ky + 8 + (Math.abs(x) > 6 ? 1 : 0), Rm(C1, 0.45)); }
+    for (let k = 0; k < 5; k++) { P(kx - 9 - k, ky + 1 - (k >> 1), [214, 214, 220]); P(kx + 9 + k, ky + 1 - (k >> 1), [214, 214, 220]); } }
   // контур: снаружи на стороне тени темнее, на свету мягче
   const src = new Uint8ClampedArray(d);
   for (let y = 0; y < PH; y++) for (let x = 0; x < PW; x++) {
@@ -6050,6 +6153,7 @@ function ringBell() {
   G.cust = G.queue.shift(); scn.arrive = performance.now();
   setTimeout(() => { if (G.cust) say(G.cust.line, personOf(G.cust), G.cust.name, 0); }, 0);
   resolveBuyer(G.cust); resolveBarter(G.cust);
+  if (!G.cust.greeted) { G.cust.line = genderLine((G.cust.greet ? G.cust.greet + ' ' : '') + G.cust.line, personOf(G.cust)); G.cust.greeted = true; }
   setupCustomer(G.cust);
   if (G.cust.perk) toast(G.cust.perk, 2200);
   if (G.cust.kind === 'appr' && !G.lessons.appr && !sandbox) setTimeout(() => { if (!L.id && G.cust && G.cust.kind === 'appr') startLesson('appr'); }, 700);
