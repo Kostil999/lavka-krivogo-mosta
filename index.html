@@ -4904,6 +4904,7 @@ function makeQueue(day) {
   addRegulars(day, q, r);
   addThiefAndBulk(day, q, r);
   addInspector(day, q, r);
+  addWanted(day, q, r);
   if (day === 1) q.unshift(Object.assign({}, TUT.ryapa), Object.assign({}, TUT.savva), Object.assign({}, TUT.drunk));
   return q;
 }
@@ -6517,6 +6518,7 @@ function perform(type, d) {
     case 'haggle': return haggle(d);
     case 'blackmail': return blackmail();
     case 'bribe': return bribe();
+    case 'guard': return callGuard();
     case 'lupa': return lupaOpen(d);
     case 'lupaclose': return lupaClose();
     case 'lzone': return lupaZone(d);
@@ -6594,6 +6596,7 @@ function startDay() {
   if (G.day === 1 && !G.lessons.day1) setTimeout(() => startLesson('day1'), 50);
   else if (!G.lessons.rep && !sandbox && G.lessons.day2 && FAC5.some(f => mood(f) !== 'flat')) setTimeout(() => { if (!L.id && G.phase === 'day') startLesson('rep'); }, 400);
   if (G.day >= 2 && !G.lessons.day2 && !sandbox) setTimeout(beginStockLesson, 50);
+  else if (G.day >= 4 && G.lessons.lupa && !G.lessons.wanted && !sandbox) setTimeout(() => { if (!L.id && G.phase === 'day') startLesson('wanted'); }, 600);
   else if (G.day >= 3 && !G.lessons.lupa && !sandbox) setTimeout(() => { if (!L.id && G.phase === 'day') startLesson('lupa'); }, 600);
   return true;
 }
@@ -6647,7 +6650,7 @@ function setupCustomer(c) {
     while (!p && bag.h < 4 * SUB) { bag.h += SUB; p = firstFit(bag, it); }
     if (p) { Object.assign(it, p); bag.items.push(it); }
   };
-  if (c.kind === 'sell') for (const o of c.lot) put(Object.assign({u: G.uid++, id: o.id, x: 0, y: 0, r: 0, offer: o.price}, o.stolen ? {stolen: true, heat: o.heat} : {}, CHK[o.id] ? {chk: genChk(o.id, rng((c.seed || 7) * 53 + G.uid * 7), G.day >= 3 ? 0.35 : 0, G.day)} : {}));
+  if (c.kind === 'sell') for (const o of c.lot) put(Object.assign({u: G.uid++, id: o.id, x: 0, y: 0, r: 0, offer: o.price}, o.stolen ? {stolen: true, heat: o.heat} : {}, CHK[o.id] ? {chk: genChk(o.id, rng((c.seed || 7) * 53 + G.uid * 7), G.day >= 3 && !c.honest ? 0.35 : 0, G.day)} : {}));
   else if (!c.tut) {   // у покупателя в мешке уже что-то своё, места меньше
     const r = rng((c.seed || 7) * 31), n = Math.floor(r() * 3), pool = CARRY[c.faction] || ['bread'];
     for (let i = 0; i < n; i++) { const it = {u: G.uid++, id: pool[Math.floor(r() * pool.length)], x: 0, y: 0, r: 0, theirs: true}; const p = firstFit(bag, it); if (p) { Object.assign(it, p); bag.items.push(it); } }
@@ -6816,6 +6819,8 @@ function deal() {
     for (const o of offers) { const it = detach(o.u); delete it.offer; it.r = 0; if (autoStore(it) === 'tray') tray++; }
     for (const o of info.own) { const it = detach(o.u); const p = firstFit(c.bagGrid, it); Object.assign(it, p, {theirs: true}); c.bagGrid.items.push(it); }
     if (info.own.length) addRep(c.faction, 1);
+    if (c.wanted) wantedDeal(c);
+    if (!c.thief) crime(offers.filter(o => o.stolen && (o.heat || 0) > 0).reduce((t, o) => t + ITEMS[o.id].price * 0.45, 0));
     if (c.thief) { addRep('teni', 1); G.st = G.st || {}; G.st.fence = (G.st.fence || 0) + 1; crime(Math.max(info.sum, offers.reduce((t, o) => t + ITEMS[o.id].price, 0) / 3)); }
     G.heat = heatNow();
     toast((info.own.length ? 'Обмен' + (info.sum ? ', доплата ' + info.sum : ' без доплаты') : 'Куплено на ' + info.sum) + '.' + (tray ? ' Не влезло, лежит в лотке: ' + tray + '.' : ''));
@@ -6913,6 +6918,52 @@ function officerVisit() {
   G.coins -= fine; G.log.spent += fine; addRep('strazha', cs < 300 ? -5 : -15);
   toast('Дело на ' + cs + ' закрыто штрафом ' + fine + '. Улики сброшены до 30.', 4200);
   leave(cs < 300 ? 'Плати и не попадайся больше.' : 'В последний раз отпускаю. В следующий - колодки.'); return 'officer';
+}
+/* ---------- розыск (этап 9, требования 3.8, лор 8.5): плакат, кнопка Позвать стражу, договориться ---------- */
+const WANTED = {
+  gnat: {reward: 150, days: [4, 8], fac: 'teni', crime: 'Вор-домушник из Теней. Без двух пальцев на левой руке.', caught: {strazha: 5, teni: -15}, deal: {},
+    line: 'Тише. Свежее, с Медной улицы. Отдам дешевле, чем кто другой.', bye: 'Сдал всё-таки. Сыч таких запоминает.'},
+  lipa: {reward: 300, days: [6], fac: 'podmoste', crime: 'Вдова, травница. Обвинена в отравлении приказчика с Холма.', caught: {strazha: 5, podmoste: -20}, deal: {podmoste: 5},
+    line: 'Зелья настоящие, сама варила. Возьми, мне на хлеб для дочки.', bye: 'Дочку мою хоть не трогайте...', dealSay: 'Спасибо. И запомни: зелья партий 17-19 настоящие, хоть сургуч и треснул. Палата их отозвала, чтобы скупить подешевле.'},
+  stepan: {reward: 120, days: [7], fac: 'podmoste', crime: 'Дезертир из городского ополчения, бывший старьёвщик.', caught: {strazha: 5, holm: 5, podmoste: -5}, deal: {teni: 5},
+    line: 'С поля принёс. Не спрашивай, где ночую. Ты ж меня помнишь по Сорочьему полю?', bye: 'Эх ты. А я тебя за своего держал.', dealSay: 'Выручил. Будет ещё что с поля - принесу тебе первому.'}
+};
+function wantedLot(id, r) {
+  if (id === 'gnat') { const pool = Object.keys(ITEMS).filter(k => ITEMS[k].hot && !ITEMS[k].contra && !ITEMS[k].shop); const lot = [];
+    for (let k = 0; k < 2; k++) { const iid = pool[Math.floor(r() * pool.length)]; lot.push({id: iid, price: Math.max(1, Math.round(ITEMS[iid].price * 0.45)), stolen: true, heat: heatOf(ITEMS[iid].price)}); } return lot; }
+  if (id === 'lipa') return [0, 1, 2].map(() => ({id: 'potion', price: 15}));
+  const pool = ['oldblade', 'medal', 'buckle', 'arrowheads', 'oldcoins'].filter(k => ITEMS[k]); return [0, 1].map(() => { const iid = pool[Math.floor(r() * pool.length)]; return {id: iid, price: Math.max(1, Math.round(ITEMS[iid].price * 0.5))}; });
+}
+function addWanted(day, q, r) {
+  if (day < 4) return; G.wanted = G.wanted || {};
+  for (const id in WANTED) { const W = WANTED[id]; if (!W.days.includes(day) || G.wanted[id] === 'caught') continue;
+    const P = CAST_BY[id], c = {seed: P.seed, cast: id, faction: W.fac, name: P.lash ? 'Незнакомка' : 'Незнакомец', kind: 'sell', wanted: id, honest: id === 'lipa'};
+    c.lot = wantedLot(id, r); c.price = c.lot.reduce((t, o) => t + o.price, 0); c.line = W.line; c.greeted = true;
+    q.splice(Math.min(q.length, 1 + Math.floor(r() * Math.max(1, q.length - 1))), 0, c); }
+}
+function callGuard() {
+  const c = G.cust;
+  if (G.phase !== 'day' || !c || G.day < 3) { toast('Стражу звать пока не за кем.'); return false; }
+  if (c.kind === 'insp' || c.kind === 'officer') { toast('Стража и так здесь.'); return false; }
+  if (c.tut) { toast('Это свой, его не за что сдавать.'); return false; }
+  const W = c.wanted && WANTED[c.wanted];
+  if (W) { G.wanted[c.wanted] = 'caught'; G.coins += W.reward; G.log.earned += W.reward; for (const f in W.caught) addRep(f, W.caught[f]); sndCoin();
+    G.st = G.st || {}; G.st.wantedCaught = (G.st.wantedCaught || 0) + 1;
+    toast('Это ' + CAST_BY[c.wanted].name + ' с плаката. Стража забрала, награда ' + W.reward + '. ' + Object.keys(W.caught).map(f => FACTIONS[f].name + ' ' + (W.caught[f] > 0 ? 'плюс ' : 'минус ') + Math.abs(W.caught[f])).join(', ') + '.', 4600);
+    leave(W.bye); return 'guard'; }
+  const fine = Math.min(G.coins, 50); G.coins -= fine; G.log.spent += fine; addRep('strazha', -8); addRep(c.faction, -3);
+  toast('Не тот человек. Ложный донос: штраф ' + fine + ', Стража минус 8, ' + FACTIONS[c.faction].name + ' минус 3.', 4200);
+  leave('Стражу на меня? Я ж ничего не сделал!'); return 'guard';
+}
+function wantedDeal(c) {   // купил у разыскиваемого: договорились
+  const W = WANTED[c.wanted]; if (!W) return; G.wanted[c.wanted] = 'deal';
+  for (const f in W.deal) addRep(f, W.deal[f]);
+  if (W.dealSay) setTimeout(() => toast(c.name + ': ' + W.dealSay, 5200), 1500);
+}
+function posterHtml() {
+  return '<details class="bookCat" open><summary>Плакат розыска</summary><p class="dim">Узнал лицо у окна - держи кнопку Позвать стражу. Ошибся - штраф 50 и Стража минус 8. Можно и не сдавать, а торговать.</p>' +
+    Object.keys(WANTED).map(id => { const W = WANTED[id], st = (G.wanted || {})[id];
+      return '<div class="bookRef"><canvas data-wp="' + id + '" width="112" height="150"></canvas><div><b>' + esc(CAST_BY[id].name) + '</b> <span class="num">' + W.reward + '</span><ul><li>' + W.crime + '</li>' + (st === 'caught' ? '<li><b>Пойман.</b></li>' : st === 'deal' ? '<li>Ты с ним торговал.</li>' : '') + '</ul></div></div>'; }).join('') + '</details>';
 }
 function heatNow() { let m = 0; for (const [g, gr] of allGrids()) if (g !== 'cust') for (const it of gr.items) { if (it.stolen && !it.theirs && !it.offer) m = Math.max(m, it.heat || 0); } G.tray.forEach(it => { if (it.stolen) m = Math.max(m, it.heat || 0); }); return m; }
 /* ---------- лупа и подделки (этап 8, требования 3.6 и 3.32, лор 6.1) ---------- */
@@ -7753,6 +7804,7 @@ function renderCounter() {
   $('counter').style.visibility = G.phase === 'night' ? 'hidden' : '';
   $('bRelease').style.visibility = G.phase === 'night' ? 'hidden' : '';   // ночью сумма и сделка не нужны
   $('bHag').classList.toggle('hidden', !hagOpen());
+  $('bGuard').classList.toggle('hidden', !(G.day >= 3 && G.phase === 'day' && G.cust && !G.cust.tut));
   if (!hagOpen()) $('hagBox').classList.add('hidden');
   if (c && c.hag) $('bDeal').firstChild.textContent = info.label + (c.kind === 'sell' ? ' -' : ' +') + Math.round(c.hag * 100) + '%';
 }
@@ -7915,10 +7967,11 @@ function fillDrawer() {
     b.querySelectorAll('[data-buy]').forEach(x => x.onclick = () => act('shop', x.dataset.buy));
     $('bHome').onclick = () => act('out');
   } else if (k === 'book') {
-    b.innerHTML = '<h3>Справочник</h3>' + (G.day < 3 ? '<p class="dim">Образцы табака, жетонов и зелий Наставник принесёт на третий день, вместе с лупой.</p>' :
+    b.innerHTML = '<h3>Справочник</h3>' + (G.day >= 3 ? posterHtml() : '') + (G.day < 3 ? '<p class="dim">Образцы табака, жетонов и зелий Наставник принесёт на третий день, вместе с лупой.</p>' :
       '<details class="bookCat" open><summary>Образцы для проверки</summary><p class="dim">Подделка отличается от образца ровно одним. Уличить можно раз на вещь.</p>' + ['tobacco', 'token', 'potion'].concat(G.tools && G.tools.stone ? ['spoon'] : [], G.tools && G.tools.vial ? ['wine'] : [], G.tools && G.tools.key ? ['watch'] : []).map(id => '<div class="bookRef"><canvas data-ref="' + id + '" width="120" height="140"></canvas><div><b>' + (CHK[id].tool ? TOOL_N[CHK[id].tool] + ': ' + Object.keys(CHK).filter(k => CHK[k].tool === CHK[id].tool).map(k => ITEMS[k].name.toLowerCase()).join(', ') : esc(ITEMS[id].name)) + '</b><ul>' + (CHK_RULES[CHK[id].tool] || CHK_RULES[id]).map(t => '<li>' + t + '</li>').join('') + (id === 'potion' && G.day >= 5 ? '<li><b>Отзыв:</b> партии 17, 18 и 19 отозваны, сургуч у них треснул. Это настоящие зелья, не обвиняй.</li>' : '') + '</ul></div></div>').join('') + '</details>') +
       Object.keys(CATS).filter(c => c !== 'store').map(c => { const ids = Object.keys(ITEMS).filter(id => ITEMS[id].cat === c).sort((x, y) => ITEMS[x].price - ITEMS[y].price); return ids.length ? '<details class="bookCat"><summary>' + CATS[c][0].toUpperCase() + CATS[c].slice(1) + ' <span class="dim">' + ids.length + '</span></summary><div class="rows">' + ids.map(id => { const d = ITEMS[id], m = (d.spoil ? ' портится' : '') + (d.fake ? ' подделки' : '') + (d.hot ? ' краденое' : '') + (d.contra ? ' контрабанда' : '') + (d.broken ? ' ломаное' : ''); return '<div><span>' + d.name + (m ? ' <span class="dim">' + m.trim() + '</span>' : '') + '</span><span class="num">' + d.price + '</span></div>'; }).join('') + '</div></details>' : ''; }).join('') +
       '<p class="dim">Обычные цены по мосту.</p>';
+    b.querySelectorAll('canvas[data-wp]').forEach(cv => { const g = cv.getContext('2d'); g.fillStyle = '#d8c49a'; g.fillRect(0, 0, 112, 150); g.drawImage(hpRender(CAST_BY[cv.dataset.wp], FACTIONS[WANTED[cv.dataset.wp].fac], false), 0, 0); if ((G.wanted || {})[cv.dataset.wp] === 'caught') { g.strokeStyle = '#9c2f2a'; g.lineWidth = 6; g.beginPath(); g.moveTo(10, 10); g.lineTo(102, 140); g.moveTo(102, 10); g.lineTo(10, 140); g.stroke(); } });
     b.querySelectorAll('canvas[data-ref]').forEach(cv => { const id = cv.dataset.ref; drawChk(cv.getContext('2d'), id, {f: '', b: id === 'potion' ? '12' : 'Г7', n: 20}, 1); });
   } else if (k === 'notes') {
     b.innerHTML = '<h3>Заметки</h3>' + (G.notes.length ? G.notes.slice().reverse().map(n => '<div class="note"><small>' + esc(n.title) + '</small>' + esc(n.text) +
@@ -8382,7 +8435,7 @@ function holdButton(el, ms, done) {
   return {press: () => { if (!t0) { t0 = performance.now(); tick(); } }, release: stop};
 }
 const HOLD = {
-  guard: holdButton($('bGuard'), 1000, () => toast('Стражу звать пока не за кем.')),
+  guard: holdButton($('bGuard'), 1000, () => act('guard')),
   bow: holdButton($('bBow'), 1000, () => toast('Арбалет ещё не твой.'))
 };
 
@@ -8698,6 +8751,11 @@ const LESSONS = {
       {say: 'Вот пачка табака, мне её вчера всучили. Слева образец из справочника, справа она. Найди, что не так, нажми туда и жми Уличить.', target: {el: 'lpIt'}, wait: 'accuse', allow: ['lzone'], enter: () => lupaOpen({lesson: true, id: 'tobacco', chk: {f: 'seal', v: 0, b: 'Г7'}})},
       {say: 'Верно, печать алая, а у гильдии тёмно-красная. Подделка всегда отличается одним. На вещах продавца, которые стоит проверить, будет глаз. Ошибёшься - продавец обидится, так что смотри внимательно.', target: {el: 'bDeal'}, wait: 'next'},
       {say: 'И помни: стражники и часть Холма сами смотрят в лупу. Подсунешь подделку - заметят и уйдут злыми. Образцы всегда в справочнике.', target: {el: () => document.querySelector('#tabs [data-tab="book"]')}, wait: 'next'}
+    ]},
+  wanted: {title: 'Плакат розыска', note: 'Стража вывесила плакат с тремя разыскиваемыми, лица и награды есть в справочнике. Разыскиваемые иногда приходят к окну под чужим именем. Узнал лицо - держи кнопку Позвать стражу (клавиша G): награда и Стража плюс 5, но у каждого свои друзья, кто-то обидится. Ошибся - штраф 50, Стража минус 8. Можно не сдавать, а купить у них товар: у каждого своё, и свои последствия.',
+    steps: [
+      {say: 'Видел у окна плакат? Три лица, три награды. Лица я тебе в справочник перерисовал. Эти люди ходят по мосту, а есть им что-то надо, вот и придут к тебе.', target: {el: () => document.querySelector('#tabs [data-tab="book"]')}, wait: 'next'},
+      {say: 'Имя своё они не назовут. Узнаешь лицо - держи красную кнопку Позвать стражу. Ошибёшься - штраф и Стража запомнит. А можно и не сдавать: с ними тоже торгуют.', target: {el: () => document.querySelector('#tabs [data-tab="book"]')}, wait: 'next'}
     ]},
   insp: {title: 'Обход Стражи', note: 'С четвёртого дня Стража обходит лавки. Стражник обыщет склад, хранилища, лоток, прилавок и витрину. Ящик с двойным дном у Гордея он не открывает. Краденое найдёт с шансом, равным жару, с витрины всегда, запретное всегда. Найдёт - изымет и возьмёт штраф в цену, платить нечем - колодки. Можно дать взятку: под кнопкой написано, возьмёт ли. Не возьмёт - Стража минус 8, улики плюс 10. Улики копятся от краденого, взяток и шантажа, на 95 приходит офицер. При Страже от +30 утром предупреждают об обходе.',
     steps: [
