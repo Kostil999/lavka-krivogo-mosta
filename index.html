@@ -1540,7 +1540,9 @@ const BULK_LINES = ['С баржи, оптом. Беру мало, отдаю м
 function heatOf(price) { return price <= 20 ? 0 : price <= 50 ? 25 : price <= 90 ? 50 : price <= 140 ? 75 : 100; }   // жар краденого по цене (требования 3.7)
 function addThiefAndBulk(day, q, r) {
   const swap = c => { const free = q.map((x, i) => x.kind !== 'appr' && !x.reg && !x.cast ? i : -1).filter(i => i > 0); if (free.length > 2) q.splice(free[Math.floor(r() * free.length)], 1, c); else q.push(c); };
-  if (day >= 3 && r() < 0.45 + (perkLive('teni', 30) ? 0.25 : 0)) {
+  const SG = (G.vitrDay && G.vitrDay.signs) || [], lamp = SG.includes('blacklamp');
+  for (let tk = 0; tk < (lamp ? 2 : 1); tk++)
+  if ((day >= 3 || lamp) && (lamp || r() < 0.45 + (perkLive('teni', 30) ? 0.25 : 0))) {
     let c = null; for (let k = 0; k < 80 && !c; k++) { const x = townsfolkRec(Math.floor(r() * 1e6) + 11000 + k); if (x.faction === 'teni') c = x; }
     if (c) { const fem = personOf(c).lash, pool = Object.keys(ITEMS).filter(id => ITEMS[id].hot && !ITEMS[id].contra), n = r() < 0.3 ? 2 : 1;
       c.kind = 'sell'; c.thief = true; c.name = fem ? 'Воровка' : 'Вор'; c.line = THIEF_LINES[Math.floor(r() * THIEF_LINES.length)]; c.lot = [];
@@ -1552,6 +1554,13 @@ function addThiefAndBulk(day, q, r) {
     c.kind = 'sell'; c.bulk = true; c.bag = [4, 3]; c.line = BULK_LINES[Math.floor(r() * BULK_LINES.length)]; c.lot = [];
     for (let j = 0; j < n; j++) c.lot.push({id, price: Math.max(1, Math.round(ITEMS[id].price * k))});
     c.price = c.lot.reduce((s, o) => s + o.price, 0); c.perk = 'Опт: ' + n + ' шт., скидка ' + Math.round((1 - k) * 100) + '%'; swap(c); }
+  for (const sg of SG) { if (!SIGNS[sg]) continue;   // вывеска на витрине зовёт оптовика своего разряда, скидка побольше
+    const cat = SIGNS[sg].cat, pool = Object.keys(ITEMS).filter(id => { const d = ITEMS[id]; return d.cat === cat && !d.shop && !d.box && !d.contra && !d.hot && d.price <= 45 && d.w * d.h <= 2; }); if (!pool.length) continue;
+    const c = townsfolkRec(Math.floor(r() * 1e6) + 15000), id = pool[Math.floor(r() * pool.length)], n = 3 + Math.floor(r() * 3), k = 0.6 + r() * 0.12;
+    c.kind = 'sell'; c.bulk = true; c.bag = [4, 3]; c.line = 'Увидел твою вывеску. ' + BULK_LINES[Math.floor(r() * BULK_LINES.length)]; c.lot = [];
+    for (let j = 0; j < n; j++) c.lot.push({id, price: Math.max(1, Math.round(ITEMS[id].price * k))});
+    c.price = c.lot.reduce((s, o) => s + o.price, 0); c.perk = 'По вывеске: ' + n + ' шт., скидка ' + Math.round((1 - k) * 100) + '%'; q.splice(Math.min(q.length, 1 + Math.floor(r() * 3)), 0, c); }
+  if (lamp) crime(4);   // Стража видит лампу: улики понемногу копятся
 }
 // очередь дня: постоянные клиенты в свои дни встают в случайное место
 function addRegulars(day, q, r) {
@@ -4646,6 +4655,22 @@ ITEM_PAINT.tkey = [16, 12, set => { for (let x = 1; x < 15; x++) set(x, 5, 'h'),
 CATALOG.tkey = {name: 'Часовой ключ', cat: 'gear', w: 1, h: 1, price: 120, d: 'Тонкий ключ Гордея. Открывает крышку любого механизма.', shop: 1, tool: 'key'};
 ITEM_PAINT.teye = [16, 12, set => { for (let x = 2; x < 14; x++) { const h = Math.round(Math.sin((x - 2) / 11 * Math.PI) * 4); for (let y = 6 - h; y <= 6 + h; y++) set(x, y, Math.abs(y - 6) === h ? 'h' : 'x'); } for (let y = 4; y < 9; y++) for (let x = 6; x < 11; x++) set(x, y, (x - 8) * (x - 8) + (y - 6) * (y - 6) < 5 ? 'v' : 'x'); set(8, 6, '0'); set(7, 5, 'Y'); }];
 CATALOG.teye = {name: 'Глаз скупщика', cat: 'gear', w: 1, h: 1, price: 150, d: 'Не вещь, а урок: где на вещи искать след чужого хозяина.', shop: 1, tool: 'eye'};
+// расписные вывески и чёрная лампа для витрины (требования 3.10, вместо неоновых вывесок и чёрного света оригинала)
+const SIGNS = {sgnfood: {cat: 'food', sym: 'калач'}, sgnmed: {cat: 'med', sym: 'склянка'}, sgnmetal: {cat: 'metal', sym: 'наковальня'}, sgnlux: {cat: 'lux', sym: 'перстень'}};
+const SIGN_SYM = {
+  sgnfood: [[4, 5], [5, 4], [6, 4], [7, 4], [8, 5], [3, 6], [9, 6], [3, 7], [9, 7], [4, 8], [5, 8], [6, 8], [7, 8], [8, 8], [5, 6], [6, 6], [7, 6]],
+  sgnmed: [[5, 3], [6, 3], [5, 4], [6, 4], [4, 5], [7, 5], [3, 6], [8, 6], [3, 7], [8, 7], [3, 8], [4, 8], [5, 8], [6, 8], [7, 8], [8, 8], [4, 7], [5, 7], [6, 7], [7, 7]],
+  sgnmetal: [[2, 4], [3, 4], [4, 4], [5, 4], [6, 4], [7, 4], [8, 4], [9, 4], [3, 5], [4, 5], [5, 5], [6, 5], [7, 5], [8, 5], [5, 6], [6, 6], [5, 7], [6, 7], [4, 8], [5, 8], [6, 8], [7, 8]],
+  sgnlux: [[5, 3], [6, 3], [4, 4], [7, 4], [5, 4], [6, 4], [4, 6], [5, 5], [6, 5], [7, 6], [3, 6], [8, 6], [3, 7], [8, 7], [4, 8], [5, 8], [6, 8], [7, 8]]
+};
+Object.keys(SIGNS).forEach(id => { const col = {sgnfood: 'h', sgnmed: 'L', sgnmetal: 'B', sgnlux: 'y'}[id];
+  ITEM_PAINT[id] = [12, 12, set => { for (let y = 1; y < 11; y++) for (let x = 0; x < 12; x++) set(x, y, x === 0 || x === 11 || y === 1 || y === 10 ? 'O' : 'w'); set(3, 0, 'q'); set(8, 0, 'q'); SIGN_SYM[id].forEach(([x, y]) => set(x, y + 0, col)); }]; });
+ITEM_PAINT.blacklamp = [10, 14, set => { for (let x = 3; x < 7; x++) set(x, 0, 'q'); for (let y = 1; y < 3; y++) for (let x = 2; x < 8; x++) set(x, y, 'z'); for (let y = 3; y < 10; y++) for (let x = 1; x < 9; x++) set(x, y, x === 1 || x === 8 ? 'z' : y % 3 === 0 ? 'v' : 'V'); for (let y = 10; y < 12; y++) for (let x = 2; x < 8; x++) set(x, y, 'z'); for (let x = 1; x < 9; x++) set(x, 12, 'q'), set(x, 13, 'z'); }];
+CATALOG.sgnfood = {name: 'Вывеска с калачом', cat: 'gear', w: 1, h: 1, price: 60, d: 'Ставится на витрину. Утром к окну придёт оптовик с едой со скидкой.', shop: 1, sign: 1};
+CATALOG.sgnmed = {name: 'Вывеска со склянкой', cat: 'gear', w: 1, h: 1, price: 70, d: 'Ставится на витрину. Утром к окну придёт оптовик со снадобьями со скидкой.', shop: 1, sign: 1};
+CATALOG.sgnmetal = {name: 'Вывеска с наковальней', cat: 'gear', w: 1, h: 1, price: 70, d: 'Ставится на витрину. Утром к окну придёт оптовик с металлом со скидкой.', shop: 1, sign: 1};
+CATALOG.sgnlux = {name: 'Вывеска с перстнем', cat: 'gear', w: 1, h: 1, price: 90, d: 'Ставится на витрину. Утром к окну придёт оптовик с роскошью со скидкой.', shop: 1, sign: 1};
+CATALOG.blacklamp = {name: 'Чёрная лампа', cat: 'gear', w: 1, h: 1, price: 80, d: 'Ставится на витрину. Её видно только тем, кто носит краденое: воры заходят чаще. Стража тоже не слепая.', shop: 1, sign: 1};
 ITEM_PAINT.tmirror = [12, 16, set => { for (let y = 1; y < 12; y++) for (let x = 1; x < 11; x++) { const d = ((x - 5.5) / 4.8) ** 2 + ((y - 6) / 5.3) ** 2; if (d < 1) set(x, y, d > 0.7 ? 'h' : x < 5 && y < 6 ? 'x' : 'B'); } for (let y = 12; y < 16; y++) set(5, y, 'O'), set(6, y, 'o'); }];
 ITEM_PAINT.tbow = [16, 12, set => { for (let x = 1; x < 15; x++) set(x, 6, 'o'); for (let y = 1; y < 11; y++) { const x = 4 + Math.round(Math.abs(y - 5.5) * 0.5); set(x, y, 'W'); } for (let y = 2; y < 10; y++) set(6, y, 'x'); set(14, 5, 'q'); set(14, 7, 'q'); }];
 CATALOG.tmirror = {name: 'Ловчее зеркальце', cat: 'gear', w: 1, h: 1, price: 120, d: 'Раз в день показывает нашёптанного: у него в отражении вместо рта тёмная щель.', shop: 1, tool: 'mirror'};
@@ -4756,6 +4781,16 @@ const NEWS = {
       'Кто видел старика в выцветшем плаще с дубовой тростью, пусть скажет страже. Ищут для беседы.'],
   10: ['Завтра Совет решит, вводить ли Тихий закон. Глашатай советует запастись хлебом, маслом и терпением.']
 };
+// листок глашатая двигает цены дня (требования 3.12): что в новостях, то сегодня дороже и то спрашивают первым
+const NEWS_FX = {
+  2: {cat: 'food', ids: ['bread', 'groats', 'token'], mul: 1.25, t: 'каравай, пшено и хлебные жетоны на четверть дороже'},
+  4: {cat: 'drink', ids: ['mead', 'wine', 'honey'], mul: 1.5, t: 'медовуха, вино и мёд в полтора раза дороже'},
+  6: {cat: 'metal', ids: ['wire', 'scrap'], mul: 2, t: 'медная проволока и медный лом вдвое дороже'},
+  7: {cat: 'vice', ids: ['rum', 'dope'], mul: 1.5, t: 'ром и дурман-корень в полтора раза дороже, но Стража сегодня злая'},
+  10: {cat: 'food', ids: ['bread', 'groats', 'salt'], mul: 1.3, t: 'каравай, пшено и соль дороже на треть'}
+};
+function newsFx() { return G && G.day <= 10 && !G.endless ? NEWS_FX[G.day] || null : null; }
+function newsMul(id) { const f = newsFx(); return f && G.phase !== 'night' && f.ids.includes(id) ? f.mul : 1; }
 const LINES = {
   podmoste: {buy: ['Мне соли бы, да нету. Что из еды подешевле?', 'Сеть порвали. Кто-то ночью резал, будто нарочно. Мне бы чего поесть.', 'Бинты есть? Не мне. Соседке.'],
     sell: ['Возьмёте? Не спрашивайте чьё. Утопленника, если честно.', 'Продам задёшево, мне до вечера дотянуть.']},
@@ -4892,14 +4927,14 @@ function makeQueue(day) {
     if (teniUp) { for (let t = 0; t < 12; t++) { const x = townsfolkRec(Math.floor(r() * 1e6) + 9000); if (x.faction === 'teni') { c = x; break; } } }
     const lines = LINES[c.faction];
     const V = G.vitrDay;   // витрина: кого звать завтра и насколько богатого
-    if (V && i < 3) {   // витрина обещает: первые трое придут за тем, что на ней стоит; зовёт ту силу, которой это нужно, дорогое зовёт Холм
+    if (V && V.cat && i < 3) {   // витрина обещает: первые трое придут за тем, что на ней стоит; зовёт ту силу, которой это нужно, дорогое зовёт Холм
       const fits = Object.keys(WANTS).filter(f => WANTS[f].includes(V.cat)), f = V.value >= 120 && fits.includes('holm') ? 'holm' : fits.includes(c.faction) ? c.faction : fits[Math.floor(r() * fits.length)] || c.faction;
       if (f !== c.faction) for (let k = 0; k < 60; k++) { const t = townsfolkRec(Math.floor(r() * 1e6) + 5000 + k); if (t.faction === f) { Object.assign(c, t); break; } }
     }
-    if (!(teniUp && c.faction === 'teni') && ((V && i < 3) || r() < 0.6)) {
+    if (!(teniUp && c.faction === 'teni') && ((V && V.cat && i < 3) || r() < 0.6)) {
       // покупатель: что он попросит и сколько у него денег, решается, когда он подойдёт к окну, по тому, что есть в лавке (как в оригинале)
       c.kind = 'buy'; c.rs = Math.floor(r() * 1e9);
-      if (V && i < 3) { c.vcat = V.cat; c.vmul = 1 + Math.min(0.6, V.value / 250); }
+      if (V && V.cat && i < 3) { c.vcat = V.cat; c.vmul = 1 + Math.min(0.6, V.value / 250); }
       c.line = lines.buy[Math.floor(r() * lines.buy.length)];
       if (c.faction === 'podmoste' && perkLive('podmoste', 30) && G.rumorDay && r() < 0.5) { c.line = 'Тебе по-соседски скажу: нынче на мосту спрашивают ' + CATS[G.rumorDay].toLowerCase() + '. Придержи.'; c.tip = 1; }
     } else makeSeller(c, r);
@@ -4978,7 +5013,7 @@ function resolveBarter(c) {
 }
 function barterVal(it) { return Math.floor(priceIt(it) * BARTER_VALUE); }
 // цена экземпляра: зачерствевшая еда вдвое дешевле (лор 6, пометка портится)
-function priceIt(it) { const p = ITEMS[it.id].price; return it && it.fakeKnown ? Math.max(1, Math.round(p * fvOf(it.id))) : it && it.stale ? Math.max(1, Math.round(p / 2)) : p; }
+function priceIt(it) { const p = Math.round(ITEMS[it.id].price * newsMul(it.id)); return it && it.fakeKnown ? Math.max(1, Math.round(p * fvOf(it.id))) : it && it.stale ? Math.max(1, Math.round(p / 2)) : p; }
 // подсказка к вещи: имя, цена, описание и пометки словами
 function catSelect() {
   const have = new Set(); for (const it of G.grids.main.items) { if (!it.box) have.add(ITEMS[it.id].cat); else it.box.items.forEach(b => have.add(ITEMS[b.id].cat)); }
@@ -5064,7 +5099,7 @@ function resolveBuyer(c) {
   // бедные чаще просят дешёвое, Холм дорогое
   pool.sort((a, b) => ITEMS[a].price - ITEMS[b].price);
   const k = c.faction === 'holm' ? 1 - r() * r() : c.faction === 'podmoste' ? r() * r() : r();
-  const id = pool[Math.min(pool.length - 1, Math.floor(k * pool.length))], ref = ITEMS[id].price;
+  const id = pool[Math.min(pool.length - 1, Math.floor(k * pool.length))], ref = Math.round(ITEMS[id].price * newsMul(id));
   c.wants = [ITEMS[id].cat]; c.target = id;
   // как в оригинале: иногда просит конкретную вещь (можно продать одну или несколько таких), иногда любой товар разряда (можно набрать разного)
   const cat = c.wants[0], same = have.filter(i => i === id).length;
@@ -5073,7 +5108,7 @@ function resolveBuyer(c) {
   if (c.exact) { delete c.target; c.wantId = id; c.line = fresh((ITEM_LINE[id] || []).concat(ITEM_LINES.map(x => x.replace('{n}', ITEMS[id].name.toLowerCase())))); }
   else { const lc = LINE_CAT[c.line]; if (lc !== cat || (G.linesToday || []).includes(c.line)) c.line = fresh(WANT_LINES[cat] || WANT_LINES.food); else fresh([c.line]); }
   // сколько вещей ему по карману: чаще одна-две, иногда три-четыре
-  const q = r(), n = q < 0.4 ? 1 : q < 0.72 ? 2 : q < 0.9 ? 3 : 4, cheap = c.exact ? ref : Math.min(ref, ...have.filter(i => ITEMS[i].cat === cat).map(i => ITEMS[i].price));
+  const q = r(), n = q < 0.4 ? 1 : q < 0.72 ? 2 : q < 0.9 ? 3 : 4, cheap = c.exact ? ref : Math.min(ref, ...have.filter(i => ITEMS[i].cat === cat).map(i => Math.round(ITEMS[i].price * newsMul(i))));
   c.budget = Math.max(ref, Math.round((ref + cheap * (n - 1) * (c.exact && same < n ? 0.6 : 1)) * (1 + r() * 0.35) * (c.faction === 'holm' ? 1.35 : 1) * (c.vmul || 1)));
   if (c.faction === 'holm' && perkLive('holm', 30)) { c.budget = Math.round(c.budget * 1.25); c.perk = 'Холм: бюджет +25%'; }
   if (c.faction === 'holm' && origin('clerk')) c.budget = Math.round(c.budget * 1.15);
@@ -5168,7 +5203,7 @@ function renderScene(t) {
     lctx.drawImage(art, X, Y); castShadow(shadowMask, W, H, {w: art.width, h: art.height, rows: Array(art.height).fill('x'.repeat(art.width))}, X + 1, Y + 1);
   }
   if (G.flags.vitr) shelfY.forEach((y, row) => {
-    const items = G.grids.vitr.items.filter(i => Math.floor(i.y / SUB) === row); if (!items.length) return;
+    const items = G.grids.vitr.items.filter(i => Math.floor(i.y / SUB) === row && !ITEMS[i.id].sign); if (!items.length) return;
     const pr = String(items.reduce((t, i) => t + priceIt(i), 0));
     for (let yy = y + 1; yy < y + 8; yy++) for (let xx = 30; xx < 39; xx++) px(ctx, xx, yy, yy === y + 1 ? 'o' : (xx === 30 || yy === y + 7 ? 'h' : 'H'));
     microText(ctx, pr.slice(0, 2), 32, y + 2, 'r');
@@ -5586,7 +5621,7 @@ function R2(ramp, v) { return ramp[Math.max(0, Math.min(ramp.length - 1, Math.ro
 function hrForeground(fx, t) {
   for (const it of (G.flags.vitr ? G.grids.vitr.items : [])) { const art = itemArt(it.id, it.r), shelfY = [52, 76, 100]; fx.drawImage(art, 8 + it.x * CELL, shelfY[Math.floor(it.y / SUB)] - art.height); }
   if (G.flags.vitr) [52, 76, 100].forEach((y, row) => {
-    const items = G.grids.vitr.items.filter(i => Math.floor(i.y / SUB) === row); if (!items.length) return;
+    const items = G.grids.vitr.items.filter(i => Math.floor(i.y / SUB) === row && !ITEMS[i.id].sign); if (!items.length) return;
     const pr = String(items.reduce((s, i) => s + priceIt(i), 0));
     for (let yy = y + 1; yy < y + 8; yy++) for (let xx = 30; xx < 39; xx++) px(fx, xx, yy, yy === y + 1 ? 'o' : (xx === 30 || yy === y + 7 ? 'h' : 'H'));
     microText(fx, pr.slice(0, 2), 32, y + 2, 'r');
@@ -6610,6 +6645,8 @@ function startDay() {
   if (G.phase !== 'morning') return false;
   delete G.actEnd;
   G.vitrDay = vitrineEffect(); G.rumorDay = G.rumor || null; G.rumorLeft = G.rumorDay ? 2 : 0; G.rumor = null;
+  const nf = newsFx(); if (nf && !G.rumorDay) { G.rumorDay = nf.cat; G.rumorLeft = 2; }
+  G.wwLog = [];
   G.phase = 'day'; G.clock = G.wake === 'rested' ? 8 * 60 + 30 : G.wake === 'cold' ? 9 * 60 + 30 : 9 * 60; G.queue = makeQueue(G.day);
   G.log = {earned: 0, spent: 0, sold: 0, bought: 0, served: 0}; G.repDay = {};
   if (G.day >= 2 && !G.tray.length && usedCells(G.grids.main) >= G.grids.main.w * G.grids.main.h * 0.75) ach('tidy');
@@ -6854,7 +6891,7 @@ function deal() {
     if (c.faction === 'strazha' && guardCheck(c)) return 'caught';
     if (buyerLoupe(c)) return 'caught';
     const own = G.counter.items.filter(i => !i.offer);
-    if (isWhispered(c) && own.some(i => WW_IDS.includes(i.id))) addWhisper(4);   // продал носителю медь, воск или зелья
+    if (isWhispered(c)) { c.wwSold = true; if (own.some(i => WW_IDS.includes(i.id))) addWhisper(4); }   // продал носителю медь, воск или зелья
     crime(own.filter(i => i.stolen && !i.secret && (i.heat || 0) > 0).reduce((t, i) => t + priceIt(i), 0));   // сбыт тёплого краденого
     for (const o of own) { const it = detach(o.u); const p = firstFit(c.bagGrid, it); Object.assign(it, p, {theirs: true}); c.bagGrid.items.push(it); }
     const tip = Math.round(info.sum * 0.03 * sk('tongue')) + Math.round(info.sum * (dif().inc - 1)); G.coins += info.sum + tip; G.log.earned += info.sum + tip; G.log.sold += own.length; G.st = G.st || {}; G.st.sold = (G.st.sold || 0) + own.length; if (!c.hag) G.st.honest = (G.st.honest || 0) + 1; G.st.earned = (G.st.earned || 0) + info.sum + tip; G.st.cats = [...new Set([...(G.st.cats || []), ...own.map(i => ITEMS[i.id].cat)])]; if (tip) setTimeout(() => toast('Сверху за разговор: +' + tip + '.'), 500);
@@ -7043,7 +7080,7 @@ function lossListHtml() {   // опись пропаж: листок Страж�
     (list.length ? '<ul>' + list.map(e => '<li><b>' + esc(ITEMS[e.id].name) + '</b> - пропало ' + (G.day - e.day <= 0 ? 'сегодня' : G.day - e.day === 1 ? 'вчера' : (G.day - e.day) + ' дн. назад') + ', хозяин из ' + {podmoste: 'Подмостья', holm: 'Холма', volnye: 'Вольных', strazha: 'Стражи'}[e.fac] + (e.done ? ', уже приходил' : '') + '</li>').join('') + '</ul>' : '<p class="dim">Из того, что ты брал, ничего не числится.</p>') + '</details>';
 }
 /* ---------- нашёптанные (этап 10, требования 3.8, лор 3.3-3.6): случайные носители, ловчее зеркальце, арбалет, шкала Шёпота ---------- */
-const WW_IDS = ['wire', 'scrap', 'wax', 'thread', 'pearl', 'potion', 'tonic', 'sleepgrass'];
+const WW_IDS = ['wire', 'scrap', 'wax', 'thread', 'pearl', 'potion', 'brew', 'fevertonic'];
 const WW_LINES = ['Нам нужна медь. Мне нужна медь. Одному мне.', 'У вас тут тихо. Здесь хорошо слышно.', 'Сколько стоит горло? Простите. Сколько стоит воск.', 'Я сам так решил. Я всегда сам решаю.',
   'Вы не носите оберега. Это ничего. Это поправимо.', 'Мост сегодня гудит. Вы слышите? Нет? Жаль.', 'Возьму всё. Цена не важна. Цена не говорит.', 'Моя жена передаёт привет. Она тоже здесь. Все здесь.'];
 function addWhisper(v) { G.whisper = Math.max(0, Math.min(100, (G.whisper || 0) + v)); }
@@ -7087,7 +7124,7 @@ function shoot() {
   if (!c || G.phase !== 'day' || c.tut) { toast('Стрелять не в кого.'); return false; }
   if (c.kind === 'insp' || c.kind === 'officer') { toast('В стражу? Нет.'); return false; }
   G.st = G.st || {};
-  if (isWhispered(c)) { c.shot = true; const rw = 100; G.coins += rw; G.log.earned += rw; addRep('strazha', 5); addWhisper(-3); G.st.kills = (G.st.kills || 0) + 1; sndCoin();
+  if (isWhispered(c)) { c.shot = true; (G.wwLog = G.wwLog || []).push({n: c.name, how: 'застрелен'}); const rw = 100; G.coins += rw; G.log.earned += rw; addRep('strazha', 5); addWhisper(-3); G.st.kills = (G.st.kills || 0) + 1; sndCoin();
     toast('Болт попал. На виске проступила руна: это был нашёптанный. Стража платит ' + rw + ', Стража плюс 5, Шёпот минус 3.', 4600);
     clearCounterFor(c); scn.say = null; leave(''); return 'shot'; }
   c.shot = true;
@@ -7345,7 +7382,7 @@ function release() {
   return 'release';
 }
 function leave(line) {
-  if (G.cust && !G.cust.shot && isWhispered(G.cust)) addWhisper(8);   // отпущенный нашёптанный
+  if (G.cust && !G.cust.shot && isWhispered(G.cust)) { addWhisper(8); (G.wwLog = G.wwLog || []).push({n: G.cust.name, how: G.cust.wwSold ? 'ушёл с покупкой' : 'ушёл ни с чем'}); }   // отпущенный нашёптанный
   scn.leave = {p: personOf(G.cust), t0: performance.now()};
   lastBye = line ? (G.cust.name + ': ' + line) : '';
   if (line) say(line, scn.leave.p, G.cust.name, 0, true); else scn.say = null;
@@ -7386,9 +7423,11 @@ function toEvening() {
 function vitrineEffect() {
   if (!G.flags.vitr || !G.grids.vitr.items.length) return null;
   const by = {}; let value = 0;
-  for (const it of G.grids.vitr.items) { const c = ITEMS[it.id].cat; by[c] = (by[c] || 0) + 1; value += ITEMS[it.id].price; }
+  const signs = G.grids.vitr.items.filter(it => ITEMS[it.id].sign).map(it => it.id);
+  for (const it of G.grids.vitr.items) { if (ITEMS[it.id].sign) continue; const c = ITEMS[it.id].cat; by[c] = (by[c] || 0) + 1; value += ITEMS[it.id].price; }
   const cat = Object.keys(by).sort((a, b) => by[b] - by[a])[0];
-  return WANTS.podmoste.concat(WANTS.holm, WANTS.strazha, WANTS.teni, WANTS.volnye).includes(cat) ? {cat, value} : null;
+  const ok = cat && WANTS.podmoste.concat(WANTS.holm, WANTS.strazha, WANTS.teni, WANTS.volnye).includes(cat);
+  return ok || signs.length ? {cat: ok ? cat : null, value, signs} : null;
 }
 /* ---------- ночь (этап 4а): карта, часы до рассвета, дом ---------- */
 // Ночь не кончается сама: дорога и дела двигают часы, утро только после сна в кровати дома (требования 3.11, 3.25)
@@ -8148,6 +8187,7 @@ function fillDrawer() {
     b.innerHTML = '<h3>Старая мельница, лавка Гордея</h3><p class="dim">Пахнет маслом и стружкой. Гордей не видит, но слышит, как ты считаешь монеты.</p><div class="shop" id="shopList">' +
       ['sack', 'crate', 'chest'].map(id => '<div class="sh"><span class="ic" data-ic="' + id + '"></span><span class="tx"><b>' + ITEMS[id].name + '</b><br><span class="dim">снаружи ' + ITEMS[id].w + 'x' + ITEMS[id].h + ', внутри ' + ITEMS[id].box.w + 'x' + ITEMS[id].box.h + (ITEMS[id].box.hidden ? ', стража не найдёт' : '') + '</span></span><button class="px" data-buy="' + id + '"' + (G.coins < ITEMS[id].price ? ' disabled' : '') + '>' + ITEMS[id].price + '</button></div>').join('') +
       '<div class="sh"><span class="ic"></span><span class="tx"><b>Вязанка дров</b><br><span class="dim">для печи дома, сейчас ' + homeState().wood + ' шт.</span></span><button class="px" data-buy="wood"' + (G.coins < 4 ? ' disabled' : '') + '>4</button></div>' +
+      (G.flags.vitr && G.day >= 3 ? '<p class="dim" style="margin:.5rem 0 .2rem">Для витрины: вывеска зовёт оптовика своего разряда, чёрная лампа зовёт воров. Работают, если стоят на витрине, когда открываешь ставни.</p>' + ['sgnfood', 'sgnmed', 'sgnmetal', 'sgnlux', 'blacklamp'].map(id => '<div class="sh"><span class="ic" data-ic="' + id + '"></span><span class="tx"><b>' + ITEMS[id].name + '</b><br><span class="dim">' + ITEMS[id].d + '</span></span><button class="px" data-buy="' + id + '"' + (G.coins < ITEMS[id].price ? ' disabled' : '') + '>' + ITEMS[id].price + '</button></div>').join('') : '') +
       (G.day >= 6 ? ['tmirror', 'tbow'].filter(id => !(G.tools && G.tools[ITEMS[id].tool])).map(id => '<div class="sh"><span class="ic" data-ic="' + id + '"></span><span class="tx"><b>' + ITEMS[id].name + '</b><br><span class="dim">' + ITEMS[id].d + '</span></span><button class="px" data-buy="' + id + '"' + (G.coins < ITEMS[id].price ? ' disabled' : '') + '>' + ITEMS[id].price + '</button></div>').join('') : '') +
       (!(G.tools && G.tools.key) ? '<div class="sh"><span class="ic" data-ic="tkey"></span><span class="tx"><b>Часовой ключ и урок</b><br><span class="dim">Гордей научит открывать механизмы и видеть поломку внутри</span></span><button class="px" data-buy="tkey"' + (G.coins < ITEMS.tkey.price ? ' disabled' : '') + '>' + ITEMS.tkey.price + '</button></div>' : '') +
       (sh ? '<div class="sh"><span class="ic"></span><span class="tx"><b>' + sh.name + '</b><br><span class="dim">' + shelfText(G.shelves || 0) + '</span></span><button class="px" data-buy="shelf"' + (G.coins < sh.price ? ' disabled' : '') + '>' + sh.price + '</button></div>' : '') +
@@ -8203,7 +8243,8 @@ function fillDrawer() {
       (G.gifts || []).map(t => '<p style="color:#8fc46a">' + esc(t) + '.</p>').join('') +
       (G.perkNews || []).map(x => '<p style="color:' + (x.up ? '#8fc46a' : '#d9543f') + '">' + esc(x.t) + '.</p>').join('') +
       (rd.length ? '<p>Вчера: ' + rd.map(f => FACTIONS[f].name + ' ' + (G.repDay[f] > 0 ? '+' : '') + G.repDay[f]).join(', ') + '.</p>' : '') +
-      (news.length ? '<div class="news"><b>МОСТОВОЙ ЛИСТОК</b>' + news.map(n => '<p>' + esc(n) + '</p>').join('') + '</div>' : '') +
+      (news.length ? '<div class="news"><b>МОСТОВОЙ ЛИСТОК</b>' + news.map(n => '<p>' + esc(n) + '</p>').join('') + (newsFx() ? '<p><i>На мосту сегодня: ' + esc(newsFx().t) + '.</i></p>' : '') + '</div>' : '') +
+      ((G.wwLog || []).length ? '<p style="color:#8fc46a">Вчера у окна были нашёптанные: ' + G.wwLog.map(w => esc(w.n) + ' (' + w.how + ')').join(', ') + '.</p>' : '') +
       '<p class="wx"><b>Погода:</b> ' + esc(WEATHER[weatherOf(G.day)].line) + '</p>' +
       '<div class="rows">' + (G.bought ? '<div><span>Лавка</span><span>выкуплена</span></div>' : nd ? '<div><span>Аренда на ' + nd + '-й день</span><span class="num">' + RENT[nd] + '</span></div><div><span>Выкуп в день аренды</span><span class="num">' + BUYOUT[nd] + '</span></div>' : '') + '</div>' +
       '<div class="btnRow"><button class="px on" id="bOpen">Начать день</button></div>';
