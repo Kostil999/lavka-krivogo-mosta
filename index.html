@@ -81,7 +81,7 @@ kbd{display:none;font-family:"PT Sans",sans-serif;font-size:.72rem;font-weight:7
 #cFac{font-size:.85rem}
 .aucLot{display:flex;align-items:center;gap:.4rem;margin:.35rem 0;flex-wrap:wrap}.aucLot .tx{flex:1;min-width:6rem}.aucLot{border-top:1px solid #c9a65a;padding-top:.35rem}.aucBids{display:grid;grid-template-columns:repeat(3,1fr);gap:.3rem;width:100%}.aucBids button{min-height:44px;font-size:.85rem;padding:.15rem .4rem;display:flex;flex-direction:column;align-items:center;line-height:1.1}.aucBids small{font-size:.66rem;opacity:.8;font-family:inherit}.aucRes{font-weight:700}
 [data-tim]{flex:1 1 100%;flex-direction:column;display:flex;align-items:center}[data-tim] small{display:block;font-size:.72rem;opacity:.85;font-family:inherit;font-weight:400}
-#bStory{font-size:.78rem;min-height:40px;padding:.1rem .5rem;border-color:#8fc46a}
+#storyBtns{display:contents}#storyBtns button{font-size:.78rem;min-height:40px;padding:.1rem .5rem;border-color:#8fc46a}
 #bMirror{font-size:.78rem;min-height:40px;padding:.1rem .5rem}
 #cType{margin-left:auto;font-size:.78rem;padding:.05rem .35rem;border:2px solid #9a6a3c;color:var(--flame)}
 #cType.sell{border-color:var(--strazha);color:var(--strazha)}
@@ -431,7 +431,7 @@ body:not(.pc) .gi .pr,body:not(.pc) .gi .bx,body:not(.pc) .sceneGrid .glab,body:
     <section id="side">
       <div id="cust">
         <div id="cFull" class="hidden">
-          <div class="head"><b id="cName" class="px"></b><span id="cFac"></span><span id="cType" class="px"></span><button id="bMirror" class="px hidden">Зеркальце<kbd>Z</kbd></button><button id="bStory" class="px hidden"></button></div>
+          <div class="head"><b id="cName" class="px"></b><span id="cFac"></span><span id="cType" class="px"></span><button id="bMirror" class="px hidden">Зеркальце<kbd>Z</kbd></button><span id="storyBtns"></span></div>
           <div id="cLine"></div>
           <div id="cInfo"></div>
           <div id="cBag" class="bagBox"></div>
@@ -6618,7 +6618,7 @@ function perform(type, d) {
     case 'guard': return callGuard();
     case 'mirror': return mirrorLook();
     case 'guild': return guildOrder(d);
-    case 'story': return storyAct();
+    case 'story': return storyAct(d);
     case 'tim': return timChoice(d);
     case 'auc': return aucBid(d);
     case 'order': return orderGive(d);
@@ -6992,13 +6992,17 @@ const INSP_LINES = ['Обход Стражи. Открывай склад, см�
 const INSP_MUDDY = ['Жалованье третий месяц не платят. Ну, показывай, что там у тебя.', 'Служба собачья, денег нет. Проверка, лавочник.'];
 function addInspector(day, q, r) {
   if (G.officer) { const c = strazhaRec(Math.floor(r() * 1e6) + 5100); c.kind = 'officer'; c.name = 'Офицер Стражи'; c.line = 'Дело на тебя толстое. Будем решать сегодня.'; q.unshift(c); return; }
+  const S = story();
+  if (day === 3 && !S.v3) { S.v3 = 'due'; G.insp = true; }   // первый обход проводит сам капитан Вега (лор 8.3)
   if (!G.insp) return;
+  if (S.vegaShield === 'ready' && day > 3) { S.vegaShield = 'used'; G.insp = false; G.vegaSaved = true; return; }   // союз с Вегой: одну проверку он отменяет
   const c = strazhaRec(Math.floor(r() * 1e6) + 5300); c.kind = 'insp'; c.muddy = r() < 0.4;
+  if (S.v3 === 'due' && day === 3) { const V = CAST_BY.vega; Object.assign(c, {cast: 'vega', seed: V.seed, name: V.name, faction: 'strazha', muddy: false, honest: true, line: 'Капитан Вега, мостовая стража. Покажи склад.'}); S.v3 = 'done'; q.splice(Math.min(q.length, 2), 0, c); return; }
   c.line = c.muddy ? INSP_MUDDY[Math.floor(r() * INSP_MUDDY.length)] : INSP_LINES[Math.floor(r() * INSP_LINES.length)];
   q.splice(Math.min(q.length, 2 + Math.floor(r() * Math.max(1, q.length - 2))), 0, c);
 }
 function bribePrice() { return Math.max(30, Math.min(300, 40 + 4 * G.day - (G.rep.strazha || 0))); }
-function bribeChance(c) { return c.muddy ? 0.8 : 0.05; }
+function bribeChance(c) { return c.honest ? 0 : c.muddy ? 0.8 : 0.05; }
 function bribeWord(c) { const p = bribeChance(c); return p >= 0.7 ? 'возьмёт скорее всего' : p >= 0.3 ? 'может взять' : 'вряд ли возьмёт'; }
 // что найдёт обыск: склад, открытые хранилища, лоток, прилавок, витрина. Ящик с двойным дном не трогают
 function searchFind() {
@@ -7012,14 +7016,15 @@ function searchFind() {
 function inspect() {
   const c = G.cust; if (!c || c.kind !== 'insp') return false;
   const found = searchFind();
-  if (!found.length) { addRep('strazha', 2); toast('Обыск ничего не нашёл. Стража плюс 2.', 3000); leave('Чисто. Работай.'); return 'insp'; }
+  if (!found.length) { addRep('strazha', 2); toast('Обыск ничего не нашёл. Стража плюс 2.', 3000); leave(c.cast === 'vega' ? 'Чисто. Пока. Будка эта всегда притягивала дрянь, не будь как прежний хозяин.' : 'Чисто. Работай.'); return 'insp'; }
+  { const S = story(); if (S.vega === 'lied' && G.day < 9 && found.some(i => ITEMS[i.id].contra)) { S.vega = 'broken'; addRep('strazha', -25); toast('Ты обещал Веге сообщать о контрабанде, а она лежит у тебя. Стража минус 25, союз разорван.', 4200); } }
   const fine = found.reduce((s, i) => s + ITEMS[i.id].price, 0);
   found.forEach(i => { const f = findAny(i.u); if (f) detach(i.u); else if (G.tray.includes(i)) G.tray.splice(G.tray.indexOf(i), 1); });
   addRep('strazha', -5); G.st = G.st || {}; G.st.caught = (G.st.caught || 0) + 1; G.heat = heatNow(); G.evid = Math.min(EVID_MAX, (G.evid || 0) + 5);
   if (G.coins < fine) { G.coins = 0; toast('Нашли: ' + found.map(i => ITEMS[i.id].name.toLowerCase()).join(', ') + '. Штраф ' + fine + ', платить нечем.', 4000); leave('Платить нечем? Тогда пойдёшь со мной.'); setTimeout(() => endGame('jail'), 1600); return 'insp'; }
   G.coins -= fine; G.log.spent += fine;
   toast('Нашли: ' + found.map(i => ITEMS[i.id].name.toLowerCase()).join(', ') + '. Изъято, штраф ' + fine + '. Стража минус 5, улики плюс 5.', 4200);
-  leave('Это изымаю. Штраф заплачен, но я тебя запомнил.'); return 'insp';
+  leave(c.cast === 'vega' ? 'Плати или пошли со мной. Выбирай быстро, у меня ещё девять лавок.' : 'Это изымаю. Штраф заплачен, но я тебя запомнил.'); return 'insp';
 }
 function bribe() {
   const c = G.cust; if (!c || c.kind !== 'insp') return false;
@@ -7157,6 +7162,7 @@ function mirrorLook() {
   if (!c || G.phase !== 'day') { toast('В зеркальце смотрят на того, кто у окна.'); return false; }
   if (G.mirrorDay === G.day) { toast('Зеркальце мутное до завтра: один взгляд в день.'); return false; }
   G.mirrorDay = G.day; LUPA = {mirror: true, u: 0, id: '', chk: {}, zone: null};
+  if (c.story === 'vega9' && !isWhispered(c)) { const S = story(); if (!S.vegaTrust) { S.vegaTrust = true; addRep('strazha', 15); setTimeout(() => toast('Вега заметил зеркальце: Проверил меня? Правильно. Я бы тоже проверил. Стража плюс 15.', 4600), 300); } }
   clearTimeout(toast.t); $('toast').classList.add('hidden');
   renderLupa(); $('lupaOv').classList.remove('hidden'); return 'mirror';
 }
@@ -7180,6 +7186,11 @@ function shoot() {
   if (!(G.tools && G.tools.bow)) { toast('Арбалет ещё не твой: его делает Гордей.'); return false; }
   if (!c || G.phase !== 'day' || c.tut) { toast('Стрелять не в кого.'); return false; }
   if (c.kind === 'insp' || c.kind === 'officer') { toast('В стражу? Нет.'); return false; }
+  if (c.story === 'vega9') { const S = story(); c.shot = true; S.v9 = 'shot';
+    if (isWhispered(c)) { G.coins += 150; G.log.earned += 150; addRep('strazha', 10); addWhisper(-3); S.muhin = true; toast('Болт попал. Под капюшоном светится руна: капитан Вега был нашёптанным. Награда 150, Стража плюс 10. Капитаном теперь станет Мухин.', 5600); clearCounterFor(c); leave(''); return 'shot'; }
+    G.falseShots = (G.falseShots || 0) + 1 + (G.diff === 'brutal' ? 1 : 0); const fine = Math.min(G.coins, 400); G.coins -= fine; G.log.spent += fine; addRep('strazha', -50); addRep('podmoste', -20); S.vegaDead = true;
+    if (G.falseShots >= 2) { toast('Ты убил капитана Вегу, и он был чист. Второй невинный: колодки.', 4200); clearCounterFor(c); leave(''); setTimeout(() => endGame('jail'), 1600); return 'shot'; }
+    toast('Ты убил капитана Вегу. Он был просто измотан. Суд: штраф ' + fine + ', Стража минус 50, Подмостье минус 20. Ещё один невинный - колодки.', 6000); clearCounterFor(c); leave(''); return 'shot'; }
   G.st = G.st || {};
   if (isWhispered(c)) { c.shot = true; (G.wwLog = G.wwLog || []).push({n: c.name, how: 'застрелен'}); const rw = 100; G.coins += rw; G.log.earned += rw; addRep('strazha', 5); addWhisper(-3); G.st.kills = (G.st.kills || 0) + 1; sndCoin();
     toast('Болт попал. На виске проступила руна: это был нашёптанный. Стража платит ' + rw + ', Стража плюс 5, Шёпот минус 3.', 4600);
@@ -7331,12 +7342,20 @@ function addStory(day, q, r) {
     put({cast: 'ferapont', faction: 'volnye', seed: F.seed, name: F.name, story: 'fer8', kind: 'buy', wants: ['lux'], budget: 40, storyBtn: 'Отдать ему письма', line: 'Табаку бы мне. И шепни, если есть что для листка. Город должен знать, кто жёг склад.', greet: 'Глашатай читает всё, что ему приносят. Почти всё.'}, 4); }
   if (day === 10 && !S.n10 && S.tim && S.tim !== 'turnin' && !S.nikaDead) { const ww = (G.whisper || 0) >= 70;
     put(Object.assign({}, base, {story: 'nika10', kind: 'buy', wants: ['food'], budget: 12, wsp: ww, line: ww ? 'Брат говорит, что всё хорошо. Брат теперь тоже тут.' : S.tim === 'warn' ? 'Я ухожу к брату, к Вольным. Пришла сказать спасибо. И хлеба в дорогу.' : 'Брата так и не нашли. Я уезжаю. Хлеба в дорогу, если можно.', greet: ww ? 'Все здесь. Вы тоже скоро услышите.' : 'Больше я сюда не приду.'}), 2); }
+  const V = CAST_BY.vega, vb = {cast: 'vega', faction: 'strazha', seed: V.seed, name: V.name};
+  if (day === 5 && !S.vega) put(Object.assign({}, vb, {story: 'vega5', kind: 'buy', wantId: 'bandage', wants: ['med'], budget: 30, line: 'Ты стоишь у моста. Ты видишь, кто что тащит. Сообщай мне о контрабанде, и я прикрою тебя, если прикроют тебя другие.', greet: 'Бинтов дай. У стражи на лекаря денег нет.', storyOpts: [['ally', 'Согласиться'], ['lied', 'Согласиться для вида'], ['refused', 'Отказать']]}), 1);
+  if (day === 9 && !S.v9) { const ww = (G.whisper || 0) >= 50 || (S.vega === 'refused' && (G.whisper || 0) >= 35); S.vegaWW = ww;
+    put(Object.assign({}, vb, {name: 'Человек в рыбацком плаще', story: 'vega9', kind: 'buy', wants: ['med', 'herb'], budget: 60, wsp: ww, line: ww ? 'Мы проверили мост. Мост чист. Мы устали проверять.' : 'Не спал три недели. Мост гудит, понимаешь? Или я с ума схожу.', greet: 'Отвару дай. И сон-травы. Вместе.'}), 4); }
   if (day === 5 && !S.n5) { const c = Object.assign({}, base, {kind: 'buy', wants: ['food'], budget: 0, talk: true, line: 'Вы видели плакат. Это неправда. Он не жёг склад, он видел, кто жёг.', greet: 'Если он придёт к вам... Нет. Он не придёт.'}); q.push(c); }
 }
 function hasLetters() { return shopStock().some(i => i.id === 'letters'); }
 function takeLetters() { const it = shopStock().find(i => i.id === 'letters'); if (it) detach(it.u); return !!it; }
-function storyAct() {   // кнопка сюжета у посетителя
-  const c = G.cust; if (!c || !c.storyBtn || c.storyUsed) return false;
+function storyAct(k) {   // кнопка сюжета у посетителя
+  const c = G.cust; if (!c || !(c.storyBtn || c.storyOpts) || c.storyUsed) return false;
+  if (c.story === 'vega5') { const S = story(); if (!['ally', 'refused', 'lied'].includes(k)) return false; c.storyUsed = true; S.vega = k;
+    if (k === 'refused') { addRep('strazha', -5); toast('Вега: Твоё дело. Но помни, кто здесь стоит, когда горит. Стража минус 5.', 4600); }
+    else { addRep('strazha', 10); if (k === 'ally') addRep('teni', -10); if (k === 'ally') S.vegaShield = 'ready'; toast(k === 'ally' ? 'Вега кивнул: Один раз я за тебя заступлюсь. Стража плюс 10, Тени минус 10: на мосту такое замечают.' : 'Ты кивнул и подумал о своём. Стража плюс 10. Если Вега найдёт у тебя контрабанду до 9-го дня, союзу конец.', 5000); }
+    renderUI(); return 'story'; }
   if (c.story === 'sorokin8' || c.story === 'fer8') {
     if (story().letters) { toast('Писем у тебя больше нет.'); return false; }
     if (!takeLetters()) { toast('Писем при тебе нет: они должны лежать на складе или на лотке.'); return false; }
@@ -7355,7 +7374,8 @@ function storyDeal(c, sold) {   // после сделки с сюжетным �
   if (c.story === 'nika10') S.n10 = 'sold';
   if (c.story === 'nika4') { S.n4 = 'bought'; if (c.hag) { S.robbed = true; addRep('podmoste', -5); toast('Ника взяла деньги и не подняла глаз. Подмостье минус 5: на мосту узнают, как ты сбил цену.', 4200); } }
 }
-function storyLeave(c) { const S = story(); if (c.story === 'nika7' && !S.n7) S.n7 = 'no'; if (c.story === 'nika10') { if (c.shot) S.nikaDead = true; S.n10 = S.n10 || (c.wsp ? 'whisper' : 'bye'); } if (c.story === 'nika2' && !S.n2) S.n2 = 'no'; if (c.story === 'nika4' && !S.n4) S.n4 = 'no'; if (c.story === 'nika5') S.n5 = 'seen'; }
+function storyLeave(c) { const S = story(); if (c.story === 'vega9' && !c.shot) { S.v9 = 'free'; if (isWhispered(c)) addWhisper(7); }   // отпущенный нашёптанный Вега: Шёпот +15 вместе с обычными +8
+  if (c.story === 'vega5' && !c.storyUsed && !S.vega) { S.vega = 'refused'; addRep('strazha', -5); } if (c.story === 'nika7' && !S.n7) S.n7 = 'no'; if (c.story === 'nika10') { if (c.shot) S.nikaDead = true; S.n10 = S.n10 || (c.wsp ? 'whisper' : 'bye'); } if (c.story === 'nika2' && !S.n2) S.n2 = 'no'; if (c.story === 'nika4' && !S.n4) S.n4 = 'no'; if (c.story === 'nika5') S.n5 = 'seen'; }
 // ночь пятого дня: Тимоха стучит в ставню
 function timHtml() {
   const S = story(); if (G.day !== 5 || S.tim || G.phase !== 'night') return '';
@@ -7372,12 +7392,16 @@ function timChoice(k) {
 }
 function storyMorning() {   // утренние строки линии
   const S = story(), out = [];
-  if (G.day >= 6 && !S.tim && (G.story.n5 || G.day === 6)) { S.tim = 'silent'; S.timCaught = rng(G.seed + 5051)() < 0.5; out.push('Ночью кто-то стучал в ставню, но ты не открыл'); }
+  if (G.day >= 6 && !S.tim && S.n5) { S.tim = 'silent'; S.timCaught = rng(G.seed + 5051)() < 0.5; out.push('Ночью кто-то стучал в ставню, но ты не открыл'); }
   if (G.day === 6 && S.tim === 'turnin') out.push('Ника не пришла за хлебом. Соседи говорят, она с ночи сидит у ворот караулки');
   if (G.day === 6 && S.tim === 'warn') out.push('На Медной ночью была погоня. Говорят, ушёл');
   if (G.day === 7 && S.tim === 'silent') { if (S.timCaught) { out.push('Тимоху Ряднова взяли на пристанях. Ты не звал стражу, но и ставню не открыл'); G.wanted = G.wanted || {}; G.wanted.timokha = 'caught'; } else out.push('Тимоха Ряднов так и не нашёлся. На пристанях говорят, ушёл сам'); }
   if (G.day === 8 && (S.tim === 'turnin' || S.timCaught)) out.push('На рассвете у караулки повесили Тимоху Ряднова. Ника в толпе не плакала');
   if (G.day === 9 && S.n7 === 'bought' && !S.letters && hasLetters()) { S.letters = 'keep'; out.push('Письма Сорокина так и лежат у тебя. Холм не знает, где они. Пока не знает'); }
+  if (G.vegaSaved) { G.vegaSaved = false; out.push('Утром у лавки остановился патруль, но капитан Вега махнул рукой, и обход прошёл мимо. Больше он так делать не будет'); }
+  if (G.day === 10 && S.v9 === 'free' && !S.vegaWW) out.push('Капитан Вега снова в форме. Проходя мимо, кивнул тебе: спасибо за отвар');
+  if (G.day === 10 && S.v9 === 'free' && S.vegaWW) out.push('Ночью стража ходила по мосту строем и молча. Говорят, ищут какой-то ларец');
+  if (G.day === 10 && S.muhin) out.push('Новый капитан мостовой стражи - лейтенант Мухин. Первым делом он поднял пошлину на рыбу');
   if (G.day === 9 && S.letters === 'volnye') out.push('Мостовой листок вышел с письмами Сорокина. Совет требует объяснений, Сорокин не выходит из дома');
   if (G.day === 9 && S.letters === 'holm') out.push('Дом Сорокиных объявил, что поджигатель склада найден и наказан. Дело закрыто');
   return out;
@@ -8296,7 +8320,7 @@ function renderCounter() {
   $('bHag').classList.toggle('hidden', !hagOpen());
   $('bBow').classList.toggle('hidden', !(G.tools && G.tools.bow && G.day >= 6 && G.phase === 'day' && G.cust && !G.cust.tut));
   $('bMirror').classList.toggle('hidden', !(G.tools && G.tools.mirror && G.phase === 'day' && G.cust)); $('bMirror').disabled = G.mirrorDay === G.day;
-  { const c = G.cust, on = !!(c && c.storyBtn && !c.storyUsed && G.phase === 'day'); $('bStory').classList.toggle('hidden', !on); if (on) $('bStory').textContent = c.storyBtn; }
+  { const c = G.cust, on = !!(c && (c.storyBtn || c.storyOpts) && !c.storyUsed && G.phase === 'day'), opts = on ? (c.storyOpts || [[1, c.storyBtn]]) : [], h = opts.map(o => '<button class="px" data-sk="' + o[0] + '">' + o[1] + '</button>').join(''); if ($('storyBtns').dataset.h !== h) { $('storyBtns').innerHTML = h; $('storyBtns').dataset.h = h; } }
   $('bGuard').classList.toggle('hidden', !(G.day >= 3 && G.phase === 'day' && G.cust && !G.cust.tut));
   if (!hagOpen()) $('hagBox').classList.add('hidden');
   if (c && c.hag) $('bDeal').firstChild.textContent = info.label + (c.kind === 'sell' ? ' -' : ' +') + Math.round(c.hag * 100) + '%';
@@ -8913,7 +8937,7 @@ window.addEventListener('deviceorientation', e => {
 $('bDeal').onclick = () => act('deal');
 $('bHag').onclick = () => act('hagmenu');
 $('bMirror').onclick = () => act('mirror');
-$('bStory').onclick = () => act('story');
+$('storyBtns').onclick = e => { const b = e.target.closest('[data-sk]'); if (b) act('story', b.dataset.sk); };
 $('cInfo').addEventListener('click', e => { if (e.target.closest('#bLupa')) act('lupa'); if (e.target.closest('#bBribe')) act('bribe'); const ow = e.target.closest('[data-ow]'); if (ow) act('owner', ow.dataset.ow); });
 function hagMenu() {
   if (!hagOpen()) return false;
