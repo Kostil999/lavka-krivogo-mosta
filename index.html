@@ -1475,7 +1475,10 @@ const CAST = [
     mouth: 'smile', mouthW: 6, cloth: {style: 'shawl', ramp: 'linen', ramp2: 'olive'}, acc: ['charm'], broad: 22},
   {id: 'frol', name: 'Грузчик Фрол', faction: 'podmoste', seed: 22, role: 'Нашёптанный. Знак на виске, улыбка не уходит.',
     skin: 'tan', head: {rx: 10, ry: 13, jaw: 0.2}, hair: {style: 'short', color: 'brown'}, beard: 'stub', eyes: {iris: 'o'}, brow: 'flat',
-    cloth: {style: 'shirt', ramp: 'linen', ramp2: 'brown'}, acc: ['charm'], whisper: true, broad: 23}
+    cloth: {style: 'shirt', ramp: 'linen', ramp2: 'brown'}, acc: ['charm'], whisper: true, broad: 23},
+  {id: 'varnak', name: 'Варнак Козодой', faction: 'town', seed: 31, role: 'Речной хозяин с низовьев. Держит баржи до самого моря, хочет пристани Кривомоста.',
+    skin: 'tan', head: {rx: 10.5, ry: 12.5, jaw: 0.18, sq: 3}, hair: {style: 'wild', color: 'black'}, beard: 'full', eyes: {iris: 'b'}, brow: 'flat', browThick: true, nose: 'big', mouth: 'smile', ruddy: true,
+    cloth: {style: 'vest', ramp: 'navy', ramp2: 'linen'}, acc: ['earring', 'chain'], broad: 25}
 ];
 const CAST_BY = {}; CAST.forEach(c => CAST_BY[c.id] = c);
 // постоянные клиенты (этап 5, лор 5.21): приходят в свои дни, первая фраза своя на каждый визит, просьба как у рядовых
@@ -7358,6 +7361,13 @@ function addStory(day, q, r) {
   const MP = CAST_BY.mentor, mb = {cast: 'mentor', faction: 'mentor', seed: MP.seed, name: MP.name};
   if (day === 4 && !S.m4) put(Object.assign({}, mb, {story: 'mentor4', kind: 'buy', wants: [], budget: 0, talk: true, line: 'Подержи у себя неделю. Под прилавком, на складе, где хочешь. Не открывай.', greet: 'То, что лучше держать у моста. Если придёт стража, скажи, что это мой долг.', storyOpts: [['take', 'Взять ларец'], ['ask', 'Спросить, что там']]}), 2);
   if (day === 8 && S.m4 === 'took' && !S.m8) put(Object.assign({}, mb, {story: 'mentor8', kind: 'buy', wants: [], budget: 0, talk: true, line: 'Ларец цел? Хорошо. Ещё два дня, и я его заберу.', greet: 'Ты сегодня смотришь на меня странно.', storyOpts: [['asked', 'Спросить прямо'], ['silent', 'Промолчать'], ['open', 'Ночью проверить ларец']]}), 1);
+  // второе действие: Ульяна (задаток вместо заклада), Варнак и Сыч
+  { const U = CAST_BY.ulyana, ub = {cast: 'ulyana', faction: 'town', seed: U.seed, name: U.name}, VR = CAST_BY.varnak, vr = {cast: 'varnak', faction: 'town', seed: VR.seed, name: VR.name}, SY = CAST_BY.sych;
+    if (day === 12 && !S.uly) put(Object.assign({}, ub, {story: 'uly12', kind: 'buy', wants: [], budget: 0, talk: true, line: 'Мне к восемнадцатому нужно три склянки лампового масла и два куска воска. Плачу девяносто вперёд, сейчас. Принесёшь - ещё тридцать сверху.', greet: 'Ты новый на мосту. Я Ульяна, с Медной улицы. Я плачу вперёд и слово держу. Того же жду.', storyOpts: [['take', 'Взять задаток'], ['no', 'Отказаться']]}), 2);
+    if (day === 18 && S.uly && S.uly.st === 'took') put(Object.assign({}, ub, {story: 'uly18', kind: 'buy', wants: [], budget: 0, talk: true, line: 'Восемнадцатое. Три масла, два воска. Или мои девяносто назад.', greet: 'Я пришла, как договорились.', storyOpts: [['give', 'Отдать масло и воск'], ['refund', 'Вернуть 90']]}), 1);
+    if (day === 13 && !S.varnak) put(Object.assign({}, vr, {story: 'varnak13', kind: 'buy', wants: ['metal'], budget: 220, line: 'Беру всё медное, что есть. И ещё дело: мои баржи ходят до моря. Будешь брать мой товар - будешь богат.', greet: 'Ха! Вот она, будка на мосту. Варнак Козодой, с низовьев.', storyOpts: [['deal', 'Брать его товар'], ['no', 'Отказаться от дела']]}), 3);
+    if ((day === 14 || day === 16) && S.varnak === 'deal') { const lot = ['wire', 'wire', 'scrap', 'oil'].map(id => ({id, price: Math.max(1, Math.round(ITEMS[id].price * 0.55))})); put(Object.assign({}, vr, {story: 'varnakLot', kind: 'sell', lot, price: lot.reduce((t, o) => t + o.price, 0), line: 'Медь с баржи, масло. Дешевле, чем у Сыча на ярмарке. Не спрашивай, откуда.', greet: 'Как договаривались.'}), 2); }
+    if (day === 14 && S.varnak === 'deal' && !S.sych14) put(Object.assign({}, {cast: 'sych', faction: 'teni', seed: SY.seed, name: SY.name}, {story: 'sych14', kind: 'buy', wants: [], budget: 0, talk: true, line: 'Варнак тебе медь возит. Пристани мои двадцать лет. Выбирай, с кем ты.', greet: 'Тихо. Я ненадолго.', storyOpts: [['drop', 'Порвать с Варнаком'], ['stay', 'Остаться с Варнаком']]}), 4); }
   if (day === 11 && ['volnye', 'stone', 'kept'].includes(S.seal) && !S.m11) q.push(Object.assign({}, mb, {story: 'mentor11', kind: 'buy', wants: [], budget: 0, talk: true, line: S.seal === 'kept' ? 'Печать всё ещё у тебя. Теперь её будут искать все: Холм, Тени, Вольные. Решай быстрее них.' : S.seal === 'stone' ? 'Камень держит. Я слышал его ночью. Дальше решать тебе, я своё сделал.' : 'Агата держит Печать и думает, что держит город. Дальше решать тебе.', greet: 'Я ненадолго.'}));
   if (day === 10 && S.m4 === 'took' && !S.seal) { const say = S.m8 === 'asked' ? 'Я тоже умру. Знак у меня на горле, ты видел шрам. Я не прошу меня жалеть. Я прошу решить.' : S.mOpened ? 'Ты читал тетрадь. Тогда ты знаешь, что можно иначе.' : 'Решай. Меня не спрашивай, я своё решил давно.';
     const opts = [['use', 'Использовать Печать'], ['volnye', 'Отдать Вольным'], ['holm', 'Продать Холму']]; if (S.mOpened) opts.push(['stone', 'Вернуть в замковый камень']);
@@ -7373,6 +7383,20 @@ function storyAct(k) {   // кнопка сюжета у посетителя
     if (k !== 'take') return false;
     const it = mkItem('casket'); if (!autoStore(it, true)) { toast('Ларцу нужно место 2x2 на складе. Освободи, Наставник подождёт.', 3600); return false; }
     c.storyUsed = true; S.m4 = 'took'; toast('Ларец лёг на склад. Тяжёлый, будто внутри камень.', 3200); renderUI(); setTimeout(() => { if (G.cust === c) leave('Не открывай. Я вернусь.'); }, 1200); return 'story'; }
+  if (c.story === 'uly12') { const S = story(); if (k === 'take') { S.uly = {st: 'took'}; G.coins += 90; G.log.earned += 90; toast('Ульяна отсчитала 90. К 18-му дню: три склянки лампового масла и два куска воска. Не принесёшь - вернёшь 90.', 6000); }
+    else { S.uly = {st: 'no'}; toast('Ульяна кивнула: Твоё дело. Я не обижаюсь.', 3000); }
+    c.storyUsed = true; renderUI(); setTimeout(() => { if (G.cust === c) leave(k === 'take' ? 'До восемнадцатого.' : 'Будь здоров.'); }, 1600); return 'story'; }
+  if (c.story === 'uly18') { const S = story(); if (k === 'give') { const st = shopStock(), oil = st.filter(i => i.id === 'oil'), wax = st.filter(i => i.id === 'wax');
+      if (oil.length < 3 || wax.length < 2) { toast('Не хватает: масла ' + oil.length + ' из 3, воска ' + wax.length + ' из 2.'); return false; }
+      oil.slice(0, 3).concat(wax.slice(0, 2)).forEach(i => detach(i.u)); G.coins += 30; G.log.earned += 30; addRep('volnye', 10); S.uly.st = 'done'; toast('Ульяна забрала масло и воск, добавила 30. Утром на Медной улице будут новые листки. Вольные плюс 10.', 5000); }
+    else if (k === 'refund') { if (G.coins < 90) { toast('В кошеле нет 90.'); return false; } G.coins -= 90; G.log.spent += 90; S.uly.st = 'refund'; toast('Ты вернул 90. Ульяна: Честно. Не смог, так хоть вернул.', 4000); }
+    else return false; c.storyUsed = true; renderUI(); setTimeout(() => { if (G.cust === c) leave('Слово есть слово.'); }, 1600); return 'story'; }
+  if (c.story === 'varnak13') { const S = story(); if (S.varnak) return false; S.varnak = k === 'deal' ? 'deal' : 'no';
+    if (k === 'deal') { addRep('teni', -10); toast('Варнак хлопнул по прилавку: Дело! Мои люди привезут медь на 14-й и 16-й день, вдвое дешевле. Тени минус 10: пристани Сыча.', 5000); } else { addRep('teni', 5); toast('Варнак рассмеялся: Пожалеешь. Тени плюс 5.', 3000); }
+    c.storyOpts = null; c.storyUsed = true; renderUI(); return 'story'; }
+  if (c.story === 'sych14') { const S = story(); S.sych14 = k;
+    if (k === 'drop') { S.varnak = 'dropped'; addRep('teni', 10); toast('Сыч: Правильно. Медь будешь брать у меня. Тени плюс 10, люди Варнака больше не придут.', 4600); } else if (k === 'stay') { addRep('teni', -15); toast('Сыч ничего не сказал и ушёл. Тени минус 15. На пристанях запомнят.', 4600); } else return false;
+    c.storyUsed = true; renderUI(); setTimeout(() => { if (G.cust === c) leave(''); }, 1500); return 'story'; }
   if (c.story === 'mentor10') { const S = story(); if (!['use', 'volnye', 'holm', 'stone'].includes(k) || (k === 'stone' && !S.mOpened)) return false;
     const it = shopStock().find(i => i.id === 'casket'); if (!it) { toast('Ларца на складе нет.'); return false; } detach(it.u); c.storyUsed = true; S.seal = k;
     if (k === 'use') { G.whisper = 0; S.wZeroTill = 25; addRep('podmoste', -60); addRep('holm', 20); S.nikaDead = true; S.mentorDead = true; toast('Наставник взял Печать обеими руками и кивнул тебе. Ночью мост замолчит. И замолчат все, кто носил его знак. Шёпот 0, Подмостье минус 60, Холм плюс 20.', 7000); }
@@ -7414,7 +7438,8 @@ function storyDeal(c, sold) {   // после сделки с сюжетным �
   if (c.story === 'nika10') S.n10 = 'sold';
   if (c.story === 'nika4') { S.n4 = 'bought'; if (c.hag) { S.robbed = true; addRep('podmoste', -5); toast('Ника взяла деньги и не подняла глаз. Подмостье минус 5: на мосту узнают, как ты сбил цену.', 4200); } }
 }
-function storyLeave(c) { const S = story(); if (c.story === 'mentor11') S.m11 = 'seen'; if (c.story === 'mentor10' && !S.seal) { S.seal = 'kept'; } if (c.story === 'mentor4' && !S.m4) S.m4 = 'left'; if (c.story === 'mentor8' && !S.m8) S.m8 = 'silent'; if (c.story === 'vega9' && !c.shot) { S.v9 = 'free'; if (isWhispered(c)) addWhisper(7); }   // отпущенный нашёптанный Вега: Шёпот +15 вместе с обычными +8
+function storyLeave(c) { const S = story(); if (c.story === 'uly12' && !S.uly) S.uly = {st: 'no'}; if (c.story === 'varnak13' && !S.varnak) S.varnak = 'no'; if (c.story === 'sych14' && !S.sych14) { S.sych14 = 'stay'; addRep('teni', -5); }
+  if (c.story === 'uly18' && S.uly && S.uly.st === 'took') { const t = Math.min(90, Math.max(0, G.coins)); G.coins -= t; S.uly.st = 'taken'; if (t < 90) addRep('volnye', -15); toast('Ульяна забрала из кошеля ' + t + (t < 90 ? ', больше там не было. Слово ты не сдержал. Вольные минус 15.' : '. Масла и воска ты так и не принёс.'), 5000); } if (c.story === 'mentor11') S.m11 = 'seen'; if (c.story === 'mentor10' && !S.seal) { S.seal = 'kept'; } if (c.story === 'mentor4' && !S.m4) S.m4 = 'left'; if (c.story === 'mentor8' && !S.m8) S.m8 = 'silent'; if (c.story === 'vega9' && !c.shot) { S.v9 = 'free'; if (isWhispered(c)) addWhisper(7); }   // отпущенный нашёптанный Вега: Шёпот +15 вместе с обычными +8
   if (c.story === 'vega5' && !c.storyUsed && !S.vega) { S.vega = 'refused'; addRep('strazha', -5); } if (c.story === 'nika7' && !S.n7) S.n7 = 'no'; if (c.story === 'nika10') { if (c.shot) S.nikaDead = true; S.n10 = S.n10 || (c.wsp ? 'whisper' : 'bye'); } if (c.story === 'nika2' && !S.n2) S.n2 = 'no'; if (c.story === 'nika4' && !S.n4) S.n4 = 'no'; if (c.story === 'nika5') S.n5 = 'seen'; }
 // ночь пятого дня: Тимоха стучит в ставню
 function casketHtml() {
@@ -7452,6 +7477,8 @@ function storyMorning() {   // утренние строки линии
   if (G.day === 10 && S.v9 === 'free' && !S.vegaWW) out.push('Капитан Вега снова в форме. Проходя мимо, кивнул тебе: спасибо за отвар');
   if (G.day === 10 && S.v9 === 'free' && S.vegaWW) out.push('Ночью стража ходила по мосту строем и молча. Говорят, ищут какой-то ларец');
   if (G.day === 10 && S.muhin) out.push('Новый капитан мостовой стражи - лейтенант Мухин. Первым делом он поднял пошлину на рыбу');
+  if (S.uly && S.uly.st === 'took' && (G.day === 15 || G.day === 17)) out.push('Ульяне к 18-му дню: три склянки лампового масла и два куска воска');
+  if (G.day === 15 && S.varnak === 'deal' && S.sych14 === 'stay') out.push('Ночью на пристанях подрались люди Варнака и Сыча. Двоих выловили из реки');
   if (G.day === 11 && S.seal === 'use') out.push('В Подмостье хоронят с рассвета. Гробовщики не успевают. Шёпот молчит, обереги плывут по реке');
   if (G.day === 11 && S.seal === 'holm') out.push('Брагин объявил Тихий закон: на мосту заставы, после заката без подорожной не ходить');
   if (G.day === 11 && S.seal === 'volnye') out.push('На середине моста за ночь выросла баррикада из бочек. Агата говорит от имени Совета, Совет молчит');
