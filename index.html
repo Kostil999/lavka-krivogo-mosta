@@ -1484,7 +1484,13 @@ const CAST = [
     cloth: {style: 'shawl', ramp: 'darkgreen', ramp2: 'linen'}, acc: ['glasses', 'chain', 'book'], broad: 18},
   {id: 'khor', name: 'Хорь', faction: 'volnye', seed: 61, role: 'Мальчишка-посыльный Вольных, двенадцать лет. Сын грузчика, которого Тимоха вытащил из воды.',
     head: {rx: 7.5, ry: 10, jaw: 0.42}, hair: {style: 'messy', color: 'brown'}, eyes: {iris: 'o'}, brow: 'raised', nose: 'small', mouth: 'smirk', ruddy: true,
-    cloth: {style: 'rags', ramp: 'rust', ramp2: 'linen'}, broad: 14}
+    cloth: {style: 'rags', ramp: 'rust', ramp2: 'linen'}, broad: 14},
+  {id: 'mokey', name: 'Мокей', faction: 'podmoste', seed: 62, role: 'Последний каменщик из артели, что чинила мост двенадцать лет назад. Кашляет.',
+    old: true, skin: 'tan', head: {rx: 9, ry: 12.5, jaw: 0.28}, hair: {style: 'balding', color: 'grey'}, beard: 'stub', eyes: {iris: 'b', deep: true}, brow: 'sad', nose: 'big', mouth: 'thin',
+    cloth: {style: 'apron', ramp: 'leather', ramp2: 'linen'}, acc: ['rust'], broad: 21},
+  {id: 'agnia', name: 'Сестра Агния', faction: 'holm', seed: 63, role: 'Целительница Палаты. Ищет, кто торгует отозванными зельями, и сама сомневается в отзыве.',
+    head: {rx: 8, ry: 12, jaw: 0.42}, hair: {style: 'none', color: 'brown'}, headwear: {type: 'kerchief', ramp: 'linen'}, eyes: {iris: 'G'}, lash: true, lips: true, brow: 'stern', nose: 'small', mouth: 'neutral',
+    cloth: {style: 'robe', ramp: 'linen', ramp2: 'linen'}, acc: ['sprig'], broad: 17}
 ];
 const CAST_BY = {}; CAST.forEach(c => CAST_BY[c.id] = c);
 // постоянные клиенты (этап 5, лор 5.21): приходят в свои дни, первая фраза своя на каждый визит, просьба как у рядовых
@@ -4973,7 +4979,7 @@ function townsfolkRec(seed) {
 }
 function makeQueue(day) {
   const r = rng(G.seed + day * 7919), q = [];
-  const n = Math.max(3, 7 + (day % 3) + sk('charm') + (perkLive('podmoste', 30) ? 1 : 0) - (perkLive('podmoste', -30) ? 1 : 0) + (G.wake === 'rested' ? 1 : 0) - (G.wake === 'street' || G.wake === 'cold' ? 1 : 0) - (G.minus || 0));   // выспался - лишний покупатель, уснул на улице - на одного меньше
+  const n = Math.max(3, 7 + (day % 3) + sk('charm') + (perkLive('podmoste', 30) ? 1 : 0) - (perkLive('podmoste', -30) ? 1 : 0) + (G.wake === 'rested' ? 1 : 0) - (G.wake === 'street' || G.wake === 'cold' ? 1 : 0) - (G.minus || 0) - (G.story && G.story.docks === 'none' && (day === 19 || day === 20) ? 1 : 0));   // выспался - лишний покупатель, уснул на улице - на одного меньше
   for (let i = 0; i < n; i++) {
     let c = townsfolkRec(Math.floor(r() * 1e6) + 1000);
     // пороги: с Холма и от Вольных при плохом отношении заходят реже, из Теней при хорошем чаще
@@ -7389,6 +7395,12 @@ function addStory(day, q, r) {
     if (day === 17 && S.letters === 'keep' && hasLetters() && !S.l17) { const H = townsfolkRec(Math.floor(r() * 1e6) + 21700);
       put(Object.assign(H, {faction: 'holm', name: 'Приказчик Сорокина', story: 'sor17', kind: 'buy', wants: [], budget: 0, talk: true, line: 'Письма всё ещё у вас. Шестьсот, и дом Сорокиных забудет, что вы их читали.', greet: 'Дом Сорокиных спрашивает второй раз.', storyOpts: [['sell', 'Отдать за 600']]}), 1);
       put({cast: 'agata', faction: 'volnye', seed: AG.seed, name: AG.name, story: 'aga17', kind: 'buy', wants: [], budget: 0, talk: true, line: 'Письма Сорокина. Дам триста, больше у Вольных нет. Зато весь город узнает, чья рука и чей приказ.', greet: 'Агата, с Медной. Говорят, у тебя есть то, что нам нужно.', storyOpts: [['sell', 'Отдать за 300']]}, 4); } }
+  { const MK = CAST_BY.mokey, AN = CAST_BY.agnia, KH = CAST_BY.khor, VR = CAST_BY.varnak;
+    if (day === 18 && !S.docks) { const H = townsfolkRec(Math.floor(r() * 1e6) + 21800); put(Object.assign(H, {faction: 'podmoste', name: 'Староста грузчиков', story: 'docks18', kind: 'buy', wants: [], budget: 0, talk: true, line: 'Ночью горели лодки. На мосту теперь чужие: люди Варнака с одной стороны, люди Сыча с другой. Кого пустишь к своему окну, за тех и мост.', greet: 'Я от грузчиков. Нас спросили, мы спрашиваем тебя.', storyOpts: [['varnak', 'Пускать людей Варнака'], ['sych', 'Пускать людей Сыча'], ['none', 'Никого']]}), 0); }
+    if ((day === 19 || day === 20) && S.docks === 'varnak') { const lot = ['wire', 'scrap', 'rope'].map(id => ({id, price: Math.max(1, Math.round(ITEMS[id].price * 0.55))})); put({cast: 'varnak', faction: 'town', seed: VR.seed, name: VR.name, story: 'varnakLot', kind: 'sell', lot, price: lot.reduce((t, o) => t + o.price, 0), line: 'Пристани теперь мои. Медь, канат. Бери, пока дёшево.', greet: 'Ты правильно выбрал.'}, 2); }
+    if (day === 19 && !S.mokey) put({cast: 'mokey', faction: 'podmoste', seed: MK.seed, name: MK.name, story: 'mokey19', kind: 'buy', wants: [], budget: 0, talk: true, line: 'Двенадцать лет назад мы меняли камни в своде. В замковом камне была выемка, круглая, с ладонь. Пустая. Старик с тростью просил молчать. Я молчал. Теперь кашляю и думаю: зря.', greet: 'Ты Мокея не знаешь. Я каменщик. Был.'}, 1);
+    if (day === 19 && !S.agnia) put({cast: 'agnia', faction: 'holm', seed: AN.seed, name: AN.name, story: 'agnia19', kind: 'buy', wants: [], budget: 0, talk: true, line: 'Зелья партий с семнадцатой по девятнадцатую отозваны. Я ищу, кто ими торгует. Только скажу честно: я сама не уверена, что они плохие.', greet: 'Сестра Агния, Палата целителей.', storyOpts: [['tell', 'Сказать, кто торгует'], ['doubt', 'Сказать, что они настоящие']]}, 3);
+    if (day === 20 && S.wh === 'ok' && !S.stones) put({cast: 'khor', faction: 'volnye', seed: KH.seed, name: KH.name, story: 'stones20', kind: 'buy', wants: [], budget: 0, talk: true, line: 'Камни с парапета и медные заготовки из подвала. Мы их вытащили, они у Тимохи. Тимоха говорит: решай ты, ты его вытащил.', greet: 'Это опять я.', storyOpts: [['holm', 'Вернуть Холму'], ['volnye', 'Отдать Вольным'], ['gordey', 'Отнести Гордею'], ['river', 'Утопить в реке']]}, 1); }
   if (day === 11 && ['volnye', 'stone', 'kept'].includes(S.seal) && !S.m11) q.push(Object.assign({}, mb, {story: 'mentor11', kind: 'buy', wants: [], budget: 0, talk: true, line: S.seal === 'kept' ? 'Печать всё ещё у тебя. Теперь её будут искать все: Холм, Тени, Вольные. Решай быстрее них.' : S.seal === 'stone' ? 'Камень держит. Я слышал его ночью. Дальше решать тебе, я своё сделал.' : 'Агата держит Печать и думает, что держит город. Дальше решать тебе.', greet: 'Я ненадолго.'}));
   if (day === 10 && S.m4 === 'took' && !S.seal) { const say = S.m8 === 'asked' ? 'Я тоже умру. Знак у меня на горле, ты видел шрам. Я не прошу меня жалеть. Я прошу решить.' : S.mOpened ? 'Ты читал тетрадь. Тогда ты знаешь, что можно иначе.' : 'Решай. Меня не спрашивай, я своё решил давно.';
     const opts = [['use', 'Использовать Печать'], ['volnye', 'Отдать Вольным'], ['holm', 'Продать Холму']]; if (S.mOpened) opts.push(['stone', 'Вернуть в замковый камень']);
@@ -7404,6 +7416,21 @@ function storyAct(k) {   // кнопка сюжета у посетителя
     if (k !== 'take') return false;
     const it = mkItem('casket'); if (!autoStore(it, true)) { toast('Ларцу нужно место 2x2 на складе. Освободи, Наставник подождёт.', 3600); return false; }
     c.storyUsed = true; S.m4 = 'took'; toast('Ларец лёг на склад. Тяжёлый, будто внутри камень.', 3200); renderUI(); setTimeout(() => { if (G.cust === c) leave('Не открывай. Я вернусь.'); }, 1200); return 'story'; }
+  if (c.story === 'docks18') { const S = story(); if (S.docks) return false; S.docks = k;
+    if (k === 'varnak') { addRep('teni', -10); toast('Люди Варнака встали у твоего окна. На 19-й и 20-й день Варнак принесёт медь и канат. Тени минус 10.', 5000); }
+    else if (k === 'sych') { addRep('teni', 10); addRep('volnye', -5); toast('Люди Сыча встали у твоего окна. Тени плюс 10, Вольные минус 5: Сыч не любит баррикад.', 5000); }
+    else if (k === 'none') { addRep('strazha', 5); addRep('teni', -5); toast('Ты закрыл окно для обоих. Стража плюс 5, Тени минус 5. На 19-й и 20-й день покупателей будет меньше.', 5000); } else return false;
+    c.storyUsed = true; renderUI(); setTimeout(() => { if (G.cust === c) leave(''); }, 1500); return 'story'; }
+  if (c.story === 'agnia19') { const S = story(); if (S.agnia) return false; S.agnia = k;
+    if (k === 'tell') { addRep('holm', 5); addRep('teni', -5); toast('Агния записала: Спасибо. Хотя я не уверена, что ищу тех, кого надо. Холм плюс 5, Тени минус 5.', 4600); }
+    else { addRep('podmoste', 5); toast('Агния долго молчала: Я тоже так думаю. Отзыв был ради цен. Подмостье плюс 5.', 4600); }
+    c.storyUsed = true; renderUI(); setTimeout(() => { if (G.cust === c) leave(''); }, 1500); return 'story'; }
+  if (c.story === 'stones20') { const S = story(); if (S.stones) return false; S.stones = k;
+    if (k === 'holm') { G.coins += 300; G.log.earned += 300; addRep('holm', 20); addRep('volnye', -20); toast('Холм заплатил 300 и забрал камни. Брагин теперь знает, что ты был в подвале. Холм плюс 20, Вольные минус 20.', 5000); }
+    else if (k === 'volnye') { addRep('volnye', 25); addRep('holm', -20); toast('Агата расставит камни на баррикаде, как знамя. Вольные плюс 25, Холм минус 20.', 5000); }
+    else if (k === 'gordey') { addRep('podmoste', 5); toast('Гордей долго гладил резьбу на камнях: Орден. Я по таким учился. Это пригодится. Подмостье плюс 5.', 5000); }
+    else if (k === 'river') { addWhisper(-10); toast('Камни ушли под воду у быков моста. Ночью мост гудел тише. Шёпот минус 10.', 5000); } else return false;
+    c.storyUsed = true; renderUI(); setTimeout(() => { if (G.cust === c) leave('Ладно.'); }, 1600); return 'story'; }
   if (c.story === 'khor16') { const S = story(); if (S.wh) return false; S.wh = k === 'go' ? 'plan' : 'no';
     if (k === 'go') toast('Хорь: Вечером, как закроешься. В итогах дня будет дорога к складу Сорокиных.', 4600); else { addRep('volnye', -5); toast('Хорь сплюнул: Тимоха бы за тебя пошёл. Вольные минус 5.', 3600); }
     c.storyUsed = true; renderUI(); setTimeout(() => { if (G.cust === c) leave(''); }, 1500); return 'story'; }
@@ -7473,7 +7500,7 @@ function storyDeal(c, sold) {   // после сделки с сюжетным �
   if (c.story === 'nika10') S.n10 = 'sold';
   if (c.story === 'nika4') { S.n4 = 'bought'; if (c.hag) { S.robbed = true; addRep('podmoste', -5); toast('Ника взяла деньги и не подняла глаз. Подмостье минус 5: на мосту узнают, как ты сбил цену.', 4200); } }
 }
-function storyLeave(c) { const S = story(); if (c.story === 'khor16' && !S.wh) S.wh = 'no'; if (c.story === 'nika16') S.n16 = 'seen'; if (c.story === 'fer17' && !S.l17) S.l17 = 'no'; if (c.story === 'evd15' && !S.guild) S.guild = 'no'; if (c.story === 'sychGnat') { S.sychX2 = true; addRep('teni', -5); } if (c.story === 'uly12' && !S.uly) S.uly = {st: 'no'}; if (c.story === 'varnak13' && !S.varnak) S.varnak = 'no'; if (c.story === 'sych14' && !S.sych14) { S.sych14 = 'stay'; addRep('teni', -5); }
+function storyLeave(c) { const S = story(); if (c.story === 'docks18' && !S.docks) { S.docks = 'none'; addRep('teni', -5); } if (c.story === 'mokey19') { S.mokey = 'heard'; if (!G.notes.some(n => n.id === 'mokey')) G.notes.push({id: 'mokey', title: 'День 19. Каменщик Мокей', text: 'Двенадцать лет назад в замковом камне моста была круглая выемка с ладонь, пустая. Старик с тростью просил артель молчать.'}); } if (c.story === 'agnia19' && !S.agnia) S.agnia = 'no'; if (c.story === 'stones20' && !S.stones) S.stones = 'kept'; if (c.story === 'khor16' && !S.wh) S.wh = 'no'; if (c.story === 'nika16') S.n16 = 'seen'; if (c.story === 'fer17' && !S.l17) S.l17 = 'no'; if (c.story === 'evd15' && !S.guild) S.guild = 'no'; if (c.story === 'sychGnat') { S.sychX2 = true; addRep('teni', -5); } if (c.story === 'uly12' && !S.uly) S.uly = {st: 'no'}; if (c.story === 'varnak13' && !S.varnak) S.varnak = 'no'; if (c.story === 'sych14' && !S.sych14) { S.sych14 = 'stay'; addRep('teni', -5); }
   if (c.story === 'uly18' && S.uly && S.uly.st === 'took') { const t = Math.min(90, Math.max(0, G.coins)); G.coins -= t; S.uly.st = 'taken'; if (t < 90) addRep('volnye', -15); toast('Ульяна забрала из кошеля ' + t + (t < 90 ? ', больше там не было. Слово ты не сдержал. Вольные минус 15.' : '. Масла и воска ты так и не принёс.'), 5000); } if (c.story === 'mentor11') S.m11 = 'seen'; if (c.story === 'mentor10' && !S.seal) { S.seal = 'kept'; } if (c.story === 'mentor4' && !S.m4) S.m4 = 'left'; if (c.story === 'mentor8' && !S.m8) S.m8 = 'silent'; if (c.story === 'vega9' && !c.shot) { S.v9 = 'free'; if (isWhispered(c)) addWhisper(7); }   // отпущенный нашёптанный Вега: Шёпот +15 вместе с обычными +8
   if (c.story === 'vega5' && !c.storyUsed && !S.vega) { S.vega = 'refused'; addRep('strazha', -5); } if (c.story === 'nika7' && !S.n7) S.n7 = 'no'; if (c.story === 'nika10') { if (c.shot) S.nikaDead = true; S.n10 = S.n10 || (c.wsp ? 'whisper' : 'bye'); } if (c.story === 'nika2' && !S.n2) S.n2 = 'no'; if (c.story === 'nika4' && !S.n4) S.n4 = 'no'; if (c.story === 'nika5') S.n5 = 'seen'; }
 // ночь пятого дня: Тимоха стучит в ставню
@@ -7528,6 +7555,9 @@ function storyMorning() {   // утренние строки линии
   if (G.day === 10 && S.v9 === 'free' && S.vegaWW) out.push('Ночью стража ходила по мосту строем и молча. Говорят, ищут какой-то ларец');
   if (G.day === 10 && S.muhin) out.push('Новый капитан мостовой стражи - лейтенант Мухин. Первым делом он поднял пошлину на рыбу');
   if (S.uly && S.uly.st === 'took' && (G.day === 15 || G.day === 17)) out.push('Ульяне к 18-му дню: три склянки лампового масла и два куска воска');
+  if (G.day === 18) out.push('Ночью на пристанях горели лодки. Утром на мосту стоят чужие люди');
+  if (G.day === 19) out.push('Гордей передал через мальчишку: зайди ночью на мельницу, расскажу про брод. Дух не злой, он голодный');
+  if (G.day === 20 && S.wh !== 'ok') out.push('Говорят, в подвале у Сорокиных лежат камни с парапета моста. Кто их туда принёс, никто не знает');
   if (G.day === 17 && S.wh === 'ok') out.push('По мосту ищут рыжего грузчика. Тимоха уже у Вольных, Хорь носит ему хлеб');
   if (G.day === 17 && S.wh === 'caught') out.push('У склада Сорокиных ночью ловили воров. Говорят, одного узнали');
   if (G.day === 17 && S.letters === 'holm' && !S.wine17) { S.wine17 = true; for (let k = 0; k < 3; k++) { const w = mkItem('wine'); w.qt = 2; if (!autoStore(w)) break; } out.push('Дом Сорокиных прислал ящик выдержанного вина, с поклоном. Ферапонт, проходя мимо, отвернулся'); }
