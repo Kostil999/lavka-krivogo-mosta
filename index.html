@@ -80,7 +80,7 @@ kbd{display:none;font-family:"PT Sans",sans-serif;font-size:.72rem;font-weight:7
 #cName{font-size:1.05rem}
 #cFac{font-size:.85rem}
 .aucLot{display:flex;align-items:center;gap:.4rem;margin:.35rem 0;flex-wrap:wrap}.aucLot .tx{flex:1;min-width:6rem}.aucLot{border-top:1px solid #c9a65a;padding-top:.35rem}.aucBids{display:grid;grid-template-columns:repeat(3,1fr);gap:.3rem;width:100%}.aucBids button{min-height:44px;font-size:.85rem;padding:.15rem .4rem;display:flex;flex-direction:column;align-items:center;line-height:1.1}.aucBids small{font-size:.66rem;opacity:.8;font-family:inherit}.aucRes{font-weight:700}
-[data-tim],[data-casket]{flex:1 1 100%;flex-direction:column;display:flex;align-items:center}[data-tim] small,[data-casket] small{display:block;font-size:.72rem;opacity:.85;font-family:inherit;font-weight:400}
+[data-tim],[data-casket],[data-wh]{flex:1 1 100%;flex-direction:column;display:flex;align-items:center}[data-tim] small,[data-casket] small,[data-wh] small{display:block;font-size:.72rem;opacity:.85;font-family:inherit;font-weight:400}
 #storyBtns{display:contents}#storyBtns button{font-size:.78rem;min-height:40px;padding:.1rem .5rem;border-color:#8fc46a}
 #bMirror{font-size:.78rem;min-height:40px;padding:.1rem .5rem}
 #cType{margin-left:auto;font-size:.78rem;padding:.05rem .35rem;border:2px solid #9a6a3c;color:var(--flame)}
@@ -1481,7 +1481,10 @@ const CAST = [
     cloth: {style: 'vest', ramp: 'navy', ramp2: 'linen'}, acc: ['earring', 'chain'], broad: 25},
   {id: 'evdokia', name: 'Евдокия Лён', faction: 'town', seed: 32, role: 'Старшина гильдии мелких лавочников. Шестьдесят лет, всё записывает в книжечку.',
     old: true, head: {rx: 8.5, ry: 12.5, jaw: 0.42}, hair: {style: 'bun', color: 'grey'}, eyes: {iris: 'b'}, lash: true, brow: 'stern', nose: 'small', mouth: 'thin', lips: true,
-    cloth: {style: 'shawl', ramp: 'darkgreen', ramp2: 'linen'}, acc: ['glasses', 'chain', 'book'], broad: 18}
+    cloth: {style: 'shawl', ramp: 'darkgreen', ramp2: 'linen'}, acc: ['glasses', 'chain', 'book'], broad: 18},
+  {id: 'khor', name: 'Хорь', faction: 'volnye', seed: 61, role: 'Мальчишка-посыльный Вольных, двенадцать лет. Сын грузчика, которого Тимоха вытащил из воды.',
+    head: {rx: 7.5, ry: 10, jaw: 0.42}, hair: {style: 'messy', color: 'brown'}, eyes: {iris: 'o'}, brow: 'raised', nose: 'small', mouth: 'smirk', ruddy: true,
+    cloth: {style: 'rags', ramp: 'rust', ramp2: 'linen'}, broad: 14}
 ];
 const CAST_BY = {}; CAST.forEach(c => CAST_BY[c.id] = c);
 // постоянные клиенты (этап 5, лор 5.21): приходят в свои дни, первая фраза своя на каждый визит, просьба как у рядовых
@@ -6634,6 +6637,7 @@ function perform(type, d) {
     case 'story': return storyAct(d);
     case 'tim': return timChoice(d);
     case 'casket': return casketOpen();
+    case 'wh': return whGo(d);
     case 'auc': return aucBid(d);
     case 'order': return orderGive(d);
     case 'shoot': return shoot();
@@ -7378,6 +7382,13 @@ function addStory(day, q, r) {
       put({cast: 'gnat', faction: 'teni', seed: GN.seed, name: GN.name, story: 'gnatLot', kind: 'sell', thief: true, lot, price: lot.reduce((t, o) => t + o.price, 0), line: 'Как договаривались. С Медной улицы, свежее. Тебе по старой памяти за четверть.', greet: 'Ты меня тогда не сдал. Я помню.'}, 3); }
     if (day === 14 && W.gnat === 'caught' && !S.sychX2) put({cast: 'sych', faction: 'teni', seed: SY.seed, name: SY.name, story: 'sychGnat', kind: 'buy', wants: [], budget: 0, talk: true, line: 'Гната повесили. Ты его сдал. До двадцатого всё, что берёшь в ряду Теней, тебе вдвое дороже.', greet: 'Я ничего не покупаю.'}, 1);
     if (day === 15 && !S.guild) put({cast: 'evdokia', faction: 'town', seed: EV.seed, name: EV.name, story: 'evd15', kind: 'buy', wants: [], budget: 0, talk: true, line: 'Нас, мелких, Сорокины давят по одному. Вместе выстоим. Взнос двести. Гильдейский склад тебе на десятую часть дешевле, а аренду с 16-го дня мы держим ниже.', greet: 'Евдокия Лён, старшина гильдии лавочников. Я записываю всех честных на мосту. Ты пока в книжечке без отметки.', storyOpts: [['join', 'Вступить за 200'], ['no', 'Не вступать']]}, 2); }
+  { const KH = CAST_BY.khor, kb = {cast: 'khor', faction: 'volnye', seed: KH.seed, name: KH.name}, hanged = S.tim === 'turnin' || S.timCaught, AG = CAST_BY.agata, F = CAST_BY.ferapont;
+    if (day === 16 && !hanged && S.tim && !S.wh) put(Object.assign({}, kb, {story: 'khor16', kind: 'buy', wants: [], budget: 0, talk: true, line: 'Тимоху держат в подвале у Сорокиных, на складе за Медной. Сторож там один, пьёт с полуночи. Ночью можно. Ты со мной?', greet: 'Тебе записка. Читать умеешь? Я сам скажу.', storyOpts: [['go', 'Пойти ночью'], ['no', 'Не пойду']]}), 1);
+    if (day === 16 && hanged && !S.nikaDead && !S.n16) put({cast: 'nika', faction: 'podmoste', seed: CAST_BY.nika.seed, name: CAST_BY.nika.name, story: 'nika16', kind: 'buy', wants: ['food'], budget: 8, line: 'Хлеба. Одного хватит, я теперь одна.', greet: S.tim === 'turnin' ? 'Я знаю, кто его сдал. Мне всё равно уже.' : 'Его повесили, а ты даже не открыл ставню. Ладно. Хлеба.'}, 2);
+    if (day === 17 && S.letters === 'volnye' && !S.l17) put({cast: 'ferapont', faction: 'volnye', seed: F.seed, name: F.name, story: 'fer17', kind: 'buy', wants: [], budget: 0, talk: true, line: 'Листок с письмами разошёлся за утро. Сорокин молчит, Совет шумит. Нужны ещё бумаги с Холма, любые. Будешь слушать, что говорят у окна, и передавать мне?', greet: 'Я Ферапонт Звон, ты меня помнишь.', storyOpts: [['help', 'Передавать'], ['no', 'Хватит с меня']]}, 2);
+    if (day === 17 && S.letters === 'keep' && hasLetters() && !S.l17) { const H = townsfolkRec(Math.floor(r() * 1e6) + 21700);
+      put(Object.assign(H, {faction: 'holm', name: 'Приказчик Сорокина', story: 'sor17', kind: 'buy', wants: [], budget: 0, talk: true, line: 'Письма всё ещё у вас. Шестьсот, и дом Сорокиных забудет, что вы их читали.', greet: 'Дом Сорокиных спрашивает второй раз.', storyOpts: [['sell', 'Отдать за 600']]}), 1);
+      put({cast: 'agata', faction: 'volnye', seed: AG.seed, name: AG.name, story: 'aga17', kind: 'buy', wants: [], budget: 0, talk: true, line: 'Письма Сорокина. Дам триста, больше у Вольных нет. Зато весь город узнает, чья рука и чей приказ.', greet: 'Агата, с Медной. Говорят, у тебя есть то, что нам нужно.', storyOpts: [['sell', 'Отдать за 300']]}, 4); } }
   if (day === 11 && ['volnye', 'stone', 'kept'].includes(S.seal) && !S.m11) q.push(Object.assign({}, mb, {story: 'mentor11', kind: 'buy', wants: [], budget: 0, talk: true, line: S.seal === 'kept' ? 'Печать всё ещё у тебя. Теперь её будут искать все: Холм, Тени, Вольные. Решай быстрее них.' : S.seal === 'stone' ? 'Камень держит. Я слышал его ночью. Дальше решать тебе, я своё сделал.' : 'Агата держит Печать и думает, что держит город. Дальше решать тебе.', greet: 'Я ненадолго.'}));
   if (day === 10 && S.m4 === 'took' && !S.seal) { const say = S.m8 === 'asked' ? 'Я тоже умру. Знак у меня на горле, ты видел шрам. Я не прошу меня жалеть. Я прошу решить.' : S.mOpened ? 'Ты читал тетрадь. Тогда ты знаешь, что можно иначе.' : 'Решай. Меня не спрашивай, я своё решил давно.';
     const opts = [['use', 'Использовать Печать'], ['volnye', 'Отдать Вольным'], ['holm', 'Продать Холму']]; if (S.mOpened) opts.push(['stone', 'Вернуть в замковый камень']);
@@ -7393,6 +7404,16 @@ function storyAct(k) {   // кнопка сюжета у посетителя
     if (k !== 'take') return false;
     const it = mkItem('casket'); if (!autoStore(it, true)) { toast('Ларцу нужно место 2x2 на складе. Освободи, Наставник подождёт.', 3600); return false; }
     c.storyUsed = true; S.m4 = 'took'; toast('Ларец лёг на склад. Тяжёлый, будто внутри камень.', 3200); renderUI(); setTimeout(() => { if (G.cust === c) leave('Не открывай. Я вернусь.'); }, 1200); return 'story'; }
+  if (c.story === 'khor16') { const S = story(); if (S.wh) return false; S.wh = k === 'go' ? 'plan' : 'no';
+    if (k === 'go') toast('Хорь: Вечером, как закроешься. В итогах дня будет дорога к складу Сорокиных.', 4600); else { addRep('volnye', -5); toast('Хорь сплюнул: Тимоха бы за тебя пошёл. Вольные минус 5.', 3600); }
+    c.storyUsed = true; renderUI(); setTimeout(() => { if (G.cust === c) leave(''); }, 1500); return 'story'; }
+  if (c.story === 'fer17') { const S = story(); S.l17 = k;
+    if (k === 'help') { addRep('volnye', 10); addRep('holm', -10); addRep('strazha', -5); toast('Ферапонт: Хорошо. Хорь будет заходить. Вольные плюс 10, Холм минус 10, Стража минус 5.', 4600); } else toast('Ферапонт: Понимаю. Боишься. Я тоже боюсь.', 3000);
+    c.storyUsed = true; renderUI(); setTimeout(() => { if (G.cust === c) leave(''); }, 1500); return 'story'; }
+  if (c.story === 'sor17' || c.story === 'aga17') { const S = story(); if (S.l17) { toast('Писем у тебя уже нет.'); return false; } if (!takeLetters()) { toast('Писем при тебе нет: они должны лежать на складе или на лотке.'); return false; }
+    if (c.story === 'sor17') { S.l17 = 'holm'; G.coins += 600; G.log.earned += 600; addRep('holm', 20); addRep('volnye', -15); toast('Приказчик отсчитал 600. Холм плюс 20, Вольные минус 15.', 4600); }
+    else { S.l17 = 'volnye'; G.coins += 300; G.log.earned += 300; addRep('volnye', 25); addRep('holm', -20); toast('Агата спрятала письма: Завтра их прочитает весь мост. Вольные плюс 25, Холм минус 20.', 4600); }
+    c.storyUsed = true; renderUI(); setTimeout(() => { if (G.cust === c) leave(''); }, 1500); return 'story'; }
   if (c.story === 'evd15') { const S = story(); if (S.guild) return false;
     if (k === 'join') { if (G.coins < 200) { toast('Взнос 200, а в кошеле ' + G.coins + '. Евдокия подождёт до вечера.'); return false; } G.coins -= 200; G.log.spent += 200; S.guild = 'join'; applyDiff(); addRep('holm', -5); addRep('podmoste', 5); if (!G.notes.some(n => n.id === 'guild2')) G.notes.push({id: 'guild2', title: 'День 15. Гильдия лавочников', text: 'Взнос 200 отдан Евдокии Лён. Гильдейский склад вечером на десятую часть дешевле, аренда с 16-го дня ниже: 85 монет вместо каждых 100.'}); toast('Евдокия поставила отметку в книжечке. Гильдейский склад на десятую часть дешевле, аренда с 16-го дня ниже. Холм минус 5, Подмостье плюс 5.', 6000); }
     else { S.guild = 'no'; toast('Евдокия: Как знаешь. Книжечка не закрывается.', 3000); }
@@ -7452,10 +7473,25 @@ function storyDeal(c, sold) {   // после сделки с сюжетным �
   if (c.story === 'nika10') S.n10 = 'sold';
   if (c.story === 'nika4') { S.n4 = 'bought'; if (c.hag) { S.robbed = true; addRep('podmoste', -5); toast('Ника взяла деньги и не подняла глаз. Подмостье минус 5: на мосту узнают, как ты сбил цену.', 4200); } }
 }
-function storyLeave(c) { const S = story(); if (c.story === 'evd15' && !S.guild) S.guild = 'no'; if (c.story === 'sychGnat') { S.sychX2 = true; addRep('teni', -5); } if (c.story === 'uly12' && !S.uly) S.uly = {st: 'no'}; if (c.story === 'varnak13' && !S.varnak) S.varnak = 'no'; if (c.story === 'sych14' && !S.sych14) { S.sych14 = 'stay'; addRep('teni', -5); }
+function storyLeave(c) { const S = story(); if (c.story === 'khor16' && !S.wh) S.wh = 'no'; if (c.story === 'nika16') S.n16 = 'seen'; if (c.story === 'fer17' && !S.l17) S.l17 = 'no'; if (c.story === 'evd15' && !S.guild) S.guild = 'no'; if (c.story === 'sychGnat') { S.sychX2 = true; addRep('teni', -5); } if (c.story === 'uly12' && !S.uly) S.uly = {st: 'no'}; if (c.story === 'varnak13' && !S.varnak) S.varnak = 'no'; if (c.story === 'sych14' && !S.sych14) { S.sych14 = 'stay'; addRep('teni', -5); }
   if (c.story === 'uly18' && S.uly && S.uly.st === 'took') { const t = Math.min(90, Math.max(0, G.coins)); G.coins -= t; S.uly.st = 'taken'; if (t < 90) addRep('volnye', -15); toast('Ульяна забрала из кошеля ' + t + (t < 90 ? ', больше там не было. Слово ты не сдержал. Вольные минус 15.' : '. Масла и воска ты так и не принёс.'), 5000); } if (c.story === 'mentor11') S.m11 = 'seen'; if (c.story === 'mentor10' && !S.seal) { S.seal = 'kept'; } if (c.story === 'mentor4' && !S.m4) S.m4 = 'left'; if (c.story === 'mentor8' && !S.m8) S.m8 = 'silent'; if (c.story === 'vega9' && !c.shot) { S.v9 = 'free'; if (isWhispered(c)) addWhisper(7); }   // отпущенный нашёптанный Вега: Шёпот +15 вместе с обычными +8
   if (c.story === 'vega5' && !c.storyUsed && !S.vega) { S.vega = 'refused'; addRep('strazha', -5); } if (c.story === 'nika7' && !S.n7) S.n7 = 'no'; if (c.story === 'nika10') { if (c.shot) S.nikaDead = true; S.n10 = S.n10 || (c.wsp ? 'whisper' : 'bye'); } if (c.story === 'nika2' && !S.n2) S.n2 = 'no'; if (c.story === 'nika4' && !S.n4) S.n4 = 'no'; if (c.story === 'nika5') S.n5 = 'seen'; }
 // ночь пятого дня: Тимоха стучит в ставню
+function whHtml() {   // ночь 16-го дня: склад Сорокиных, вытащить Тимоху
+  const S = story(); if (S.wh !== 'plan' || G.phase !== 'night' || G.day !== 16) return '';
+  return '<div class="news"><b>СКЛАД СОРОКИНЫХ</b><p>Хорь ждёт за углом. Склад за Медной улицей, сторож один и пьёт с полуночи. Тимоха в подвале. Если поймают, стража узнает тебя в лицо.</p><div class="btnRow"><button class="px" data-wh="go">Идти к складу<small>займёт три ночных часа</small></button><button class="px" data-wh="no">Остаться<small>Хорь пойдёт один</small></button></div></div>';
+}
+function whGo(k) {
+  const S = story(); if (!whHtml()) return false;
+  if (k !== 'go') { S.wh = 'stay'; addRep('volnye', -5); toast('Хорь ушёл один. Вольные минус 5.', 3000); fillDrawer(); return true; }
+  const r = rng(G.seed + 16161)(), chance = 0.55 + ((G.rep.teni || 0) >= 20 ? 0.15 : 0) + (G.tools && G.tools.key ? 0.1 : 0);
+  if (G.night) G.night.clock = (G.night.clock || 0) + 180;
+  if (r < chance) { S.wh = 'ok'; S.timFree = true; addRep('podmoste', 15); addRep('volnye', 10); addRep('holm', -15);
+    if (!G.notes.some(n => n.id === 'wh16')) G.notes.push({id: 'wh16', title: 'День 16. Подвал Сорокиных', text: 'Тимоху вытащили. В подвале, кроме него, ящики с медными заготовками для оберегов и камни с парапета моста, с резьбой ордена. Кому-то это придётся отдать.'});
+    toast('Сторож спал. Тимоху вытащили через угольный люк. В подвале ящики медных заготовок и камни с парапета моста. Подмостье плюс 15, Вольные плюс 10, Холм минус 15. Запись в Заметках.', 7000); }
+  else { S.wh = 'caught'; crime(40); addRep('strazha', -10); addRep('holm', -10); toast('Сторож не спал. Хорь убежал, ты тоже, но тебя видели. Улики плюс 40, Стража минус 10, Холм минус 10.', 6000); }
+  fillDrawer(); return true;
+}
 function casketHtml() {
   const S = story(); if (S.m8 !== 'open' || S.mOpened || G.phase !== 'night' || G.day !== 8 || !shopStock().some(i => i.id === 'casket')) return '';
   return '<div class="news"><b>ЛАРЕЦ НАСТАВНИКА</b><p>Ставни закрыты. Ларец стоит на складе, восковая печать целая. Если сломать её, Наставник узнает.</p><div class="btnRow"><button class="px" data-casket="1">Открыть ларец<small>вместо ночных дел, печать будет сломана</small></button></div></div>';
@@ -7492,6 +7528,9 @@ function storyMorning() {   // утренние строки линии
   if (G.day === 10 && S.v9 === 'free' && S.vegaWW) out.push('Ночью стража ходила по мосту строем и молча. Говорят, ищут какой-то ларец');
   if (G.day === 10 && S.muhin) out.push('Новый капитан мостовой стражи - лейтенант Мухин. Первым делом он поднял пошлину на рыбу');
   if (S.uly && S.uly.st === 'took' && (G.day === 15 || G.day === 17)) out.push('Ульяне к 18-му дню: три склянки лампового масла и два куска воска');
+  if (G.day === 17 && S.wh === 'ok') out.push('По мосту ищут рыжего грузчика. Тимоха уже у Вольных, Хорь носит ему хлеб');
+  if (G.day === 17 && S.wh === 'caught') out.push('У склада Сорокиных ночью ловили воров. Говорят, одного узнали');
+  if (G.day === 17 && S.letters === 'holm' && !S.wine17) { S.wine17 = true; for (let k = 0; k < 3; k++) { const w = mkItem('wine'); w.qt = 2; if (!autoStore(w)) break; } out.push('Дом Сорокиных прислал ящик выдержанного вина, с поклоном. Ферапонт, проходя мимо, отвернулся'); }
   if (G.day === 14 && S.m4 === 'left' && !S.mentorDead) out.push('Наставник прошёл мимо окна и не поздоровался. Ларец ты тогда не взял');
   if (G.day === ((G.wanted || {}).gnat === 'caught' ? 16 : 15) && S.varnak === 'deal' && S.sych14 === 'stay') out.push('Ночью на пристанях подрались люди Варнака и Сыча. Двоих выловили из реки');
   if (G.day === 11 && S.seal === 'use') out.push('В Подмостье хоронят с рассвета. Гробовщики не успевают. Шёпот молчит, обереги плывут по реке');
@@ -8660,7 +8699,7 @@ function fillDrawer() {
       '<div><span>Потрачено</span><span class="num">' + G.log.spent + '</span></div>' +
       (rent ? '<div><span>Аренду Филат Гривна заберёт к утру</span><span class="num" style="color:#d9543f">' + rent + '</span></div>' : '') +
       '<div><span>В кошеле</span><span class="num">' + G.coins + '</span></div></div>' +
-      (rent && G.coins < rent ? '<p style="color:#d9543f">На аренду не хватает. Утром лавку заберут.</p>' : '') + timHtml() + casketHtml() + ordersHtml() +
+      (rent && G.coins < rent ? '<p style="color:#d9543f">На аренду не хватает. Утром лавку заберут.</p>' : '') + timHtml() + casketHtml() + whHtml() + ordersHtml() +
       '<p class="dim">' + (G.night ? nightClockLine() : '') + (G.day === 1 ? ' Сегодня только домой.' : '') + '</p>' +
       '<div class="btnRow">' + (bp ? '<button class="px" id="bBuy"' + (G.coins < bp ? ' disabled' : '') + '>Выкупить лавку, ' + bp + '</button>' : '') +
       (!homeState().cat && !homeState().fedTonight && G.night ? '<button class="px" id="bCat">Оставить кошке еды</button>' : '') +
@@ -8673,6 +8712,7 @@ function fillDrawer() {
     if ($('bGuild')) $('bGuild').onclick = () => openDrawer('guild');
     b.querySelectorAll('[data-tim]').forEach(x => x.onclick = () => act('tim', x.dataset.tim));
     b.querySelectorAll('[data-casket]').forEach(x => x.onclick = () => act('casket'));
+    b.querySelectorAll('[data-wh]').forEach(x => x.onclick = () => act('wh', x.dataset.wh));
     b.querySelectorAll('.aucLot [data-ic]').forEach(e => e.appendChild(scaled(itemArt(e.dataset.ic, 0), 2)));
     b.querySelectorAll('[data-order]').forEach(x => x.onclick = () => act('order', x.dataset.order));
     if ($('bBuy')) $('bBuy').onclick = () => act('buyout');
