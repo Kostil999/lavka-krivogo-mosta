@@ -80,7 +80,7 @@ kbd{display:none;font-family:"PT Sans",sans-serif;font-size:.72rem;font-weight:7
 #cName{font-size:1.05rem}
 #cFac{font-size:.85rem}
 .aucLot{display:flex;align-items:center;gap:.4rem;margin:.35rem 0;flex-wrap:wrap}.aucLot .tx{flex:1;min-width:6rem}.aucLot{border-top:1px solid #c9a65a;padding-top:.35rem}.aucBids{display:grid;grid-template-columns:repeat(3,1fr);gap:.3rem;width:100%}.aucBids button{min-height:44px;font-size:.85rem;padding:.15rem .4rem;display:flex;flex-direction:column;align-items:center;line-height:1.1}.aucBids small{font-size:.66rem;opacity:.8;font-family:inherit}.aucRes{font-weight:700}
-[data-tim],[data-casket],[data-wh],[data-side]{flex:1 1 100%;flex-direction:column;display:flex;align-items:center}[data-tim] small,[data-casket] small,[data-wh] small,[data-side] small{display:block;font-size:.72rem;opacity:.85;font-family:inherit;font-weight:400}
+[data-tim],[data-casket],[data-wh],[data-side],[data-vault]{flex:1 1 100%;flex-direction:column;display:flex;align-items:center}[data-tim] small,[data-casket] small,[data-wh] small,[data-side] small,[data-vault] small{display:block;font-size:.72rem;opacity:.85;font-family:inherit;font-weight:400}
 #storyBtns{display:contents}#storyBtns button{font-size:.78rem;min-height:40px;padding:.1rem .5rem;border-color:#8fc46a}
 #bMirror{font-size:.78rem;min-height:40px;padding:.1rem .5rem}
 #cType{margin-left:auto;font-size:.78rem;padding:.05rem .35rem;border:2px solid #9a6a3c;color:var(--flame)}
@@ -6645,6 +6645,7 @@ function perform(type, d) {
     case 'casket': return casketOpen();
     case 'wh': return whGo(d);
     case 'side': return sidePick(d);
+    case 'vault': return vaultGo();
     case 'auc': return aucBid(d);
     case 'order': return orderGive(d);
     case 'shoot': return shoot();
@@ -7413,6 +7414,12 @@ function addStory(day, q, r) {
     put({cast: 'sorokin', faction: 'holm', seed: SO.seed, name: SO.name, story: 'sor24', kind: 'buy', wants: [], budget: 0, talk: true, tone,
       line: (tone === 'polite' ? 'Вы оказали моему дому услугу с письмами. Я плачу долги. ' : tone === 'threat' ? 'Вы отдали мои письма Вольным. Я не злопамятен, я расчётлив. ' : '') + 'Я куплю эту будку. ' + pay + ' монет, сегодня, наличными. Вы уедете богатым человеком.',
       greet: 'Лука Сорокин. Я пришёл сам, видите, даже без перчаток.', storyOpts: [['sell', 'Продать лавку за ' + pay], ['no', 'Не продаётся']]}, 1); }
+  // дни 28-29: последний совет и просьбы на последний день
+  { const mentorAlive = !S.mentorDead && S.m4 !== 'left', GD = CAST_BY.gordey, NK = CAST_BY.nika, VG = CAST_BY.vega, MP = CAST_BY.mentor;
+    if (day === 28 && !S.m28) { const who = mentorAlive ? {cast: 'mentor', faction: 'mentor', seed: MP.seed, name: MP.name} : {cast: 'gordey', faction: 'town', seed: GD.seed, name: GD.name};
+      put(Object.assign(who, {story: 'last28', kind: 'buy', wants: [], budget: 0, talk: true, line: 'Дух брода был толмачом. Клятвы над водой кормили его словами, и он вырос. Печать заставляет его молчать, но не насыщает. Ему нужно честное слово: сделка над водой, в которой никто не врёт, и ты отдашь ему что-то своё. Или замолчи его навсегда. Или отдай Печать тем, с кем ты. Решишь на тридцатую ночь, у замкового камня.', greet: mentorAlive ? 'Я пришёл в последний раз. Слушай, я мало говорю.' : 'Старик не придёт. Тогда скажу я, я его ученик был когда-то.'}), 1); }
+    if (day === 29 && !S.nikaDead && !S.n29) put({cast: 'nika', faction: 'podmoste', seed: NK.seed, name: NK.name, story: 'nika29', kind: 'buy', wants: ['food'], budget: 12, line: 'Если завтра ночью станет худо, Подмостье уйдёт на лодках Ряпы. Обещай, что не будешь нас держать. И хлеба, если есть.', greet: 'Я к тебе последний раз, наверное.', storyOpts: [['promise', 'Обещаю'], ['no', 'Не обещаю']]}, 2);
+    if (day === 29 && S.v9 !== 'shot' && !S.muhin && !S.v29) put({cast: 'vega', faction: 'strazha', seed: VG.seed, name: VG.name, story: 'vega29', kind: 'buy', wants: [], budget: 0, talk: true, line: 'Завтра ночью у камня не отдавай Печать никому. Ни Холму, ни Вольным, ни мне. Город должен остаться без хозяина, только с законом.', greet: 'Я не по службе.', storyOpts: [['promise', 'Не отдам'], ['no', 'Решу сам']]}, 4); }
   if (day === 11 && ['volnye', 'stone', 'kept'].includes(S.seal) && !S.m11) q.push(Object.assign({}, mb, {story: 'mentor11', kind: 'buy', wants: [], budget: 0, talk: true, line: S.seal === 'kept' ? 'Печать всё ещё у тебя. Теперь её будут искать все: Холм, Тени, Вольные. Решай быстрее них.' : S.seal === 'stone' ? 'Камень держит. Я слышал его ночью. Дальше решать тебе, я своё сделал.' : 'Агата держит Печать и думает, что держит город. Дальше решать тебе.', greet: 'Я ненадолго.'}));
   if (day === 10 && S.m4 === 'took' && !S.seal) { const say = S.m8 === 'asked' ? 'Я тоже умру. Знак у меня на горле, ты видел шрам. Я не прошу меня жалеть. Я прошу решить.' : S.mOpened ? 'Ты читал тетрадь. Тогда ты знаешь, что можно иначе.' : 'Решай. Меня не спрашивай, я своё решил давно.';
     const opts = [['use', 'Использовать Печать'], ['volnye', 'Отдать Вольным'], ['holm', 'Продать Холму']]; if (S.mOpened) opts.push(['stone', 'Вернуть в замковый камень']);
@@ -7428,6 +7435,9 @@ function storyAct(k) {   // кнопка сюжета у посетителя
     if (k !== 'take') return false;
     const it = mkItem('casket'); if (!autoStore(it, true)) { toast('Ларцу нужно место 2x2 на складе. Освободи, Наставник подождёт.', 3600); return false; }
     c.storyUsed = true; S.m4 = 'took'; toast('Ларец лёг на склад. Тяжёлый, будто внутри камень.', 3200); renderUI(); setTimeout(() => { if (G.cust === c) leave('Не открывай. Я вернусь.'); }, 1200); return 'story'; }
+  if (c.story === 'nika29' || c.story === 'vega29') { const S = story(), key = c.story === 'nika29' ? 'n29' : 'v29'; if (S[key] && S[key] !== 'seen') return false; S[key] = k;
+    const f = c.story === 'nika29' ? 'podmoste' : 'strazha'; if (k === 'promise') { addRep(f, 5); toast((c.story === 'nika29' ? 'Ника улыбнулась впервые за месяц.' : 'Вега кивнул и ушёл, не оглядываясь.') + ' ' + FACTIONS[f].name + ' плюс 5.', 3600); } else toast(c.story === 'nika29' ? 'Ника: Ладно. Я всё равно уйду.' : 'Вега: Решай. Только помни, кто тебе тогда поверил.', 3600);
+    c.storyOpts = null; c.storyUsed = true; renderUI(); if (c.talk) setTimeout(() => { if (G.cust === c) leave(''); }, 1500); return 'story'; }
   if (c.story === 'sor24') { const S = story(); if (S.sor24) return false;
     if (k === 'sell') { c.storyOpts = [['sell2', 'Да, продать. Это конец игры'], ['no', 'Нет, не продаётся']]; toast('Продашь лавку - игра закончится. Подумай.', 3600); renderUI(); return 'story'; }
     if (k === 'sell2') { S.sor24 = 'sold'; const pay = sorPrice(); G.coins += pay; G.log.earned += pay; c.storyUsed = true; renderUI(); setTimeout(() => endGame('sold'), 1200); return 'story'; }
@@ -7526,10 +7536,24 @@ function storyDeal(c, sold) {   // после сделки с сюжетным �
   if (c.story === 'nika10') S.n10 = 'sold';
   if (c.story === 'nika4') { S.n4 = 'bought'; if (c.hag) { S.robbed = true; addRep('podmoste', -5); toast('Ника взяла деньги и не подняла глаз. Подмостье минус 5: на мосту узнают, как ты сбил цену.', 4200); } }
 }
-function storyLeave(c) { const S = story(); if (c.story === 'sor24' && !S.sor24) { S.sor24 = 'no'; if (c.tone === 'threat') addRep('holm', -15); } if (c.story === 'mokey21') { S.svod = true; if (!G.notes.some(n => n.id === 'svod')) G.notes.push({id: 'svod', title: 'День 21. Рисунок свода', text: 'Мокей нарисовал свод моста по памяти: под замковым камнем второй узкий ход к старым камням брода. Артель его замуровала двенадцать лет назад.'}); } if (c.story === 'tim22') S.t22 = 'seen'; if (c.story === 'vega22' && !S.t22) { S.t22 = 'lie'; addRep('strazha', -10); } if (c.story === 'share23' && !S.share) { S.share = 'no'; addRep('teni', -20); } if (c.story === 'docks18' && !S.docks) { S.docks = 'none'; addRep('teni', -5); } if (c.story === 'mokey19') { S.mokey = 'heard'; if (!G.notes.some(n => n.id === 'mokey')) G.notes.push({id: 'mokey', title: 'День 19. Каменщик Мокей', text: 'Двенадцать лет назад в замковом камне моста была круглая выемка с ладонь, пустая. Старик с тростью просил артель молчать.'}); } if (c.story === 'agnia19' && !S.agnia) S.agnia = 'no'; if (c.story === 'stones20' && !S.stones) S.stones = 'kept'; if (c.story === 'khor16' && !S.wh) S.wh = 'no'; if (c.story === 'nika16') S.n16 = 'seen'; if (c.story === 'fer17' && !S.l17) S.l17 = 'no'; if (c.story === 'evd15' && !S.guild) S.guild = 'no'; if (c.story === 'sychGnat') { S.sychX2 = true; addRep('teni', -5); } if (c.story === 'uly12' && !S.uly) S.uly = {st: 'no'}; if (c.story === 'varnak13' && !S.varnak) S.varnak = 'no'; if (c.story === 'sych14' && !S.sych14) { S.sych14 = 'stay'; addRep('teni', -5); }
+function storyLeave(c) { const S = story(); if (c.story === 'last28') { S.m28 = true; S.truth = true; if (!G.notes.some(n => n.id === 'truth')) G.notes.push({id: 'truth', title: 'День 28. Что можно сделать на 30-ю ночь', text: 'Дух брода был толмачом, клятвы над водой его раскормили. Печать заставляет молчать, но не насыщает. На тридцатую ночь у замкового камня: честная сделка над водой (отдать духу что-то своё), замолчать его навсегда, отдать Печать своей стороне, слушать или уйти.'}); } if (c.story === 'nika29' && !S.n29) S.n29 = 'seen'; if (c.story === 'vega29' && !S.v29) S.v29 = 'seen'; if (c.story === 'sor24' && !S.sor24) { S.sor24 = 'no'; if (c.tone === 'threat') addRep('holm', -15); } if (c.story === 'mokey21') { S.svod = true; if (!G.notes.some(n => n.id === 'svod')) G.notes.push({id: 'svod', title: 'День 21. Рисунок свода', text: 'Мокей нарисовал свод моста по памяти: под замковым камнем второй узкий ход к старым камням брода. Артель его замуровала двенадцать лет назад.'}); } if (c.story === 'tim22') S.t22 = 'seen'; if (c.story === 'vega22' && !S.t22) { S.t22 = 'lie'; addRep('strazha', -10); } if (c.story === 'share23' && !S.share) { S.share = 'no'; addRep('teni', -20); } if (c.story === 'docks18' && !S.docks) { S.docks = 'none'; addRep('teni', -5); } if (c.story === 'mokey19') { S.mokey = 'heard'; if (!G.notes.some(n => n.id === 'mokey')) G.notes.push({id: 'mokey', title: 'День 19. Каменщик Мокей', text: 'Двенадцать лет назад в замковом камне моста была круглая выемка с ладонь, пустая. Старик с тростью просил артель молчать.'}); } if (c.story === 'agnia19' && !S.agnia) S.agnia = 'no'; if (c.story === 'stones20' && !S.stones) S.stones = 'kept'; if (c.story === 'khor16' && !S.wh) S.wh = 'no'; if (c.story === 'nika16') S.n16 = 'seen'; if (c.story === 'fer17' && !S.l17) S.l17 = 'no'; if (c.story === 'evd15' && !S.guild) S.guild = 'no'; if (c.story === 'sychGnat') { S.sychX2 = true; addRep('teni', -5); } if (c.story === 'uly12' && !S.uly) S.uly = {st: 'no'}; if (c.story === 'varnak13' && !S.varnak) S.varnak = 'no'; if (c.story === 'sych14' && !S.sych14) { S.sych14 = 'stay'; addRep('teni', -5); }
   if (c.story === 'uly18' && S.uly && S.uly.st === 'took') { const t = Math.min(90, Math.max(0, G.coins)); G.coins -= t; S.uly.st = 'taken'; if (t < 90) addRep('volnye', -15); toast('Ульяна забрала из кошеля ' + t + (t < 90 ? ', больше там не было. Слово ты не сдержал. Вольные минус 15.' : '. Масла и воска ты так и не принёс.'), 5000); } if (c.story === 'mentor11') S.m11 = 'seen'; if (c.story === 'mentor10' && !S.seal) { S.seal = 'kept'; } if (c.story === 'mentor4' && !S.m4) S.m4 = 'left'; if (c.story === 'mentor8' && !S.m8) S.m8 = 'silent'; if (c.story === 'vega9' && !c.shot) { S.v9 = 'free'; if (isWhispered(c)) addWhisper(7); }   // отпущенный нашёптанный Вега: Шёпот +15 вместе с обычными +8
   if (c.story === 'vega5' && !c.storyUsed && !S.vega) { S.vega = 'refused'; addRep('strazha', -5); } if (c.story === 'nika7' && !S.n7) S.n7 = 'no'; if (c.story === 'nika10') { if (c.shot) S.nikaDead = true; S.n10 = S.n10 || (c.wsp ? 'whisper' : 'bye'); } if (c.story === 'nika2' && !S.n2) S.n2 = 'no'; if (c.story === 'nika4' && !S.n4) S.n4 = 'no'; if (c.story === 'nika5') S.n5 = 'seen'; }
 // ночь пятого дня: Тимоха стучит в ставню
+function vaultHtml() {   // ночи 26 и 27: под сводом моста, по рисунку Мокея
+  const S = story(); if ((G.day !== 26 && G.day !== 27) || G.phase !== 'night' || !S.svod || (S.vault || 0) >= 2 || S.vaultDay === G.day) return '';
+  return '<div class="news"><b>ПОД СВОДОМ</b><p>Ночью под мостом слышны голоса. По рисунку Мокея есть ход под замковым камнем, к старым камням брода. Там, говорят, лежат утопленные клятвы: вещи с надписями. Вода холодная, своды старые.</p><div class="btnRow"><button class="px" data-vault="1">Спуститься под свод<small>займёт два ночных часа, ' + (S.vault ? 'вторая ночь' : 'можно две ночи') + '</small></button></div></div>';
+}
+function vaultGo() {
+  const S = story(); if (!vaultHtml()) return false;
+  S.vault = (S.vault || 0) + 1; S.vaultDay = G.day; if (G.night) G.night.clock = (G.night.clock || 0) + 120;
+  const r = rng(G.seed + G.day * 2626), pool = Object.keys(ITEMS).filter(id => ['relic', 'arcane'].includes(ITEMS[id].cat) && !ITEMS[id].story && ITEMS[id].price <= 120), got = [];
+  for (let k = 0; k < 2; k++) { const it = mkItem(pool[Math.floor(r() * pool.length)]); if (autoStore(it)) got.push(ITEMS[it.id].name.toLowerCase()); }
+  const hurt = r() < 0.3; if (hurt) { addWhisper(5); }
+  S.truth = true; if (!G.notes.some(n => n.id === 'vault')) G.notes.push({id: 'vault', title: 'Ночь под сводом', text: 'На старых камнях брода выбито: над водой не врут. Рядом утопленные клятвы, вещи с надписями. Дух слушает каждое слово, сказанное здесь.'});
+  toast('Под сводом сыро и гулко. ' + (got.length ? 'Со дна поднял: ' + got.join(', ') + '. ' : 'Склад полон, поднять ничего не вышло. ') + 'На камнях выбито: над водой не врут.' + (hurt ? ' Голоса шептали в самое ухо. Шёпот плюс 5.' : '') + ' Запись в Заметках.', 6500);
+  fillDrawer(); return true;
+}
 function sorPrice() { return Math.max(1500, Math.round(((BUYOUT[24] || BUYOUT[27] || 2000) * 1.5) / 50) * 50); }
 function sideHtml() {   // вечер 25-го дня: за кого ты в битве за город
   const S = story(); if (G.day !== 25 || G.phase !== 'night' || S.side) return '';
@@ -7598,6 +7622,7 @@ function storyMorning() {   // утренние строки линии
   if (G.day === 21 && S.stones) out.push({holm: 'Брагин выставил камни с парапета у ратуши, под стражей. Говорят, их изучают учёные с Холма', volnye: 'На баррикаде Вольных стоят камни с резьбой ордена. Агата говорит с них, как с трибуны', gordey: 'Гордей закрыл мельницу на засов. Ночью там стучит молоток', river: 'У быков моста вода ночью светлая. Рыбаки говорят, мост стал тише', kept: 'Камни из подвала так и лежат у Тимохи. Их ищут все'}[S.stones] || '');
   if (G.day === 22 && S.tim === 'turnin') { if (!S.stone22) { S.stone22 = true; addRep('podmoste', -15); } out.push('Ночью кто-то кинул камень в окно лавки. На камне нацарапано: за Тимоху. Подмостье минус 15'); }
   if (G.day === 24 && S.share === 'no') out.push('Ночью у лавки кто-то ходил. Ставни целы, но на пороге мокрые следы');
+  if (G.day === 26) out.push('Ночью под мостом слышны голоса. Половина города не спит');
   if (G.day === 18) out.push('Ночью на пристанях горели лодки. Утром на мосту стоят чужие люди');
   if (G.day === 19) out.push('Гордей передал через мальчишку: зайди ночью на мельницу, расскажу про брод. Дух не злой, он голодный');
   if (G.day === 20 && S.wh !== 'ok') out.push('Говорят, в подвале у Сорокиных лежат камни с парапета моста. Кто их туда принёс, никто не знает');
@@ -8772,7 +8797,7 @@ function fillDrawer() {
       '<div><span>Потрачено</span><span class="num">' + G.log.spent + '</span></div>' +
       (rent ? '<div><span>Аренду Филат Гривна заберёт к утру</span><span class="num" style="color:#d9543f">' + rent + '</span></div>' : '') +
       '<div><span>В кошеле</span><span class="num">' + G.coins + '</span></div></div>' +
-      (rent && G.coins < rent ? '<p style="color:#d9543f">На аренду не хватает. Утром лавку заберут.</p>' : '') + timHtml() + casketHtml() + whHtml() + sideHtml() + ordersHtml() +
+      (rent && G.coins < rent ? '<p style="color:#d9543f">На аренду не хватает. Утром лавку заберут.</p>' : '') + timHtml() + casketHtml() + whHtml() + sideHtml() + vaultHtml() + ordersHtml() +
       '<p class="dim">' + (G.night ? nightClockLine() : '') + (G.day === 1 ? ' Сегодня только домой.' : '') + '</p>' +
       '<div class="btnRow">' + (bp ? '<button class="px" id="bBuy"' + (G.coins < bp ? ' disabled' : '') + '>Выкупить лавку, ' + bp + '</button>' : '') +
       (!homeState().cat && !homeState().fedTonight && G.night ? '<button class="px" id="bCat">Оставить кошке еды</button>' : '') +
@@ -8787,6 +8812,7 @@ function fillDrawer() {
     b.querySelectorAll('[data-casket]').forEach(x => x.onclick = () => act('casket'));
     b.querySelectorAll('[data-wh]').forEach(x => x.onclick = () => act('wh', x.dataset.wh));
     b.querySelectorAll('[data-side]').forEach(x => x.onclick = () => act('side', x.dataset.side));
+    b.querySelectorAll('[data-vault]').forEach(x => x.onclick = () => act('vault'));
     b.querySelectorAll('.aucLot [data-ic]').forEach(e => e.appendChild(scaled(itemArt(e.dataset.ic, 0), 2)));
     b.querySelectorAll('[data-order]').forEach(x => x.onclick = () => act('order', x.dataset.order));
     if ($('bBuy')) $('bBuy').onclick = () => act('buyout');
