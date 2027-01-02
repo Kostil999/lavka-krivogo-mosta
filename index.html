@@ -80,7 +80,7 @@ kbd{display:none;font-family:"PT Sans",sans-serif;font-size:.72rem;font-weight:7
 #cName{font-size:1.05rem}
 #cFac{font-size:.85rem}
 .aucLot{display:flex;align-items:center;gap:.4rem;margin:.35rem 0;flex-wrap:wrap}.aucLot .tx{flex:1;min-width:6rem}.aucLot{border-top:1px solid #c9a65a;padding-top:.35rem}.aucBids{display:grid;grid-template-columns:repeat(3,1fr);gap:.3rem;width:100%}.aucBids button{min-height:44px;font-size:.85rem;padding:.15rem .4rem;display:flex;flex-direction:column;align-items:center;line-height:1.1}.aucBids small{font-size:.66rem;opacity:.8;font-family:inherit}.aucRes{font-weight:700}
-[data-tim],[data-casket],[data-wh],[data-side],[data-vault]{flex:1 1 100%;flex-direction:column;display:flex;align-items:center}[data-tim] small,[data-casket] small,[data-wh] small,[data-side] small,[data-vault] small{display:block;font-size:.72rem;opacity:.85;font-family:inherit;font-weight:400}
+[data-tim],[data-casket],[data-wh],[data-side],[data-vault],[data-final]{flex:1 1 100%;flex-direction:column;display:flex;align-items:center}[data-tim] small,[data-casket] small,[data-wh] small,[data-side] small,[data-vault] small,[data-final] small{display:block;font-size:.72rem;opacity:.85;font-family:inherit;font-weight:400}
 #storyBtns{display:contents}#storyBtns button{font-size:.78rem;min-height:40px;padding:.1rem .5rem;border-color:#8fc46a}
 #bMirror{font-size:.78rem;min-height:40px;padding:.1rem .5rem}
 #cType{margin-left:auto;font-size:.78rem;padding:.05rem .35rem;border:2px solid #9a6a3c;color:var(--flame)}
@@ -6646,6 +6646,7 @@ function perform(type, d) {
     case 'wh': return whGo(d);
     case 'side': return sidePick(d);
     case 'vault': return vaultGo();
+    case 'final': return finalPick(d);
     case 'auc': return aucBid(d);
     case 'order': return orderGive(d);
     case 'shoot': return shoot();
@@ -7554,6 +7555,32 @@ function vaultGo() {
   toast('Под сводом сыро и гулко. ' + (got.length ? 'Со дна поднял: ' + got.join(', ') + '. ' : 'Склад полон, поднять ничего не вышло. ') + 'На камнях выбито: над водой не врут.' + (hurt ? ' Голоса шептали в самое ухо. Шёпот плюс 5.' : '') + ' Запись в Заметках.', 6500);
   fillDrawer(); return true;
 }
+// 30-я ночь: последний выбор у замкового камня (лор 12.8)
+function finalOpts() {
+  const S = story(), o = [];
+  if (['stone', 'use', 'kept'].includes(S.seal) && (S.seal !== 'kept' || shopStock().some(i => i.id === 'casket'))) o.push(['silence', 'Замолчать навсегда', 'замуровать свод, Шёпот уснёт']);
+  if (S.truth) o.push(['ford', 'Честная сделка', 'отдать духу половину денег и сказать правду']);
+  if (FAC5.includes(S.side)) o.push(['side', 'Отдать Печать: ' + FACTIONS[S.side].name, 'тем, с кем ты встал на 25-й день']);
+  if ((G.whisper || 0) > 70) o.push(['listen', 'Слушать', 'сесть у камня и слушать голоса']);
+  o.push(['leave', 'Уйти', S.n29 === 'promise' || (G.rep.podmoste || 0) >= 30 ? 'уйти с Подмостьем на лодках Ряпы' : 'к утру уехать из города']);
+  return o;
+}
+function finalHtml() {
+  const S = story(); if (G.day !== LAST_DAY || G.phase !== 'night' || S.final) return S.final && G.day === LAST_DAY && G.phase === 'night' ? '<div class="news"><b>У ЗАМКОВОГО КАМНЯ</b><p>Выбор сделан. Утро покажет, что из этого вышло. Ложись спать.</p></div>' : '';
+  return '<div class="news"><b>У ЗАМКОВОГО КАМНЯ</b><p>Тридцатая ночь. Под мостом голоса, вода светится. Здесь решается, что будет с городом. Выбор один, утром эпилог.</p><div class="btnRow">' + finalOpts().map(o => '<button class="px" data-final="' + o[0] + '">' + o[1] + '<small>' + o[2] + '</small></button>').join('') + '</div></div>';
+}
+function finalPick(k) {
+  const S = story(); if (S.final || G.day !== LAST_DAY || G.phase !== 'night' || !finalOpts().some(o => o[0] === k)) return false;
+  S.final = k; if (k === 'ford') { const half = Math.floor(G.coins / 2); G.coins -= half; G.log.spent += half; }
+  toast({silence: 'Вы замуровали свод. Голоса стихли.', ford: 'Ты говорил до рассвета и отдал половину денег воде. Вода ответила.', side: 'Печать ушла тем, с кем ты.', listen: 'Ты сел у камня и слушал. Голоса были добрые.', leave: 'Ты ушёл от камня, ничего не тронув.'}[k] + ' Ложись спать, утром эпилог.', 5000); fillDrawer(); return true;
+}
+function finalKind() {
+  const S = G.story || {}; if (!S.final) return null;
+  if (S.final === 'side') return {holm: 'keys', volnye: 'free', strazha: 'watch', teni: 'docks', podmoste: 'river'}[S.side] || 'leave';
+  if (S.final === 'listen') return 'whisper';
+  if (S.final === 'leave') return S.n29 === 'promise' || (G.rep.podmoste || 0) >= 30 ? 'river' : 'leave';
+  return S.final;
+}
 function sorPrice() { return Math.max(1500, Math.round(((BUYOUT[24] || BUYOUT[27] || 2000) * 1.5) / 50) * 50); }
 function sideHtml() {   // вечер 25-го дня: за кого ты в битве за город
   const S = story(); if (G.day !== 25 || G.phase !== 'night' || S.side) return '';
@@ -8382,7 +8409,7 @@ function sleep(kind) {
     if (G.coins < rent) { G.coins -= rent; return endGame('lost'); }
     G.coins -= rent; G.st = G.st || {}; G.st.rent = (G.st.rent || 0) + 1;
   }
-  if (G.day >= LAST_DAY) return endGame(G.bought ? 'owned' : 'lost');
+  if (G.day >= LAST_DAY) return endGame(finalKind() || (G.bought ? 'owned' : 'lost'));
   if (ACTS.some(a => a.to === G.day)) G.actEnd = actOf(G.day);   // утром сводка действия
   G.minus = 0;
   if (N) {
@@ -8797,7 +8824,7 @@ function fillDrawer() {
       '<div><span>Потрачено</span><span class="num">' + G.log.spent + '</span></div>' +
       (rent ? '<div><span>Аренду Филат Гривна заберёт к утру</span><span class="num" style="color:#d9543f">' + rent + '</span></div>' : '') +
       '<div><span>В кошеле</span><span class="num">' + G.coins + '</span></div></div>' +
-      (rent && G.coins < rent ? '<p style="color:#d9543f">На аренду не хватает. Утром лавку заберут.</p>' : '') + timHtml() + casketHtml() + whHtml() + sideHtml() + vaultHtml() + ordersHtml() +
+      (rent && G.coins < rent ? '<p style="color:#d9543f">На аренду не хватает. Утром лавку заберут.</p>' : '') + timHtml() + casketHtml() + whHtml() + sideHtml() + vaultHtml() + finalHtml() + ordersHtml() +
       '<p class="dim">' + (G.night ? nightClockLine() : '') + (G.day === 1 ? ' Сегодня только домой.' : '') + '</p>' +
       '<div class="btnRow">' + (bp ? '<button class="px" id="bBuy"' + (G.coins < bp ? ' disabled' : '') + '>Выкупить лавку, ' + bp + '</button>' : '') +
       (!homeState().cat && !homeState().fedTonight && G.night ? '<button class="px" id="bCat">Оставить кошке еды</button>' : '') +
@@ -8813,6 +8840,7 @@ function fillDrawer() {
     b.querySelectorAll('[data-wh]').forEach(x => x.onclick = () => act('wh', x.dataset.wh));
     b.querySelectorAll('[data-side]').forEach(x => x.onclick = () => act('side', x.dataset.side));
     b.querySelectorAll('[data-vault]').forEach(x => x.onclick = () => act('vault'));
+    b.querySelectorAll('[data-final]').forEach(x => x.onclick = () => act('final', x.dataset.final));
     b.querySelectorAll('.aucLot [data-ic]').forEach(e => e.appendChild(scaled(itemArt(e.dataset.ic, 0), 2)));
     b.querySelectorAll('[data-order]').forEach(x => x.onclick = () => act('order', x.dataset.order));
     if ($('bBuy')) $('bBuy').onclick = () => act('buyout');
@@ -9442,11 +9470,20 @@ const ENDINGS = {
   whisper: ['Шёпот над водой', 'Однажды утром мост заговорил. Его слышали все, и все были согласны. Ты открыл ставни, и люди у окна сказали тебе одно и то же, одним голосом, не разжимая губ. Лавка работает. Только торговаться больше не с кем.'],
   jail: ['Колодки', 'Стража закрыла дело. Лавку опечатали, товар описали, а тебя три дня держали в колодках у моста, и мимо шли те, кому ты вчера продавал. Филат Гривна вычеркнул тебя из книги, не дожидаясь срока.'],
   lost: ['Чужая вывеска', 'Филат Гривна закрыл книгу и не стал торговаться. Утром Мостовой приказ повесил на будку новый замок. Ставни скрипят уже для другого.'],
+  silence: ['Тихий мост', 'Ночью вы замуровали свод под замковым камнем. Шёпот уснул, и город больше не слышит реку. Зато помнит мёртвых: в Подмостье каждую весну пускают по воде свечи.'],
+  ford: ['Над водой не врут', 'Ты сел у старых камней брода и сказал духу правду, всю, без торга, и отдал ему своё. Утром обереги на шеях стали просто медью. Сделки у Кривого моста теперь самые честные на реке: над водой никто не врёт.'],
+  keys: ['Ключи Холма', 'Печать ушла на Холм. Брагин стал хозяином города, Тихий закон объявили навсегда. На мосту порядок, заставы и тишина. Тебя благодарят вежливо и проверяют чаще остальных.'],
+  free: ['Вольный город', 'Печать ушла к Вольным. Совет собрался без Сорокиных, Агата говорит из ратуши. Баррикаду разобрали на дрова, а ставни твоей лавки никто больше не заколачивает.'],
+  watch: ['Мостовая стража', 'Печать осталась у закона. Вега держит город без хозяина, одним уставом. Ты его правая рука у моста: кто что несёт, он узнаёт от тебя первым.'],
+  docks: ['Хозяин пристаней', 'Печать ушла туда, где её никто не станет искать: на пристани. Пока город спорил, лодки ходили. Теперь каждая баржа у Кривого моста платит и тебе.'],
+  river: ['Вниз по Ветле', 'Ты не стал ничего решать у камня. Ночью Подмостье уходило на лодках по лоциям Ряпы, и ты ушёл с ними, с грузом и без долгов. Что стало с мостом, узнаешь в низовьях.'],
+  leave: ['Уйти до рассвета', 'Ты постоял у замкового камня, послушал голоса и ушёл, ничего не тронув. К утру ты был уже далеко от Кривомоста. Город решил без тебя.'],
   sold: ['Продано Сорокиным', 'Ты пересчитал деньги дважды. Лука Сорокин надел перчатки и ушёл, не прощаясь. Утром над будкой у Кривого моста повесили вывеску с сорокой. Что было дальше с мостом, ты узнал уже из чужих писем.'],
   owned: ['Лавка твоя', 'Тридцатый день кончился. Будка у Кривого моста записана на тебя, и аренду больше никто не просит. Что было дальше с мостом и с Наставником, ещё не решено.']
 };
 function showEnding() {
-  const e = ENDINGS[G.ended] || ENDINGS.lost;
+  const e0 = ENDINGS[G.ended] || ENDINGS.lost, FIN = ['silence', 'ford', 'keys', 'free', 'watch', 'docks', 'river', 'leave'], S = G.story || {};
+  const e = FIN.includes(G.ended) ? [e0[0], e0[1] + ' ' + (G.bought ? 'Будка у моста записана на тебя.' : G.ended === 'river' || G.ended === 'leave' ? 'Будку у моста сдали другому.' : 'Лавку ты так и не выкупил: утром Филат повесил на будку новый замок.') + ' ' + (S.mentorDead ? 'Наставника похоронили в Подмостье, у воды.' : 'Наставник живёт у Гордея на мельнице и молчит.')] : e0;
   $('endBox').innerHTML = '<h2>' + e[0] + '</h2><p>' + e[1] + '</p><p class="dim">День ' + G.day + ', в кошеле ' + G.coins + '.</p>' + (G.openOrigin ? '<p style="color:#8fc46a">Открыто новое начало: ' + esc(G.openOrigin) + '.</p>' : '') + '<button class="px on" id="eNew">Новая игра</button>';
   $('ending').classList.remove('hidden');
   $('eNew').onclick = () => { $('ending').classList.add('hidden'); showDiff(() => { hideMenu(); $('ending').classList.remove('hidden'); }, (k, tr, or) => newGame(k, tr, or)); };
